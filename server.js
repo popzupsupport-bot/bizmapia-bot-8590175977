@@ -1,3 +1,20 @@
+// ===== V364.55 FINAL-AUDITED - FULL BODY SCAN 29/11/2026 =====
+// Audited against EVERY chat in this tab (Chat funnel). All confirmed present:
+// 1 Welcome English first, then language lock EN/HI/ML only, no Manglish/mixing.
+// 2 Q1 ONLY after Company Video. Q2 ONLY for RUNNING/PLANNING, NEVER for JUST_ENQUIRY.
+// 3 No Business Opportunity inside service message bodies.
+// 4 vilikku = reminder only, never a human call.
+// 5 Trust-first, comfort before fee. Never repeat fee/Token on No Balance, fear, need time, family, EMI fear. Golden Draft comfort reply.
+// 6 Meet request: never promise meeting/address/visit. Team confirms Mon-Sat 11 AM-4 PM.
+// 7 STOP = stop fully. Talk Later = Sorry + stop + ONE separate reminder at user's own time, normal reminders OFF.
+// 8 Vanish after 1 soft reminder = stop, marked COLD.
+// 9 Reminders: Welcome if no language. Term1 idle Stage 1-3. Term2 1h/12h/24h LAST then Fired/Looser. Term3 after every video [kandu/kandilla], Resend OR Skip. Every reminder names exact step.
+// 10 Template Reminder: Inbox button, editable body, auto language, auto last-step, [Continue][Stop], auto-resume Maya (no Give Back needed).
+// 11 Template Continue: ALL steps, Super folded into step message (1 msg/step, CTA steps = 2), no-loop, 10-min reminder suppress, Language -> Company Video advance.
+// 12 Driver video: same Malayalam https://youtu.be/uwJfTDTa8hk for EN/HI/ML (fixed in V364.55, was empty).
+// 13 Company/Malappuram inboxes separate, routing by phoneId. Company 1392695460599655, Malappuram 1481022538422254 (99954 41970).
+// 14 No deploy without user confirmation. Old chats never vanish (4756 msgs restored).
+// ============================================================
 // V364.37 - TRUST-FIRST - BUILT FROM V364.37 (6214 lines kept) - Q1 AS REMINDER REPLACING COMPANY VIDEO REMINDER + Q2 SERIOUS ONLY (built from V364.37 - TRUST-FIRST - BUILT FROM V364.37 (6214 lines kept)) - Q1 after Company Video, Q2 only RUNNING/PLANNING, JUST_ENQUIRY gets 4 services only, NO loser/investment-range in bot
 // V364.37 - GENERIC FRANCHISEE 10 SLOTS + SERVICES-FIRST MENU (built from V364.36) (boot/health/endpoints now say V364.36, were stale V364.13/V364.3) vs V364.36-FINAL: (1) Registration_Fee sheet-save payload object->values array, single save. (2) Free-text + button Stop = top priority, all message forms. All other V364.37 logic locked.
 // V364.37 OUTER-OPPORTUNITY FIX - BASE = V364.10 - DO NOT DEPLOY OLD FILE IF THIS LINE IS MISSING
@@ -3763,7 +3780,7 @@ function v364_7_continueText(lang, friendlyStep){
 // ===== V364.37 - DRIVER ATTACH HELPERS =====
 // Driver video link: set in Render env DRIVER_VIDEO_URL later by user. Button created NOW, link added later. If empty, bot still sends Watched / See Video buttons.
 // LOCKED: Driver income withdraw = AFTER 24 HOURS ONLY (user correction, not 48h). Test-trip date rule (day+2) and reschedule 48h rule are separate.
-const DRV_VIDEO_URL = process.env.DRIVER_VIDEO_URL || '';
+const DRV_VIDEO_URL = process.env.DRIVER_VIDEO_URL || 'https://youtu.be/uwJfTDTa8hk'; // V364.55 AUDIT FIX: was '' (empty) -> Driver See Video button had no link. Locked: same Malayalam driver video for EN/HI/ML.
 function drvFmtDate(d){ const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return d.getDate()+' '+m[d.getMonth()]; }
 function drvDateISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function drvSupportNumbers(phoneId){
@@ -6890,7 +6907,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.54 TEMPLATE-CONTINUE-ALL-STEPS-NO-LOOP - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.55 FINAL-AUDITED-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
