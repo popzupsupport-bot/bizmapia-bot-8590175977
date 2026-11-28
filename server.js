@@ -607,7 +607,7 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
 function stepLabelFromLastStep(lastStep){
   const ls = String(lastStep||'');
   if(!ls) return 'Language Selection';
-  if(/Language|First Message|Welcome|1988/.test(ls)) return 'Language Selection';
+  if(/Language|Lang Confirmed|First Message|Welcome|1988/.test(ls)) return 'Language Selection';
   if(/Cab Attach|Attach Vehicle|Attach Your Vehicle|Driver Registration|Driver App|Driving License|Driver Photo|Vehicle Document|Mobile OTP/.test(ls)) {
     if(/Driver Photo/i.test(ls)) return 'Driver Registration - Driver Photo';
     if(/Driving License|Licence/i.test(ls)) return 'Driver Registration - Driving Licence';
@@ -5393,8 +5393,27 @@ Welcome to Bizmapia! 🙏
       await sendWithDelay(textMessage(uid, _ct, incomingPhoneId));
       // If at Company Video / Q1 / Q2, resend that step's buttons so user can tap immediately
       if(_ls50.includes('Company Video')){ await sendWithDelay(interactiveButton(uid, getVideoCheckText('Company Video', lang), [{id:'VIDEO_SEEN',title:'കണ്ടു'},{id:'VIDEO_NOT_SEEN',title:'കണ്ടില്ല'}], incomingPhoneId)); }
+      else if(/Lang Confirmed|Language|Welcome|First Message/.test(_ls50) || !_ls50){ // Language done, Company Video NOT yet seen -> exact Company Video keys
+        await sendWithDelay(singleCta(uid, oppProgress(lang,1)+'\n\n'+oppCongrats(lang,1)+'\n\n'+(lang==='ml' ? '👉 ദയവായി കമ്പനി വീഡിയോ പൂർണ്ണമായി കാണുക, തുടർന്ന് "കമ്പനി വീഡിയോ കണ്ടു" ക്ലിക്ക് ചെയ്യുക:' : lang==='hi' ? '👉 कृपया कंपनी वीडियो पूरा देखें, फिर "कंपनी वीडियो देखा" पर क्लिक करें:' : '👉 Please watch Company video fully, then click "Watched Company Video":'), {title:'🎥 See Video', url: getCompanyVideoUrl(lang)}, incomingPhoneId)); await delay(400); await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'വീഡിയോ കണ്ടു OR Skip - താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'वीडियो देखा OR Skip - नीचे क्लिक करें:' : 'Watched OR Skip - tap below:', [{id:'COMPANY_WATCHED',title: lang==='ml' ? 'കമ്പനി വീഡിയോ കണ്ടു' : lang==='hi' ? 'कंपनी वीडियो देखा' : 'Watched Company Video'},{id:'COMPANY_SKIP',title: lang==='ml' ? 'സ്കിപ്പ് ചെയ്യുക' : lang==='hi' ? 'स्किप करें' : 'Skip Video'}], incomingPhoneId));
+      }
       else if(_ls50.includes('Q1')){ await sendWithDelay(interactiveButton(uid, v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId)); }
       else if(_ls50.includes('Q2')){ await sendWithDelay(interactiveButton(uid, v36436Q2Text(lang), v36436Q2Buttons(), incomingPhoneId)); }
+      // ===== V364.52 CONFIRM IN ALL STEPS - every step resends its own keys, never text-only =====
+      else if(/Capacity|Income Level/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? '💰 Capacity തിരഞ്ഞെടുക്കൂ:' : lang==='hi' ? '💰 Capacity चुनें:' : '💰 Select your Capacity:', [{id:'OPP_CENTER',title:'30K - 1L'},{id:'OPP_CORP',title:'2L - 5L'},{id:'OPP_DISTRICT',title:'5L - 15L'}], incomingPhoneId)); }
+      else if(/Opportunity Video|Business Centre Video|District Opportunity|Corporation Opportunity|Municipal Opportunity|Business Centre Opportunity/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, getVideoCheckText('Opportunity Video', lang), [{id:'VIDEO_SEEN',title: lang==='ml'?'കണ്ടു':lang==='hi'?'देखा':'Seen'},{id:'VIDEO_NOT_SEEN',title: lang==='ml'?'കണ്ടില്ല':lang==='hi'?'नहीं देखा':'Not Seen'}], incomingPhoneId)); }
+      else if(/Benefit/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Benefits മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Benefits understood? Tap below:', [{id:'UNDERSTOOD_BEN',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_BEN_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
+      else if(/Support/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Support മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Support understood? Tap below:', [{id:'UNDERSTOOD_SUP',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_SUP_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
+      else if(/Requirement/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Requirements മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Requirements understood? Tap below:', [{id:'UNDERSTOOD_REQ',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_REQ_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
+      else if(/Corp Check|Corp/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Corporation / Municipal — ഏതാണ്? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Corporation or Municipal? Tap below:', [{id:'CORP_YES',title:'Corporation'},{id:'CORP_NO',title:'Municipal'}], incomingPhoneId)); }
+      else if(/Pay|Token|Registration Fee|EMI/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Registration Fee — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Registration Fee — tap below:', [{id:'PAY_NOW_CLICK',title: lang==='ml'?'ഇപ്പോൾ അടയ്ക്കൂ':'Pay Now'},{id:'PAY_DONE',title: lang==='ml'?'അടച്ചു':'Paid'}], incomingPhoneId)); }
+      else if(/Driver|Cab Attach|Attach Vehicle|Driving License|Vehicle Document|Mobile OTP|Driver Photo/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Driver Registration — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Driver Registration — tap below:', [{id:'DRV_SEE_VIDEO',title: lang==='ml'?'വീഡിയോ കാണൂ':'See Video'},{id:'DRV_WATCHED',title: lang==='ml'?'വീഡിയോ കണ്ടു':'Video Seen'}], incomingPhoneId)); }
+      else if(/Cab|Taxi|Ride/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Cab Booking — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Cab Booking — tap below:', [{id:'SVC_RIDE',title: lang==='ml'?'ടാക്സി ബുക്ക്':'Book Taxi'},{id:'RIDE_ATTACH',title: lang==='ml'?'വാഹനം Attach ചെയ്യൂ':'Attach Vehicle'}], incomingPhoneId)); }
+      else if(/Directory/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, 'Business Directory — tap below:', [{id:'SVC_BIZDIR',title:'Business Directory'}], incomingPhoneId)); }
+      else if(/Delivery/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, 'Online Delivery — tap below:', [{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId)); }
+      else if(/Booking/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, 'Online Booking — tap below:', [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId)); }
+      else { // FALLBACK - ANY other step: never text-only. GEN_CONTINUE is handled everywhere.
+        await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'തുടരണോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'Aage badhen? Neeche click karein:' : 'Continue? Tap below:', [{id:'GEN_CONTINUE',title: lang==='ml'?'തുടരാം':lang==='hi'?'Continue':'Continue'},{id:'AI_TALK',title: lang==='ml'?'ടീമിനോട് സംസാരിക്കാം':'Talk to Team'}], incomingPhoneId));
+      }
       return;
     }
     if(btnId==='TEMPLATE_STOP'){
@@ -6864,7 +6883,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.51 TEMPLATE-REMINDER-MALAPPURAM - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.52 TEMPLATE-CONTINUE-ALL-STEPS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
