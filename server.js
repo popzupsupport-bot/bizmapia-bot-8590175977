@@ -714,6 +714,8 @@ function readingWaitMs(text){ try{ const words=String(text||'').trim().split(/\s
 async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   // V364.47 FIX: if final Idle stage already sent, NEVER start a new chain - this is the restart that made Stage 1-4 loop all day for 919447528223
   try{ const _chk = await getState(uid); if(_chk && _chk.lead && _chk.lead.idleDone){ console.log('V364.47 SKIP idle - already done, no restart for', uid); return; } }catch(e){}
+  // V364.54 ALL-STEPS NO-LOOP: if user just tapped Template Continue, suppress idle chain for 10 min - no instant reminder after Continue, in ANY step.
+  try{ const _chk2 = await getState(uid); if(_chk2 && _chk2.suppressRemindersUntil && Date.now() < _chk2.suppressRemindersUntil){ console.log('V364.54 SKIP idle - suppressed after Template Continue for', uid); return; } }catch(e){}
   // V348 chain: 1=reading-time, 2=+2min after 1st, 3=+2min after 2nd, 4=1H after 3rd, 5=12H after 3rd, 6=24H after 3rd. Reply cancels all.
   try{
     for(let k of [...reminders.keys()]){ if(k.startsWith(uid+':maya_idle')){ clearTimeout(reminders.get(k)); reminders.delete(k); } }
@@ -5365,12 +5367,12 @@ Welcome to Bizmapia! 🙏
     }
     if(btnId==='COMPANY_KNOW' || btnId==='COMPANY_SKIP'){
       state.lastStep='Q1 - After Company Video Skipped'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      await sendWithDelay(interactiveButton(uid, v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, _super + v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId));
       return;
     }
     if(btnId==='COMPANY_WATCHED'){
       state.lastStep='Q1 - After Company Video Watched'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      await sendWithDelay(interactiveButton(uid, v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, _super + v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId));
       return;
     }
     if(btnId==='COMPANY_NOT_WATCHED'){
@@ -5389,30 +5391,35 @@ Welcome to Bizmapia! 🙏
       state.phoneId=incomingPhoneId; if(globalThis.__teamPaused) globalThis.__teamPaused.delete(uid);
       state.firedGate=''; if(state.lead) state.lead.idleDone=false;
       await setState(uid,state); clearReminders(uid);
-      const _ct = (state.lang||'ml')==='ml' ? `😊 Super! തുടരാം.\n\nനിങ്ങൾ ഇപ്പോൾ *${stepLabelFromLastStep(_ls50)}* step-ൽ ആണ്. ഇനി ഇത് മാത്രം ചെയ്യൂ 👇` : (state.lang||'ml')==='hi' ? `😊 Super! Aage badhte hain.\n\nAap abhi *${stepLabelFromLastStep(_ls50)}* step par hain. Ab sirf yeh kijiye 👇` : `😊 Super! Let us continue.\n\nYou are now at *${stepLabelFromLastStep(_ls50)}* step. Now just do this 👇`;
-      await sendWithDelay(textMessage(uid, _ct, incomingPhoneId));
+      const _isLangStep = /Lang Confirmed|Language|Welcome|First Message/.test(_ls50) || !_ls50;
+      // V364.54 ALL-STEPS NO-LOOP: NO separate "Super / You are at X" text for ANY step.
+      // Old code sent Super text + step message = 2 messages, Language sent 3. Now Super is FOLDED into the step's own message.
+      // Result: 1 message per step (Language / Company Video CTA = 2 only because CTA + buttons are 2 WhatsApp types).
+      const _super = (state.lang||'ml')==='ml' ? `😊 Super! തുടരാം. ✅ *${stepLabelFromLastStep(_ls50)}* — ഇനി ഇത് മാത്രം ചെയ്യൂ 👇\n\n` : (state.lang||'ml')==='hi' ? `😊 Super! Aage badhte hain. ✅ *${stepLabelFromLastStep(_ls50)}* — ab sirf yeh kijiye 👇\n\n` : `😊 Super! Let us continue. ✅ *${stepLabelFromLastStep(_ls50)}* — now just do this 👇\n\n`;
+      // V364.54: suppress idle / video-check reminders for 10 min after Continue tap, ALL steps. Also advance Language -> Company Video so next reminder never repeats Language.
+      try{ state.suppressRemindersUntil = Date.now() + 10*60*1000; if(_isLangStep) state.lastStep='Company Video'; await setState(uid, state); }catch(e){}
       // If at Company Video / Q1 / Q2, resend that step's buttons so user can tap immediately
-      if(_ls50.includes('Company Video')){ await sendWithDelay(interactiveButton(uid, getVideoCheckText('Company Video', lang), [{id:'VIDEO_SEEN',title:'കണ്ടു'},{id:'VIDEO_NOT_SEEN',title:'കണ്ടില്ല'}], incomingPhoneId)); }
+      if(_ls50.includes('Company Video')){ await sendWithDelay(interactiveButton(uid, _super + getVideoCheckText('Company Video', lang), [{id:'VIDEO_SEEN',title:'കണ്ടു'},{id:'VIDEO_NOT_SEEN',title:'കണ്ടില്ല'}], incomingPhoneId)); }
       else if(/Lang Confirmed|Language|Welcome|First Message/.test(_ls50) || !_ls50){ // Language done, Company Video NOT yet seen -> exact Company Video keys
-        await sendWithDelay(singleCta(uid, oppProgress(lang,1)+'\n\n'+oppCongrats(lang,1)+'\n\n'+(lang==='ml' ? '👉 ദയവായി കമ്പനി വീഡിയോ പൂർണ്ണമായി കാണുക, തുടർന്ന് "കമ്പനി വീഡിയോ കണ്ടു" ക്ലിക്ക് ചെയ്യുക:' : lang==='hi' ? '👉 कृपया कंपनी वीडियो पूरा देखें, फिर "कंपनी वीडियो देखा" पर क्लिक करें:' : '👉 Please watch Company video fully, then click "Watched Company Video":'), {title:'🎥 See Video', url: getCompanyVideoUrl(lang)}, incomingPhoneId)); await delay(400); await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'വീഡിയോ കണ്ടു OR Skip - താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'वीडियो देखा OR Skip - नीचे क्लिक करें:' : 'Watched OR Skip - tap below:', [{id:'COMPANY_WATCHED',title: lang==='ml' ? 'കമ്പനി വീഡിയോ കണ്ടു' : lang==='hi' ? 'कंपनी वीडियो देखा' : 'Watched Company Video'},{id:'COMPANY_SKIP',title: lang==='ml' ? 'സ്കിപ്പ് ചെയ്യുക' : lang==='hi' ? 'स्किप करें' : 'Skip Video'}], incomingPhoneId));
+        await sendWithDelay(singleCta(uid, (lang==='ml' ? '😊 Super! തുടരാം. ✅ Language കഴിഞ്ഞു.\n\nഇനി Step 1 — Company Video 👇\n\n' : lang==='hi' ? '😊 Super! Aage badhte hain. ✅ Language ho gaya.\n\nAb Step 1 — Company Video 👇\n\n' : '😊 Super! Let us continue. ✅ Language done.\n\nNow Step 1 — Company Video 👇\n\n')+oppProgress(lang,1)+'\n\n'+oppCongrats(lang,1)+'\n\n'+(lang==='ml' ? '👉 ദയവായി കമ്പനി വീഡിയോ പൂർണ്ണമായി കാണുക, തുടർന്ന് "കമ്പനി വീഡിയോ കണ്ടു" ക്ലിക്ക് ചെയ്യുക:' : lang==='hi' ? '👉 कृपया कंपनी वीडियो पूरा देखें, फिर "कंपनी वीडियो देखा" पर क्लिक करें:' : '👉 Please watch Company video fully, then click "Watched Company Video":'), {title:'🎥 See Video', url: getCompanyVideoUrl(lang)}, incomingPhoneId)); await delay(400); await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'വീഡിയോ കണ്ടു OR Skip - താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'वीडियो देखा OR Skip - नीचे क्लिक करें:' : 'Watched OR Skip - tap below:', [{id:'COMPANY_WATCHED',title: lang==='ml' ? 'കമ്പനി വീഡിയോ കണ്ടു' : lang==='hi' ? 'कंपनी वीडियो देखा' : 'Watched Company Video'},{id:'COMPANY_SKIP',title: lang==='ml' ? 'സ്കിപ്പ് ചെയ്യുക' : lang==='hi' ? 'स्किप करें' : 'Skip Video'}], incomingPhoneId));
       }
-      else if(_ls50.includes('Q1')){ await sendWithDelay(interactiveButton(uid, v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId)); }
-      else if(_ls50.includes('Q2')){ await sendWithDelay(interactiveButton(uid, v36436Q2Text(lang), v36436Q2Buttons(), incomingPhoneId)); }
+      else if(_ls50.includes('Q1')){ await sendWithDelay(interactiveButton(uid, _super + v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId)); }
+      else if(_ls50.includes('Q2')){ await sendWithDelay(interactiveButton(uid, _super + v36436Q2Text(lang), v36436Q2Buttons(), incomingPhoneId)); }
       // ===== V364.52 CONFIRM IN ALL STEPS - every step resends its own keys, never text-only =====
-      else if(/Capacity|Income Level/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? '💰 Capacity തിരഞ്ഞെടുക്കൂ:' : lang==='hi' ? '💰 Capacity चुनें:' : '💰 Select your Capacity:', [{id:'OPP_CENTER',title:'30K - 1L'},{id:'OPP_CORP',title:'2L - 5L'},{id:'OPP_DISTRICT',title:'5L - 15L'}], incomingPhoneId)); }
-      else if(/Opportunity Video|Business Centre Video|District Opportunity|Corporation Opportunity|Municipal Opportunity|Business Centre Opportunity/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, getVideoCheckText('Opportunity Video', lang), [{id:'VIDEO_SEEN',title: lang==='ml'?'കണ്ടു':lang==='hi'?'देखा':'Seen'},{id:'VIDEO_NOT_SEEN',title: lang==='ml'?'കണ്ടില്ല':lang==='hi'?'नहीं देखा':'Not Seen'}], incomingPhoneId)); }
-      else if(/Benefit/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Benefits മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Benefits understood? Tap below:', [{id:'UNDERSTOOD_BEN',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_BEN_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
-      else if(/Support/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Support മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Support understood? Tap below:', [{id:'UNDERSTOOD_SUP',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_SUP_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
-      else if(/Requirement/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Requirements മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Requirements understood? Tap below:', [{id:'UNDERSTOOD_REQ',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_REQ_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
-      else if(/Corp Check|Corp/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Corporation / Municipal — ഏതാണ്? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Corporation or Municipal? Tap below:', [{id:'CORP_YES',title:'Corporation'},{id:'CORP_NO',title:'Municipal'}], incomingPhoneId)); }
-      else if(/Pay|Token|Registration Fee|EMI/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Registration Fee — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Registration Fee — tap below:', [{id:'PAY_NOW_CLICK',title: lang==='ml'?'ഇപ്പോൾ അടയ്ക്കൂ':'Pay Now'},{id:'PAY_DONE',title: lang==='ml'?'അടച്ചു':'Paid'}], incomingPhoneId)); }
-      else if(/Driver|Cab Attach|Attach Vehicle|Driving License|Vehicle Document|Mobile OTP|Driver Photo/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Driver Registration — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Driver Registration — tap below:', [{id:'DRV_SEE_VIDEO',title: lang==='ml'?'വീഡിയോ കാണൂ':'See Video'},{id:'DRV_WATCHED',title: lang==='ml'?'വീഡിയോ കണ്ടു':'Video Seen'}], incomingPhoneId)); }
-      else if(/Cab|Taxi|Ride/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'Cab Booking — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Cab Booking — tap below:', [{id:'SVC_RIDE',title: lang==='ml'?'ടാക്സി ബുക്ക്':'Book Taxi'},{id:'RIDE_ATTACH',title: lang==='ml'?'വാഹനം Attach ചെയ്യൂ':'Attach Vehicle'}], incomingPhoneId)); }
-      else if(/Directory/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, 'Business Directory — tap below:', [{id:'SVC_BIZDIR',title:'Business Directory'}], incomingPhoneId)); }
-      else if(/Delivery/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, 'Online Delivery — tap below:', [{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId)); }
-      else if(/Booking/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, 'Online Booking — tap below:', [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId)); }
+      else if(/Capacity|Income Level/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? '💰 Capacity തിരഞ്ഞെടുക്കൂ:' : lang==='hi' ? '💰 Capacity चुनें:' : '💰 Select your Capacity:'), [{id:'OPP_CENTER',title:'30K - 1L'},{id:'OPP_CORP',title:'2L - 5L'},{id:'OPP_DISTRICT',title:'5L - 15L'}], incomingPhoneId)); }
+      else if(/Opportunity Video|Business Centre Video|District Opportunity|Corporation Opportunity|Municipal Opportunity|Business Centre Opportunity/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + getVideoCheckText('Opportunity Video', lang), [{id:'VIDEO_SEEN',title: lang==='ml'?'കണ്ടു':lang==='hi'?'देखा':'Seen'},{id:'VIDEO_NOT_SEEN',title: lang==='ml'?'കണ്ടില്ല':lang==='hi'?'नहीं देखा':'Not Seen'}], incomingPhoneId)); }
+      else if(/Benefit/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Benefits മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Benefits understood? Tap below:'), [{id:'UNDERSTOOD_BEN',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_BEN_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
+      else if(/Support/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Support മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Support understood? Tap below:'), [{id:'UNDERSTOOD_SUP',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_SUP_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
+      else if(/Requirement/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Requirements മനസ്സിലായോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Requirements understood? Tap below:'), [{id:'UNDERSTOOD_REQ',title: lang==='ml'?'മനസ്സിലായി':'Understood'},{id:'KNOW_REQ_AGAIN',title: lang==='ml'?'വീണ്ടും കാണൂ':'See Again'}], incomingPhoneId)); }
+      else if(/Corp Check|Corp/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Corporation / Municipal — ഏതാണ്? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Corporation or Municipal? Tap below:'), [{id:'CORP_YES',title:'Corporation'},{id:'CORP_NO',title:'Municipal'}], incomingPhoneId)); }
+      else if(/Pay|Token|Registration Fee|EMI/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Registration Fee — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Registration Fee — tap below:'), [{id:'PAY_NOW_CLICK',title: lang==='ml'?'ഇപ്പോൾ അടയ്ക്കൂ':'Pay Now'},{id:'PAY_DONE',title: lang==='ml'?'അടച്ചു':'Paid'}], incomingPhoneId)); }
+      else if(/Driver|Cab Attach|Attach Vehicle|Driving License|Vehicle Document|Mobile OTP|Driver Photo/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Driver Registration — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Driver Registration — tap below:'), [{id:'DRV_SEE_VIDEO',title: lang==='ml'?'വീഡിയോ കാണൂ':'See Video'},{id:'DRV_WATCHED',title: lang==='ml'?'വീഡിയോ കണ്ടു':'Video Seen'}], incomingPhoneId)); }
+      else if(/Cab|Taxi|Ride/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'Cab Booking — താഴെ ക്ലിക്ക് ചെയ്യൂ:' : 'Cab Booking — tap below:'), [{id:'SVC_RIDE',title: lang==='ml'?'ടാക്സി ബുക്ക്':'Book Taxi'},{id:'RIDE_ATTACH',title: lang==='ml'?'വാഹനം Attach ചെയ്യൂ':'Attach Vehicle'}], incomingPhoneId)); }
+      else if(/Directory/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + 'Business Directory — tap below:', [{id:'SVC_BIZDIR',title:'Business Directory'}], incomingPhoneId)); }
+      else if(/Delivery/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + 'Online Delivery — tap below:', [{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId)); }
+      else if(/Booking/.test(_ls50)){ await sendWithDelay(interactiveButton(uid, _super + 'Online Booking — tap below:', [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId)); }
       else { // FALLBACK - ANY other step: never text-only. GEN_CONTINUE is handled everywhere.
-        await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'തുടരണോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'Aage badhen? Neeche click karein:' : 'Continue? Tap below:', [{id:'GEN_CONTINUE',title: lang==='ml'?'തുടരാം':lang==='hi'?'Continue':'Continue'},{id:'AI_TALK',title: lang==='ml'?'ടീമിനോട് സംസാരിക്കാം':'Talk to Team'}], incomingPhoneId));
+        await sendWithDelay(interactiveButton(uid, _super + (lang==='ml' ? 'തുടരണോ? താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'Aage badhen? Neeche click karein:' : 'Continue? Tap below:'), [{id:'GEN_CONTINUE',title: lang==='ml'?'തുടരാം':lang==='hi'?'Continue':'Continue'},{id:'AI_TALK',title: lang==='ml'?'ടീമിനോട് സംസാരിക്കാം':'Talk to Team'}], incomingPhoneId));
       }
       return;
     }
@@ -5428,7 +5435,7 @@ Welcome to Bizmapia! 🙏
       // Seen -> next step. Company -> Q1, Opportunity -> choice, others -> keep lastStep and ask next via AI router (do not resend video)
       const _ls48 = String(state.lastStep||'');
       state.lastStep = _ls48.includes('Company') ? 'Q1 - After Company Video Watched' : _ls48; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      if(_ls48.includes('Company')){ await sendWithDelay(interactiveButton(uid, v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId)); }
+      if(_ls48.includes('Company')){ await sendWithDelay(interactiveButton(uid, _super + v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId)); }
       else if(_ls48.includes('Opportunity')){ await sendWithDelay(interactiveButton(uid, lang==='ml' ? `✅ നന്ദി! ഏത് അവസരം നോക്കാം?` : lang==='hi' ? `✅ धन्यवाद! कौन सा opportunity देखें?` : `✅ Thank you! Which opportunity to check?`, [{id:'OPP_DISTRICT',title:'District'},{id:'OPP_CORP',title:'Corporation'},{id:'OPP_CENTER',title:'Business Centre'}], incomingPhoneId)); }
       else { await sendWithDelay(textMessage(uid, lang==='ml' ? `✅ നന്ദി! തുടരാം. അടുത്ത step-ലേക്ക് പോകാം.` : lang==='hi' ? `✅ धन्यवाद! आगे बढ़ते हैं।` : `✅ Thank you! Let us continue to the next step.`, incomingPhoneId)); }
       return;
@@ -5464,7 +5471,7 @@ Welcome to Bizmapia! 🙏
       }
       // Serious only -> Q2
       state.lastStep='Q2 - Serious Only'; await setState(uid,state);
-      await sendWithDelay(interactiveButton(uid, v36436Q2Text(lang), v36436Q2Buttons(), incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, _super + v36436Q2Text(lang), v36436Q2Buttons(), incomingPhoneId));
       return;
     }
     if(btnId==='Q2_30K' || btnId==='Q2_2L' || btnId==='Q2_5L'){
@@ -6883,7 +6890,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.52 TEMPLATE-CONTINUE-ALL-STEPS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.54 TEMPLATE-CONTINUE-ALL-STEPS-NO-LOOP - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
