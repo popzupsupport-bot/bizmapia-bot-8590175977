@@ -6782,7 +6782,7 @@ app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
   let st=null; try{ st=await getState(phone); }catch(e){}
   const lang=(st&&st.lang)||'ml';
   const stepLabel=stepLabelFromLastStep(st?st.lastStep:'');
-  const phoneId=(st&&st.phoneId)||PHONE_NUMBER_ID;
+  const phoneId=String(req.body.phoneId||'')||(st&&st.phoneId)||PHONE_NUMBER_ID; // Malappuram inbox sends 1481022538422254, Company inbox sends nothing -> state/company
   let body='';
   if(custom){ body=custom+`\n\nനിങ്ങൾ ഇപ്പോൾ *${stepLabel}* step-ൽ ആണ്.`; }
   else if(lang==='hi'){ body=`यह याद दिलाने के लिए है — आपने हमारे पिछले message का जवाब नहीं दिया। क्या आप सच में Bizmapia के बारे में और जानना चाहते हैं? मैं आपको बेहतर serve करने के लिए यहाँ हूँ।\n\nआप अभी *${stepLabel}* step पर हैं।`; }
@@ -6864,7 +6864,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.50 TEMPLATE-REMINDER-REVIVE - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.51 TEMPLATE-REMINDER-MALAPPURAM - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
