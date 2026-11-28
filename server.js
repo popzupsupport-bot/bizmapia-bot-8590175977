@@ -5382,6 +5382,28 @@ Welcome to Bizmapia! 🙏
       return;
     }
 
+    // ===== V364.50 TEMPLATE REMINDER BUTTONS =====
+    if(btnId==='TEMPLATE_CONTINUE'){
+      // User wants to continue -> Maya is ALREADY resumed (template send auto-resumed). Go back to current step.
+      const _ls50 = String(state.lastStep||'');
+      state.phoneId=incomingPhoneId; if(globalThis.__teamPaused) globalThis.__teamPaused.delete(uid);
+      state.firedGate=''; if(state.lead) state.lead.idleDone=false;
+      await setState(uid,state); clearReminders(uid);
+      const _ct = (state.lang||'ml')==='ml' ? `😊 Super! തുടരാം.\n\nനിങ്ങൾ ഇപ്പോൾ *${stepLabelFromLastStep(_ls50)}* step-ൽ ആണ്. ഇനി ഇത് മാത്രം ചെയ്യൂ 👇` : (state.lang||'ml')==='hi' ? `😊 Super! Aage badhte hain.\n\nAap abhi *${stepLabelFromLastStep(_ls50)}* step par hain. Ab sirf yeh kijiye 👇` : `😊 Super! Let us continue.\n\nYou are now at *${stepLabelFromLastStep(_ls50)}* step. Now just do this 👇`;
+      await sendWithDelay(textMessage(uid, _ct, incomingPhoneId));
+      // If at Company Video / Q1 / Q2, resend that step's buttons so user can tap immediately
+      if(_ls50.includes('Company Video')){ await sendWithDelay(interactiveButton(uid, getVideoCheckText('Company Video', lang), [{id:'VIDEO_SEEN',title:'കണ്ടു'},{id:'VIDEO_NOT_SEEN',title:'കണ്ടില്ല'}], incomingPhoneId)); }
+      else if(_ls50.includes('Q1')){ await sendWithDelay(interactiveButton(uid, v36436Q1Text(lang), v36436Q1Buttons(lang), incomingPhoneId)); }
+      else if(_ls50.includes('Q2')){ await sendWithDelay(interactiveButton(uid, v36436Q2Text(lang), v36436Q2Buttons(), incomingPhoneId)); }
+      return;
+    }
+    if(btnId==='TEMPLATE_STOP'){
+      try{ clearReminders(uid); }catch(e){}
+      await setState(uid,{...state, lastStep:'Template Reminder - Stopped by user', phoneId: incomingPhoneId, firedGate:'STOPPED'});
+      const _sm50 = (state.lang||'ml')==='ml' ? `👍 ശരി, നിർത്തി. 🙏\n\nഇനി ഞാൻ മെസ്സേജ് അയക്കില്ല. വേണമെങ്കിൽ എപ്പോൾ വേണമെങ്കിലും "Hi" അയച്ചാൽ മതി, ഞാൻ ഇവിടെയുണ്ടാകും.` : (state.lang||'ml')==='hi' ? `👍 Theek hai, rok diya. 🙏\n\nAb main message nahi bhejungi. Jab chaho "Hi" bhej dena.` : `👍 Okay, stopped. 🙏\n\nI will not send more messages. Anytime you want, just send "Hi" and I will be here.`;
+      const _mm50=textMessage(uid,_sm50,incomingPhoneId); _mm50._isIdle=true; await sendWithDelay(_mm50);
+      return;
+    }
     // ===== V364.48 TERM 3 VIDEO CHECK BUTTONS =====
     if(btnId==='VIDEO_SEEN'){
       // Seen -> next step. Company -> Q1, Opportunity -> choice, others -> keep lastStep and ask next via AI router (do not resend video)
@@ -6749,6 +6771,33 @@ try{ scheduleDayEndSummary(); }catch(e){}
 app.get('/team-inbox', async(req,res)=>{ try{ res.json({ok:true, live:true, version:'V364.3 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], chats: teamInboxChats(), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340'); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} teamInboxPush(phone,'team',text,'V340 Team Reply'); const _tm=textMessage(phone, text, PHONE_NUMBER_ID); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
+
+// ===== V364.50 TEMPLATE REMINDER - revive lost / fired chats =====
+// Team taps [Template Reminder] in Inbox. Server auto-detects user language from state.lang, adds step name, sends message + [Continue][Stop].
+// IMPORTANT: After sending, Maya is AUTO-RESUMED (unpaused) so Continue/Stop replies are handled by Maya. Team does NOT need to press [Give Back to Maya].
+app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
+  const phone=String(req.body.phone||'').replace(/[^0-9]/g,'');
+  const custom=String(req.body.text||'').trim().slice(0,900);
+  if(!phone) return res.json({ok:false,error:'phone required'});
+  let st=null; try{ st=await getState(phone); }catch(e){}
+  const lang=(st&&st.lang)||'ml';
+  const stepLabel=stepLabelFromLastStep(st?st.lastStep:'');
+  const phoneId=(st&&st.phoneId)||PHONE_NUMBER_ID;
+  let body='';
+  if(custom){ body=custom+`\n\nനിങ്ങൾ ഇപ്പോൾ *${stepLabel}* step-ൽ ആണ്.`; }
+  else if(lang==='hi'){ body=`यह याद दिलाने के लिए है — आपने हमारे पिछले message का जवाब नहीं दिया। क्या आप सच में Bizmapia के बारे में और जानना चाहते हैं? मैं आपको बेहतर serve करने के लिए यहाँ हूँ।\n\nआप अभी *${stepLabel}* step पर हैं।`; }
+  else if(lang==='en'){ body=`This is to remind you, that you have not responded to our last message. Do you really want to know more about Bizmapia? I am here to serve you better, with your last step where you left!\n\nYou are now at *${stepLabel}* step.`; }
+  else { body=`ഇത് ഒരു ഓർമ്മപ്പെടുത്തലാണ് — നിങ്ങൾ ഞങ്ങളുടെ അവസാന മെസ്സേജിന് മറുപടി തന്നില്ല. Bizmapia-യെക്കുറിച്ച് കൂടുതൽ അറിയണോ? നിങ്ങൾ നിർത്തിയ step-ൽ നിന്ന് തുടരാൻ ഞാൻ ഇവിടെയുണ്ട്, നിങ്ങളെ നന്നായി സേവിക്കാൻ.\n\nനിങ്ങൾ ഇപ്പോൾ *${stepLabel}* step-ൽ ആണ്.`; }
+  // Auto-resume Maya BEFORE sending, so Continue/Stop works without Give Back
+  try{ globalThis.__teamPaused.delete(phone); if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){}
+  try{ if(st){ st.firedGate=''; if(st.lead) st.lead.idleDone=false; st.phoneId=phoneId; await setState(phone, st); } }catch(e){}
+  try{ clearReminders(phone); }catch(e){}
+  teamInboxPush(phone,'team',body,'V364.50 Template Reminder');
+  const _msg=interactiveButton(phone, body, [{id:'TEMPLATE_CONTINUE',title: lang==='ml'?'തുടരാം':lang==='hi'?'Continue':'Continue'},{id:'TEMPLATE_STOP',title:'Stop'}], phoneId);
+  await sendWithDelay(_msg);
+  try{ await saveToSheet('System_Logs',[getISTTime(),phone,lang,'V364.50 Template Reminder '+phoneId,'Template reminder sent - step: '+stepLabel+' - Maya auto-resumed','Template Reminder',HELP_ADMIN,'Template Reminder',''],false); }catch(e){}
+  res.json({ok:true, phone, lang, step: stepLabel, autoResumed:true});
+}catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.37', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 // ===== END V340 =====
 
@@ -6815,7 +6864,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.49 STEP-AWARE-REMINDERS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.50 TEMPLATE-REMINDER-REVIVE - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
