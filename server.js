@@ -1,4 +1,4 @@
-// ===== V364.56 Q1-FIX - FULL BODY SCAN 29/11/2026 =====
+// ===== V364.58 STOP-NEW-WORDING - FULL BODY SCAN 29/11/2026 =====
 // Audited against EVERY chat in this tab (Chat funnel). All confirmed present:
 // 1 Welcome English first, then language lock EN/HI/ML only, no Manglish/mixing.
 // 2 Q1 ONLY after Company Video. Q2 ONLY for RUNNING/PLANNING, NEVER for JUST_ENQUIRY.
@@ -1993,6 +1993,15 @@ function v36436JustText(lang){
   if(lang==='hi') return `पूछताछ के लिए धन्यवाद 😊 आप हमारी सेवाएँ यहाँ देख सकते हैं।`;
   return `Thank you for your enquiry 😊 You can check our services here.`;
 }
+
+function v36458StopConfirmText(lang){
+  if(lang==='ml') return `Yes, മനസ്സിലായി. ഈ ചാറ്റ് നിർത്തണം എന്നാണ് നിങ്ങൾക്ക്. എന്റെ തുടർച്ചയായ മെസ്സേജുകളും ഓർമ്മപ്പെടുത്തലുകളും കാരണമാകാം.\n\nഇപ്പോൾ നിങ്ങളുടെ നമ്പറിൽ താൽക്കാലിക സ്റ്റോപ്പ് വെച്ചിട്ടുണ്ട്. പൂർണ്ണമായി നിർത്തണമെങ്കിൽ അറിയിക്കൂ?`;
+  if(lang==='hi') return `Yes, समझ गई। आपको यह चैट रोकनी है। शायद मेरे लगातार मैसेज और रिमाइंडर की वजह से।\n\nअभी मैंने आपके नंबर पर अस्थायी स्टॉप लगा दिया है। पूरी तरह रोकना हो तो बता दीजिए?`;
+  return `Yes, Understood. You need to stop this chat. May be due to continuous messages and reminders from me.\n\nNow i set a temporary stop on your number, If you want to stop completely let me know?`;
+}
+function v36458StopConfirmButtons(lang){
+  return [{id:'STOP_LATER',title: lang==='ml'?'Talk Later':lang==='hi'?'Talk Later':'Talk Later'},{id:'STOP_FINAL',title: lang==='ml'?'Stop':lang==='hi'?'Stop':'Stop'}];
+}
 // ===== END V364.37 Q1/Q2 =====
 
 
@@ -2920,7 +2929,7 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
 
 // ===== V250 IDLE CHECK =====
       if(type.includes('talk_later')){
-        if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
+        if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED' || String(state.lastStep||'').includes('Stop - Confirm') || String(state.lastStep||'').includes('Stopped')) return;
         const _tl = state.lead?.talkLaterLabel||'later';
         const _msg = (actualLang==='ml') ? `👋 Hi! നിങ്ങൾ പറഞ്ഞ സമയമായി. 😊\n\n${_tl} കഴിഞ്ഞ് സംസാരിക്കാം എന്ന് പറഞ്ഞിരുന്നു. ഇപ്പോൾ തുടരട്ടെ?` : (actualLang==='hi') ? `👋 Hi! Aapne bola tha ${_tl} baad baat karenge. 😊\n\nAb aage badhein?` : `👋 Hi! You asked me to talk ${_tl}. 😊\n\nShall we continue now?`;
         try{ const _m=interactiveButton(uid,_msg,[{id:'AI_STILL_HERE',title: actualLang==='ml'?'ഉണ്ട്, തുടരാം': actualLang==='hi'?'Haan, Continue':'Yes, Continue'},{id:'IDLE_TALK_LATER',title:'Talk later'},{id:'IDLE_STOP',title:'Stop'}], actualPhoneId); _m._isIdle=true; await sendWithDelay(_m); }catch(e){ const _m2=textMessage(uid,_msg,actualPhoneId); _m2._isIdle=true; await sendWithDelay(_m2); }
@@ -2961,7 +2970,7 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
       // ===== V364.48 TERM 3 VIDEO CHECK =====
       if(type.includes('VIDEO_CHECK')){
         const _ls = String(state.lastStep||'');
-        if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
+        if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED' || String(state.lastStep||'').includes('Stop - Confirm') || String(state.lastStep||'').includes('Stopped')) return;
         if(!_ls.includes('Video')) return; // user already moved past video
         const _vn = videoNameFromStep(_ls);
         try{ const _vc=interactiveButton(uid, getVideoCheckText(_vn, actualLang), [{id:'VIDEO_SEEN',title: actualLang==='ml'?'കണ്ടു':actualLang==='hi'?'देखा':'Seen'},{id:'VIDEO_NOT_SEEN',title: actualLang==='ml'?'കണ്ടില്ല':actualLang==='hi'?'नहीं देखा':'Not Seen'}], actualPhoneId); _vc._isIdle=true; await sendWithDelay(_vc); }catch(e){ const _vc2=textMessage(uid, getVideoCheckText(_vn, actualLang), actualPhoneId); _vc2._isIdle=true; await sendWithDelay(_vc2); }
@@ -2970,7 +2979,7 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
       }
       // ===== V250 MAYA REMINDER (soft finalize reminder) =====
       if(type.includes('maya_reminder')){
-        if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
+        if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED' || String(state.lastStep||'').includes('Stop - Confirm') || String(state.lastStep||'').includes('Stopped')) return;
         const avoid = (state.lead&&state.lead.avoidCount)||0;
         let kind = 'finalize'; if(avoid>=3) kind='last'; else if(avoid>=2) kind='serious';
         const txtR = getSoftReminderText(actualLang, kind);
@@ -3870,8 +3879,8 @@ app.post('/webhook', async(req,res)=>{
         return;
       }
       if(_isStop45 && !_isPayBtn45){
-        await setState(uid,{...state, lang:_lang45, lastStep:'V364.46 - Stop - Confirm', phoneId: incomingPhoneId});
-        await sendWithDelay(interactiveButton(uid, `Thanks for sharing your feedback 🙏\\n\\n*Do you need to stop your application, or want me to remind you after some time?*`, [{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+        await setState(uid,{...state, lang:_lang45, lastStep:'V364.46 - Stop - Confirm', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
+        await sendWithDelay(interactiveButton(uid, v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
         return;
       }
       // --- BRAIN FOR ALL OTHER INPUTS (text + buttons + image/audio placeholder) ---
@@ -3881,8 +3890,8 @@ app.post('/webhook', async(req,res)=>{
         if(_b45 && _b45.reply){
           try{ console.log('M45 UNIFIED BRAIN feeling='+(_b45.feeling||'')+' input='+_unified45.slice(0,60)+' btn='+_btnId45); }catch(_){}
           if(_b45.action==='STOP'){
-            await setState(uid,{...state, lang:_lang45, lastStep:'V364.46 - Brain - Stop', phoneId: incomingPhoneId});
-            await sendWithDelay(interactiveButton(uid, `Thanks for sharing your feedback 🙏\\n\\n*Do you need to stop your application, or want me to remind you after some time?*`, [{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+            await setState(uid,{...state, lang:_lang45, lastStep:'V364.46 - Brain - Stop', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
+            await sendWithDelay(interactiveButton(uid, v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
             return;
           }
           await setState(uid,{...state, lang:_lang45, m37Pause:false, m37Feeling:_b45.feeling||'', lastStep:'V364.46 - Brain - '+(_b45.feeling||''), phoneId: incomingPhoneId, aiHistory:[...((state.aiHistory||[]).slice(-10)), {role:'user',text:_unified45.slice(0,300)}, {role:'maya',text:String(_b45.reply).slice(0,500)}]});
@@ -3915,9 +3924,9 @@ app.post('/webhook', async(req,res)=>{
         const _lang36414 = (state.lang||'ml');
         // V364.36: if this was already a button tap (IDLE_STOP / BUSY_STOP), still ask the same confirm -
         // one consistent Stop flow, no direct jump, no step resend.
-        await setState(uid,{...state, lastStep:'V364.37 - Stop - Confirm', phoneId: incomingPhoneId});
-        const _cf36414 = _lang36414==='ml' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = അപേക്ഷ നിർത്താം, Yes = കുറച്ച് സമയത്തിന് ശേഷം ഓർമ്മിപ്പിക്കാം:` : _lang36414==='hi' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = आवेदन रोकें, Yes = कुछ समय बाद याद दिलाएँ:` : `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = stop application, Yes = remind after some time:`;
-        await sendWithDelay(interactiveButton(uid,_cf36414,[{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+        await setState(uid,{...state, lastStep:'V364.37 - Stop - Confirm', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
+        const _cf36414 = _lang36414==='ml' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : _lang36414==='hi' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml'))));
+        await sendWithDelay(interactiveButton(uid,_cf36414,v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
         return;
       }
     }catch(_){}
@@ -3954,7 +3963,7 @@ app.post('/webhook', async(req,res)=>{
           }
           if(_brain43 && _brain43.action==='STOP'){
             await setState(uid,{...state, m37Pause:false, lastStep:'V364.43 - Brain - Stop', phoneId: incomingPhoneId});
-            await sendWithDelay(interactiveButton(uid, `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*`, [{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+            await sendWithDelay(interactiveButton(uid, v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
             return;
           }
           const _m37 = (typeof m40_decideAI==='function') ? await m40_decideAI(txt, _m37Lang, _m37Mind) : ((typeof m37_decide==='function') ? m37_decide(txt, _m37Lang, _m37Mind) : {action:'CONTINUE_V364_36'});
@@ -3985,8 +3994,8 @@ app.post('/webhook', async(req,res)=>{
         if(_m37.action==='STOP'){
           const _l37 = _m37Lang;
           await setState(uid,{...state, m37Pause:false, lastStep:'V364.37 - Stop - Confirm', phoneId: incomingPhoneId});
-          const _cf = _l37==='ml' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = അപേക്ഷ നിർത്താം, Yes = കുറച്ച് സമയത്തിന് ശേഷം ഓർമ്മിപ്പിക്കാം:` : _l37==='hi' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = आवेदन रोकें, Yes = कुछ समय बाद याद दिलाएँ:` : `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = stop application, Yes = remind after some time:`;
-          await sendWithDelay(interactiveButton(uid,_cf,[{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+          const _cf = _l37==='ml' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : _l37==='hi' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml'))));
+          await sendWithDelay(interactiveButton(uid,_cf,v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
           return;
         }
       }
@@ -5025,9 +5034,9 @@ Welcome to Bizmapia! 🙏
       const _stopLow = String(txt||'').toLowerCase().trim();
       const _isStop = txt && !btnId && msg.type==='text' && /^\s*(stop|nirthu|nirthuka|nirthu\s*cheyyu|stop\s*cheyyu|stop\s*cheyyanam|vend|niruthu)[\s.!]*$/i.test(_stopLow);
       if(_isStop){
-        await setState(uid,{...state, lastStep:'V316 - Busy Stop - Confirm', phoneId: incomingPhoneId});
-        const _cf = (lang||state.lang||'ml')==='ml' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = അപേക്ഷ നിർത്താം, Yes = കുറച്ച് സമയത്തിന് ശേഷം ഓർമ്മിപ്പിക്കാം:` : (lang||state.lang)==='hi' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = आवेदन रोकें, Yes = कुछ समय बाद याद दिलाएँ:` : `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = stop application, Yes = remind after some time:`;
-        await sendWithDelay(interactiveButton(uid,_cf,[{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+        await setState(uid,{...state, lastStep:'V316 - Busy Stop - Confirm', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
+        const _cf = (lang||state.lang||'ml')==='ml' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : (lang||state.lang)==='hi' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml'))));
+        await sendWithDelay(interactiveButton(uid,_cf,v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
         return;
       }
     }catch(_){}
@@ -5695,9 +5704,9 @@ Let's check Business Center details.
     }
     if(btnId==='BUSY_STOP'){
       // Stop = ask confirm: really stop, or remind after some time? Buttons: Stop and Yes
-      await setState(uid, {...state, lastStep:'V283 - Busy Stop - Confirm', phoneId: incomingPhoneId});
-      const cf = lang==='ml' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = അപേക്ഷ നിർത്താം, Yes = കുറച്ച് സമയത്തിന് ശേഷം ഓർമ്മിപ്പിക്കാം:` : lang==='hi' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = आवेदन रोकें, Yes = कुछ समय बाद याद दिलाऊँ:` : `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = stop application, Yes = remind you after some time:`;
-      await sendWithDelay(interactiveButton(uid, cf, [{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
+      await setState(uid, {...state, lastStep:'V283 - Busy Stop - Confirm', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
+      const cf = lang==='ml' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : lang==='hi' ? v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))) : v36458StopConfirmText(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml'))));
+      await sendWithDelay(interactiveButton(uid, cf, v36458StopConfirmButtons(typeof lang!=='undefined'?lang:(typeof _lang45!=='undefined'?_lang45:(typeof _lang36414!=='undefined'?_lang36414:(typeof _l37!=='undefined'?_l37:'ml')))), incomingPhoneId));
       return;
     }
     if(btnId==='STOP_FINAL'){
@@ -6912,7 +6921,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.56 Q1-FIX-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.58 STOP-NEW-WORDING-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
