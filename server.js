@@ -1,3 +1,8 @@
+// V364.76 DRIVER-REMINDERS-ALL-STEPS - Built from V364.75 - Timed 1h/12h/24h reminders for Driver Step2, Step3, Step4, Step5 Date. Stale-guard by drvStep.
+// V364.75 MALAPPURAM-DRIVER-NEW-ORDER - Built from V364.74 - Step1 Greeting, Step2 Voucher+App, Step3 Demo Video reminder, Step4 Yes/No, Step5 Test Trip. Malappuram only, other numbers unchanged.
+// V364.74 MALAPPURAM-VOUCHER-NO-TRACKING - Built from V364.73 - Voucher: no sheet tracking, one-time 'did you paste?' reminder on next driver message.
+// V364.73 MALAPPURAM-VOUCHER - Built from V364.72 - Only change: DFMALCHEOM26 as copyable voucher before app link on Malappuram number.
+// V364.72 KASARGOD-SLOT2 - Built from V364.71 - Slot 2 = Kasargod 9292440924. Same pattern as Malappuram. Fill via Render env only.
 // V364.71 HEADER/BOOT-FIX ONLY - Built from V364.70 LINK-WHITELIST-GATE - Boot + /health + root + team-inbox now all say V364.71. No logic change.
 // V364.70 LINK-WHITELIST-GATE - Built from V364.69 - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
 // V364.70 WEBHOOK-AMOUNT-GATE - Built from V364.20 FINAL - ONLY 100/150/250 verify + Tender. Other amounts = UNMATCHED, no verify, no Tender, admin notified.
@@ -192,6 +197,15 @@ const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8
 const SHEET_ID_MALAPPURAM = process.env.SHEET_ID_MALAPPURAM || process.env.SHEET_ID_99954 || '1EyY_TB84wGnctyr_7K786NGS6hBoWpP82ttm2C85DUE';
 const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022538422254';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
+// ===== V364.72 KASARGOD 9292440924 - SLOT 2 - SAME PATTERN AS MALAPPURAM =====
+// Fill ONLY via Render env, no code change needed after this:
+//   PHONE_NUMBER_ID_KASARGOD (or PHONE_NUMBER_ID_F2) = Phone Number ID from Meta WhatsApp Manager for 9292440924
+//   WHATSAPP_TOKEN_KASARGOD (or WHATSAPP_TOKEN_F2) = Permanent Token for that number
+//   SHEET_ID_KASARGOD (or SHEET_ID_F2) = Kasargod Google Sheet ID (share that Sheet with the Gmail used for Sheets)
+// Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
+const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_F2 || '';
+const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || '';
+const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || '';
 
 // ===== V364.19 - GENERIC FRANCHISEE 10 SLOTS =====
 // Slot 1 = Malappuram (filled). Slots 2-10 = EMPTY - fill later via Render env, no code change to flows.
@@ -200,7 +214,7 @@ const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.en
 // Then fill its label below (or leave label, env alone is enough for routing).
 const FRANCHISEE_SLOTS = [
   { slot:1, label:'Malappuram', phoneId: PHONE_NUMBER_ID_MALAPPURAM, sheetId: SHEET_ID_MALAPPURAM, token: WHATSAPP_TOKEN_MALAPPURAM },
-  { slot:2, label:'Franchisee 2', phoneId: process.env.PHONE_NUMBER_ID_F2 || '', sheetId: process.env.SHEET_ID_F2 || '', token: process.env.WHATSAPP_TOKEN_F2 || '' },
+  { slot:2, label:'Kasargod', phoneId: PHONE_NUMBER_ID_KASARGOD, sheetId: SHEET_ID_KASARGOD, token: WHATSAPP_TOKEN_KASARGOD },
   { slot:3, label:'Franchisee 3', phoneId: process.env.PHONE_NUMBER_ID_F3 || '', sheetId: process.env.SHEET_ID_F3 || '', token: process.env.WHATSAPP_TOKEN_F3 || '' },
   { slot:4, label:'Franchisee 4', phoneId: process.env.PHONE_NUMBER_ID_F4 || '', sheetId: process.env.SHEET_ID_F4 || '', token: process.env.WHATSAPP_TOKEN_F4 || '' },
   { slot:5, label:'Franchisee 5', phoneId: process.env.PHONE_NUMBER_ID_F5 || '', sheetId: process.env.SHEET_ID_F5 || '', token: process.env.WHATSAPP_TOKEN_F5 || '' },
@@ -224,8 +238,9 @@ async function sendFranchiseeServicesMenu(uid, lang, phoneId){
 const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','918590183646']);
 function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); return TEST_NUMBERS.has(d) || TEST_NUMBERS.has(d.slice(-10)); }catch(e){ return false; } }
 function isMalappuramPhoneId(pid){ return String(pid||'')==='1481022538422254'; }
-function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; return WHATSAPP_TOKEN; }
-function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
+function isKasargodPhoneId(pid){ return !!(PHONE_NUMBER_ID_KASARGOD && String(pid||'')===String(PHONE_NUMBER_ID_KASARGOD)); }
+function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; return WHATSAPP_TOKEN; }
+function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)) return SHEET_ID_KASARGOD; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
@@ -1669,6 +1684,7 @@ async function getFiredList(force){
     if(!sheets) return firedCache.set;
     const res = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID, range: `'Fired_Loser_List'!A:A`});
     try{ const res2 = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID_MALAPPURAM, range: `'Fired_Loser_List'!A:A`}); (res2.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); }); }catch(e){ console.log('FIRED_LIST Malappuram read fail (non-fatal)', e.message); }
+    if(SHEET_ID_KASARGOD){ try{ const resK = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID_KASARGOD, range: `'Fired_Loser_List'!A:A`}); (resK.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); }); }catch(e){ console.log('FIRED_LIST Kasargod read fail (non-fatal)', e.message); } }
     const set = new Set();
     (res.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); });
     firedCache = { at: Date.now(), set };
@@ -2569,6 +2585,30 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
       } else if(type.includes('V320_CALL_345PM')){
         await sendWithDelay(textMessage(uid, v320Txt(actualLang,'REM_345PM'), actualPhoneId));
         await sendDialer(uid, 'Tap below to call:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), actualPhoneId); // V357 real dialer
+      } else if(type.includes('DRV_STEP')){
+        // ===== V364.76 DRIVER STEP REMINDERS 1h/12h/24h =====
+        // Stale guard: only fire if driver is STILL on that exact step. If moved on, skip.
+        if(!state.driverFlow) return;
+        const _is24 = type.endsWith(':24'); const _is12 = type.endsWith(':12');
+        const _when = _is24 ? (actualLang==='ml' ? '⏰ അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു. 😊' : '⏰ Last reminder — 24 hours done. 😊') : _is12 ? (actualLang==='ml' ? '🙏 12 മണിക്കൂർ കഴിഞ്ഞു — ഓർമ്മിപ്പിക്കുന്നു. 😊' : '🙏 12 hours done — reminding you. 😊') : (actualLang==='ml' ? '🙏 ഓർമ്മപ്പെടുത്തൽ 😊' : '🙏 Reminder 😊');
+        if(type.includes('DRV_STEP2')){
+          if(state.drvStep!=='VOUCHER_VIDEO') return;
+          await sendWithDelay(textMessage(uid, _when + (actualLang==='ml' ? '\n\n👇 What to do: Copy the voucher code and click Driver app button.' : '\n\n👇 What to do: Copy the voucher code and click Driver app button.'), actualPhoneId));
+          await drvSendMalappuramVoucher(uid, actualLang, actualPhoneId);
+          try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Driver app', url:PLAY_STORE}, actualPhoneId)); }catch(e){}
+        } else if(type.includes('DRV_STEP3')){
+          if(state.drvStep!=='VOUCHER_VIDEO') return;
+          await sendWithDelay(textMessage(uid, _when + (actualLang==='ml' ? '\n\n📹 Demo video കണ്ടോ?\n\n👇 What to do: Watch the video fully, then tap Watched below.' : '\n\n📹 Did you watch the demo video?\n\n👇 What to do: Watch the video fully, then tap Watched below.'), actualPhoneId));
+          if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, 'Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, actualPhoneId)); }catch(e){} }
+          await sendWithDelay(interactiveButton(uid, actualLang==='ml'?`👇 വീഡിയോ കണ്ടോ?`:`👇 Did you watch the video?`, [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], actualPhoneId));
+        } else if(type.includes('DRV_STEP4')){
+          if(state.drvStep!=='APP_CHECK') return;
+          await sendWithDelay(interactiveButton(uid, _when + (actualLang==='ml' ? '\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Tap Yes or No below.' : '\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Tap Yes or No below.'), [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], actualPhoneId));
+        } else if(type.includes('DRV_STEP5_DATE')){
+          if(state.drvStep!=='DATE') return;
+          await sendWithDelay(textMessage(uid, _when + (actualLang==='ml' ? '\n\n📅 Test Trip date തിരഞ്ഞെടുത്തോ?\n\n👇 What to do: Select your Test Trip date below - day+2 onwards.' : '\n\n📅 Did you select your Test Trip date?\n\n👇 What to do: Select your Test Trip date below - day+2 onwards.'), actualPhoneId));
+          try{ await drvSendDateButtons(uid, actualLang, actualPhoneId); }catch(e){}
+        }
       } else if(type.includes('V320_CALL_AFTER4')){
         await setState(uid,{...state, lastStep:'V320 - Callback - After 4PM Confirm', phoneId: actualPhoneId});
         await sendWithDelay(interactiveButton(uid, v320Txt(actualLang,'REM_AFTER4'), [{id:'V320_CALLED_YES',title:'Yes'},{id:'V320_CALLED_NO',title:'No'}], actualPhoneId));
@@ -3221,6 +3261,22 @@ function v364_7_continueText(lang, friendlyStep){
 // Mapping is set in Render env FRANCHISEE_REFERRAL_CODES_JSON, e.g. {"MLP001":"Malappuram","CLT002":"Calicut"}
 // Until you give the real codes, bot asks for code, validates against this map, and NEVER invents a code.
 // If code is not in map, bot does NOT assign a franchisee - it asks to re-check or continue as Direct Company.
+// V364.74 - MALAPPURAM VOUCHER DFMALCHEOM26 - NO TRACKING, ONE-TIME NEXT-MESSAGE REMINDER ONLY
+// Copy-enabled voucher: code is sent as PLAIN TEXT on its own line in its own message.
+// Driver long-presses the code in WhatsApp -> Copy -> pastes it on the VERY FIRST SCREEN of app login.
+// Benefit: 3 months to 1 year FREE recharge (duration decided by franchisee/app, bot does NOT invent a duration).
+// Shown BEFORE the app link, on Malappuram number only. No other flow changed.
+const MALAPPURAM_VOUCHER_CODE = 'DFMALCHEOM26';
+async function drvSendMalappuramVoucher(uid, lang, phoneId){
+  try{
+    const ml = lang==='ml';
+    const msg = ml
+      ? `🎁 Great! Here is your special recharge offer voucher code 😊\n\nDFMALCHEOM26\n\n📋 Copy it now\n\n⚠️ Don't forget to give this code, on your referral code box\n\n👇 What to do: First Copy the code above, then click the button below to download the app.`
+      : `🎁 Great! Here is your special recharge offer voucher code 😊\n\nDFMALCHEOM26\n\n📋 Copy it now\n\n⚠️ Don't forget to give this code, on your referral code box\n\n👇 What to do: First Copy the code above, then click the button below to download the app.`;
+    await sendWithDelay(textMessage(uid, msg, phoneId));
+    // V364.75: NO sheet tracking for voucher.
+  }catch(e){}
+}
 function drvLookupReferral(code){
   try{
     const raw=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -3232,11 +3288,22 @@ function drvLookupReferral(code){
     for(const k of Object.keys(map)){ norm[String(k).toUpperCase().replace(/[^A-Z0-9]/g,'')]=map[k]; }
     // Malappuram fallback: if its code is set separately
     if(process.env.MALAPPURAM_REFERRAL_CODE) norm[String(process.env.MALAPPURAM_REFERRAL_CODE).toUpperCase().replace(/[^A-Z0-9]/g,'')]='Malappuram';
+    // V364.73 Malappuram voucher - locked in code, no env needed: DFMALCHEOM26 = Malappuram
+    norm['DFMALCHEOM26']='Malappuram';
     if(norm[raw]) return {code:raw, franchisee:norm[raw]};
     return null;
   }catch(e){ return null; }
 }
 
+// V364.76 - Driver reminders helper: schedules 1h / 12h / 24h for one driver step.
+// Same pattern as opportunity reminders (install:TYPE:1/12/24). Firing is handled in scheduleReminder chain.
+function drvScheduleStepReminders(uid, lang, phoneId, stepTag){
+  try{
+    scheduleReminder(uid, 'install:DRV_'+stepTag+':1', lang, 1*60*60*1000, phoneId);
+    scheduleReminder(uid, 'install:DRV_'+stepTag+':12', lang, 12*60*60*1000, phoneId);
+    scheduleReminder(uid, 'install:DRV_'+stepTag+':24', lang, 24*60*60*1000, phoneId);
+  }catch(e){}
+}
 // Driver video link: set in Render env DRIVER_VIDEO_URL later by user. Button created NOW, link added later. If empty, bot still sends Watched / See Video buttons.
 // LOCKED: Driver income withdraw = AFTER 24 HOURS ONLY (user correction, not 48h). Test-trip date rule (day+2) and reschedule 48h rule are separate.
 const DRV_VIDEO_URL = process.env.DRIVER_VIDEO_URL || '';
@@ -3345,8 +3412,30 @@ app.post('/webhook', async(req,res)=>{
       const _isNoTripsText = /(not getting|no trip|trip.*(not|illa|varunnilla|kittunnilla|kittunnilla|illa)|trip.*kid|trip.*varun)/i.test(String(txt||'')) && (state.driverFlow || state.drvStep==='DONE' || state.lastStep||'').includes('Driver');
       if(btnId==='RIDE_ATTACH' || _isDrvBtn || _isTestTripText || _isNoTripsText){
         const _drvSet = async(patch)=>{ state={...state, ...patch, phoneId: incomingPhoneId}; await setState(uid, state); };
+        // V364.75: Old next-message voucher hook REMOVED. Step 4 Yes/No IS the voucher check now.
         // --- RIDE_ATTACH: send driver video + Watched / See Video ---
         if(btnId==='RIDE_ATTACH'){
+          // V364.75 MALAPPURAM NEW ORDER: Step2 Voucher+App FIRST, then Step3 Demo Video as reminder. Other numbers keep old order.
+          if(String(incomingPhoneId||'')==='1481022538422254'){
+            await _drvSet({driverFlow:true, drvStep:'VOUCHER_VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.75 - Driver - Step1 Greeting + Step2 Voucher'});
+            const _greet = _drvMl
+              ? `🙏 Vanakkam! Welcome to Bizmapia! 😊\n\n👍 Great decision! You are going to attach your vehicle with us.\n\n👇 What to do now: I will give you your voucher code + app link first, then demo video. Follow each step, I will remind you.`
+              : `🙏 Vanakkam! Welcome to Bizmapia! 😊\n\n👍 Great decision! You are going to attach your vehicle with us.\n\n👇 What to do now: I will give you your voucher code + app link first, then demo video. Follow each step, I will remind you.`;
+            await sendWithDelay(textMessage(uid, _greet, incomingPhoneId));
+            await drvSendMalappuramVoucher(uid, _drvLang, incomingPhoneId);
+            try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Driver app', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
+            // Step 3 - Demo video AS REMINDER
+            const _vmsg2 = _drvMl
+              ? `📹 Good! Now watch this demo video 😊\n\n👍 This video shows how to attach your vehicle fully.\n\n👇 What to do: Watch the video fully, then tap Watched below.`
+              : `📹 Good! Now watch this demo video 😊\n\n👍 This video shows how to attach your vehicle fully.\n\n👇 What to do: Watch the video fully, then tap Watched below.`;
+            await sendWithDelay(textMessage(uid, _vmsg2, incomingPhoneId));
+            if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, 'Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){} }
+            await sendWithDelay(interactiveButton(uid, _drvMl?`👇 വീഡിയോ കണ്ടോ?`:`👇 Did you watch the video?`, [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], incomingPhoneId));
+            // V364.76: Step 2 + Step 3 timed reminders 1h/12h/24h
+            drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP2');
+            drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP3');
+            return;
+          }
           await _drvSet({driverFlow:true, drvStep:'VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.19 - Driver - Video'});
           const _vmsg=_drvMl
             ? `🚖 ബിസ്മാപ്പിയയിൽ വാഹനം ബന്ധിപ്പിക്കാം! 🙏\n\n📹 ആദ്യം ഈ വീഡിയോ കാണൂ - വാഹനം എങ്ങനെ ബന്ധിപ്പിക്കാം എന്ന് മുഴുവൻ ഇതിൽ ഉണ്ട്.\n\nവീഡിയോ കണ്ട ശേഷം താഴെ "Watched" അമർത്തൂ, ഞാൻ നിങ്ങളെ സഹായിക്കാം.`
@@ -3364,6 +3453,13 @@ app.post('/webhook', async(req,res)=>{
         // --- WATCHED: ask referral code FIRST, then app link ---
         // App login asks referral code. Bot must capture it BEFORE app link, otherwise fee/recharge/incentives cannot be attributed.
         if(btnId==='DRV_WATCHED'){
+          // V364.75 MALAPPURAM: Voucher already given in Step 2. Watched -> Step 4 Yes/No check. No REF_ASK for Malappuram.
+          if(String(incomingPhoneId||'')==='1481022538422254'){
+            await _drvSet({driverFlow:true, drvStep:'APP_CHECK', lastStep:'V364.75 - Driver - Step4 App+Voucher Check'});
+            await sendWithDelay(interactiveButton(uid, _drvMl?`🙏 Great! One check 😊\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Check your app first - app downloaded? Code pasted in referral code box on first screen? Then tap Yes or No.`:`🙏 Great! One check 😊\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Check your app first - app downloaded? Code pasted in referral code box on first screen? Then tap Yes or No.`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], incomingPhoneId));
+            drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP4');
+            return;
+          }
           await _drvSet({driverFlow:true, drvStep:'REF_ASK', lastStep:'V364.19 - Driver - Referral Ask'});
           await sendWithDelay(interactiveButton(uid, _drvMl?`👍 നന്നായി!\n\n❓ നിങ്ങൾക്ക് referral code ഉണ്ടോ?\n\n⚠️ Referral code ആപ്പിൽ login ചെയ്യുമ്പോൾ ഏറ്റവും ആദ്യത്തെ സ്ക്രീനിൽ തന്നെ കൊടുക്കണം.\n\n🎁 ഈ referral code ആണ് നിങ്ങളുടെ FREE recharge opportunity assurance activate ചെയ്യുന്നത്.\n\n📌 Note: നൽകിയിരിക്കുന്ന ഏരിയയിൽ referral code maintain ചെയ്യൂ - നിങ്ങൾക്ക് best free recharge offer കിട്ടാൻ.\n\nReferral code ഉണ്ടെങ്കിൽ നിങ്ങൾ ആ franchisee-യുടെ കീഴിലാണ്. ഇല്ലെങ്കിൽ Direct Company registration ആണ്.`:`👍 Great!\n\n❓ Do you have a referral code?\n\n⚠️ Referral code must be entered on the VERY FIRST SCREEN of app login.\n\n🎁 This referral code activates your FREE recharge opportunity assurance.\n\n📌 Note: Maintain referral code in the given area to avail best free recharge offer for you.\n\nWith a referral code you belong to that franchisee. Without it, it is Direct Company registration.`, [{id:'DRV_REF_YES',title:'Yes, I have'},{id:'DRV_REF_NO',title:'No code'}], incomingPhoneId));
           return;
@@ -3371,6 +3467,7 @@ app.post('/webhook', async(req,res)=>{
         // --- REFERRAL: No code = Direct Company -> app link ---
         if(btnId==='DRV_REF_NO' || btnId==='DRV_REF_SKIP'){
           await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:'', drvFranchisee:'Direct Company', lastStep:'V364.19 - Driver - App Link - Direct Company'});
+          // V364.74: voucher already sent in WATCHED - do NOT resend here. Reminder above already fired on this message.
           const _amsg0=_drvMl?`✅ ശരി - Direct Company registration.\n\n📱 ഇനി താഴെയുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്ത് ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യൂ. ആപ്പിൽ login-ന്റെ ആദ്യ സ്ക്രീനിൽ referral code ചോദിച്ചാൽ ഒഴിവാക്കൂ / കാലിയായി വിടൂ.`:`✅ OK - Direct Company registration.\n\n📱 Now click the button below and install our app. On the first screen of app login, if it asks for a referral code, skip / leave it blank.`;
           await sendWithDelay(textMessage(uid, _amsg0, incomingPhoneId));
           try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Install App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
@@ -3399,6 +3496,14 @@ app.post('/webhook', async(req,res)=>{
             return;
           }
         }
+        // --- V364.75 Step 4 NO: resend voucher + app once, ask Step 4 again ---
+        if(btnId==='DRV_APP_NO'){
+          await drvSendMalappuramVoucher(uid, _drvLang, incomingPhoneId);
+          try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Driver app', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
+          await _drvSet({driverFlow:true, drvStep:'APP_CHECK', lastStep:'V364.75 - Driver - Step4 No - Voucher Resent'});
+          await sendWithDelay(interactiveButton(uid, _drvMl?`😊 No problem!\n\n👇 What to do: Copy again - DFMALCHEOM26 - Paste it in referral code box on first screen, then tap Yes.`:`😊 No problem!\n\n👇 What to do: Copy again - DFMALCHEOM26 - Paste it in referral code box on first screen, then tap Yes.`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], incomingPhoneId));
+          return;
+        }
         // --- DOUBTS anywhere in driver flow: support numbers, 9AM-5PM only ---
         if(btnId==='DRV_DOUBTS' || btnId==='DRV_CONFIRM_DOUBTS'){
           await _drvSet({driverFlow:true, lastStep:'V364.19 - Driver - Doubts'});
@@ -3408,6 +3513,7 @@ app.post('/webhook', async(req,res)=>{
         // --- YES attached / Test Trip text: schedule date (day+2 onwards) ---
         if(btnId==='DRV_YES_ATTACHED' || _isTestTripText){
           await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.19 - Driver - Schedule Test Trip'});
+          drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP5_DATE');
           const _smsg=_drvMl?`👍 നന്നായി! ഇനി ടെസ്റ്റ് ട്രിപ്പ് ഷെഡ്യൂൾ ചെയ്യാം. 📅`:`👍 Great! Now let us schedule your test trip. 📅`;
           await sendWithDelay(textMessage(uid, _smsg, incomingPhoneId));
           await drvSendDateButtons(uid, _drvLang, incomingPhoneId);
@@ -6061,10 +6167,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.71', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.76', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.71', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.76', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -6096,16 +6202,16 @@ app.get('/render-stats', async(req,res)=>{
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.71', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.71', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.71', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.71', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.76', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.76', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.76', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.76', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
 app.get('/team-inbox', async(req,res)=>{ try{ res.json({ok:true, live:true, version:'V364.71 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], chats: teamInboxChats(), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340'); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} teamInboxPush(phone,'team',text,'V340 Team Reply'); const _tm=textMessage(phone, text, PHONE_NUMBER_ID); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.71', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.76', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 // ===== END V340 =====
 
 
@@ -6117,7 +6223,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.71', p
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.71';
+const V364_VERSION = 'V364.76';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -6139,7 +6245,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ const tt = typeof getISTTime==='function'?getISTTime():new Date().toISOString(); const msg = 'BIZMAPIA DAY END REPORT - V364\nDate: '+tt+'\nNew users / Returning / BO completions / Services completions / Reminders / Talk Later / Stopped / Losers returned / Reviews / Team Feedback pending / Agreement next 7 days / Late Risk >7 days\nNumbers must match Google Sheet. If Sheet writes pending, check Sheet now. 🙏'; for(const to of V364_DAY_END_TO){ try{ if(typeof sendWhatsAppMessage==='function') await sendWhatsAppMessage(to, msg); else if(typeof sendWithDelay==='function') await sendWithDelay({to, text:msg}); }catch(e){} } return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.71', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.76', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -6148,7 +6254,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.71', checks:{
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.71', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.76', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -6171,7 +6277,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.71 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.76 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
