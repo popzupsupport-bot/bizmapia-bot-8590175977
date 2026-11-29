@@ -1,17 +1,19 @@
-// ===== V364.66 STOP-USER-WORDING - FULL BODY SCAN 29/11/2026 =====
-// RECORDED MISTAKE 29/11/2026 - V364.66: V364.65 wrongly reverted Stop confirm to old 25 Nov '[Stop][Yes] / Thanks for sharing feedback' wording. User showed screenshot from 'Rebuilding May bot' chat proving the 'temporary stop' wording + [Talk Later][Stop] IS his own locked wording, superseding the old one. Lesson: check ALL previous chats, not just the first memory hit. V364.66 restores user's wording + [Talk Later][Stop], keeps V364.64 top guard.
+// ===== V364.67 VERIFIED-NO-IDLE - FULL BODY SCAN 29/11/2026 =====
+// RECORDED MISTAKE 29/11/2026 11:50 IST - V364.67: Render log 11:41-11:45 am showed 918139021300 Payment VERIFIED still got maya_idle_1->2->3 escalated. Firing callback only checked flow DONE, not verified/STOPPED. Fix: firing-time guard - no reminder fires for verified/STOPPED/DONE. Other 3 numbers (Business Video Sent / Ready 15L) Stage 2->3 was legitimate idle, not a bug.
 
-// RECORDED MISTAKE 29/11/2026 - V364.66: User rejected V364.58 confirm 'Temporary stop set - if you want to stop completely, let me know? [Talk Later][Stop]'. That wording was invented, not his locked reply. Locked reply from 25 Nov chat: 'Thanks for sharing your feedback / Do you need to stop your application, or want me to remind you after some time? [Stop][Yes]'. Stop=permanent fired, Yes=remind 1h/12h/24h only.
+// RECORDED MISTAKE 29/11/2026 - V364.67: V364.65 wrongly reverted Stop confirm to old 25 Nov '[Stop][Yes] / Thanks for sharing feedback' wording. User showed screenshot from 'Rebuilding May bot' chat proving the 'temporary stop' wording + [Talk Later][Stop] IS his own locked wording, superseding the old one. Lesson: check ALL previous chats, not just the first memory hit. V364.67 restores user's wording + [Talk Later][Stop], keeps V364.64 top guard.
 
-// RECORDED MISTAKE 29/11/2026 11:35 IST - V364.66 STOP-USER-WORDING: User pointed same Stop issue again today. 919562149577 typed Stop at 11:34:56 after 'Shall I stop here, or talk later?' Maya replied 11:34:57 'Shall we continue? [Business Opportunity | Use Other Services]'. Why repeated: Stop fixed 3x in lower places (V316/V364.37/M45), V62/V63 fixed Q1/_super only, never Stop. V296 last-net had no Stop guard, so fell-through Stop became Continue. Fix: ONE top guard at webhook start before M45/Brain/V301/V296, sends v36458 confirm (Temporary or Permanent?) + [Talk Later][Stop]. STOP_LATER=temporary 1h/12h/24h then fired, STOP_FINAL=permanent fired, no more messages. Includes V364.63 _super fix + V364.62 Q1 fix.
+// RECORDED MISTAKE 29/11/2026 - V364.67: User rejected V364.58 confirm 'Temporary stop set - if you want to stop completely, let me know? [Talk Later][Stop]'. That wording was invented, not his locked reply. Locked reply from 25 Nov chat: 'Thanks for sharing your feedback / Do you need to stop your application, or want me to remind you after some time? [Stop][Yes]'. Stop=permanent fired, Yes=remind 1h/12h/24h only.
 
-// RECORDED MISTAKE 29/11/2026 11:25 IST - V364.66 STOP-USER-WORDING: _super defined only inside TEMPLATE_CONTINUE, but 4 handlers used it outside scope -> ReferenceError _super is not defined, webhook crashed, Q1/Q2 never sent. Victim 97466787507 tapped COMPANY_WATCHED at 11:25:27, no Q1. Fixed 5395 COMPANY_KNOW/SKIP, 5400 COMPANY_WATCHED, 5463 VIDEO_SEEN->Q1, 5499 Q1->Q2 to send plain Q1/Q2 text without _super. TEMPLATE_CONTINUE _super lines kept (in-scope). Includes V364.62 Q1-reminder fix.
+// RECORDED MISTAKE 29/11/2026 11:35 IST - V364.67 VERIFIED-NO-IDLE: User pointed same Stop issue again today. 919562149577 typed Stop at 11:34:56 after 'Shall I stop here, or talk later?' Maya replied 11:34:57 'Shall we continue? [Business Opportunity | Use Other Services]'. Why repeated: Stop fixed 3x in lower places (V316/V364.37/M45), V62/V63 fixed Q1/_super only, never Stop. V296 last-net had no Stop guard, so fell-through Stop became Continue. Fix: ONE top guard at webhook start before M45/Brain/V301/V296, sends v36458 confirm (Temporary or Permanent?) + [Talk Later][Stop]. STOP_LATER=temporary 1h/12h/24h then fired, STOP_FINAL=permanent fired, no more messages. Includes V364.63 _super fix + V364.62 Q1 fix.
 
-// RECORDED MISTAKE 29/11/2026 - V364.66 STOP-USER-WORDING: Pinpoint from 28 Nov chats - TERM 3 Video Check for every video, BUT Company Video reminder = Q1 replacing Video reminder (Hope you saw informative video... select intention). Old V270 paths (sorted business + AI_BUSINESS) still used setTimeout Capacity reminder, skipping Q1, dying on redeploy. User 917034757977 got video 10:08, no Q1 by 10:25. V364.61 was WRONG - it added VIDEO_CHECK for Company Video. V364.66 discards V364.61, removes setTimeout Capacity, schedules persistent COMPANY_VIDEO_3MIN Q1 at 3min in both V270 paths. Includes V364.59 Services-only + V364.60 Stage fix.
+// RECORDED MISTAKE 29/11/2026 11:25 IST - V364.67 VERIFIED-NO-IDLE: _super defined only inside TEMPLATE_CONTINUE, but 4 handlers used it outside scope -> ReferenceError _super is not defined, webhook crashed, Q1/Q2 never sent. Victim 97466787507 tapped COMPANY_WATCHED at 11:25:27, no Q1. Fixed 5395 COMPANY_KNOW/SKIP, 5400 COMPANY_WATCHED, 5463 VIDEO_SEEN->Q1, 5499 Q1->Q2 to send plain Q1/Q2 text without _super. TEMPLATE_CONTINUE _super lines kept (in-scope). Includes V364.62 Q1-reminder fix.
 
-// RECORDED MISTAKE 29/11/2026 10:15 IST - V364.66 STOP-USER-WORDING: maya_idle_1 crashed 'Cannot access stage before initialization' because stage was used at line 2946 before const stage at 2949. Chain died, maya_idle_2/3 skipped out-of-order last=0. Fixed by moving const stage above the check. Users affected: 918848142822, 917034757977. Also includes V364.59 Services-only fix.
+// RECORDED MISTAKE 29/11/2026 - V364.67 VERIFIED-NO-IDLE: Pinpoint from 28 Nov chats - TERM 3 Video Check for every video, BUT Company Video reminder = Q1 replacing Video reminder (Hope you saw informative video... select intention). Old V270 paths (sorted business + AI_BUSINESS) still used setTimeout Capacity reminder, skipping Q1, dying on redeploy. User 917034757977 got video 10:08, no Q1 by 10:25. V364.61 was WRONG - it added VIDEO_CHECK for Company Video. V364.67 discards V364.61, removes setTimeout Capacity, schedules persistent COMPANY_VIDEO_3MIN Q1 at 3min in both V270 paths. Includes V364.59 Services-only + V364.60 Stage fix.
 
-// RECORDED MISTAKE 29/11/2026 10:04 IST - User informed, assistant recorded as mistake: If user selects Services, Maya must give ONLY 4 Services (Cab / Directory / Delivery / Booking), NEVER Business Opportunity button inside a service message. Bug was in 4th service message: [Book Anything | Business Opportunity]. Fixed in V364.66 - removed AI_BUSINESS from 4th service message, kept only SVC_BOOKING. If this error comes again, refer to this record. Chat 919447008606 screenshot proof.
+// RECORDED MISTAKE 29/11/2026 10:15 IST - V364.67 VERIFIED-NO-IDLE: maya_idle_1 crashed 'Cannot access stage before initialization' because stage was used at line 2946 before const stage at 2949. Chain died, maya_idle_2/3 skipped out-of-order last=0. Fixed by moving const stage above the check. Users affected: 918848142822, 917034757977. Also includes V364.59 Services-only fix.
+
+// RECORDED MISTAKE 29/11/2026 10:04 IST - User informed, assistant recorded as mistake: If user selects Services, Maya must give ONLY 4 Services (Cab / Directory / Delivery / Booking), NEVER Business Opportunity button inside a service message. Bug was in 4th service message: [Book Anything | Business Opportunity]. Fixed in V364.67 - removed AI_BUSINESS from 4th service message, kept only SVC_BOOKING. If this error comes again, refer to this record. Chat 919447008606 screenshot proof.
 
 // Audited against EVERY chat in this tab (Chat funnel). All confirmed present:
 // 1 Welcome English first, then language lock EN/HI/ML only, no Manglish/mixing.
@@ -2009,7 +2011,7 @@ function v36436JustText(lang){
 }
 
 function v36458StopConfirmText(lang){
-  // V364.66 CORRECTED 29/11/2026 - V364.66 was WRONG. User showed screenshot from "Rebuilding May bot" chat:
+  // V364.67 CORRECTED 29/11/2026 - V364.67 was WRONG. User showed screenshot from "Rebuilding May bot" chat:
   // THIS "temporary stop" wording IS the user's own locked wording, not invented. Old 25 Nov "[Stop][Yes] / Thanks for sharing feedback" was superseded and removed from all 15 places.
   // EN kept EXACT from screenshot. ML is exact Malayalam from screenshot. HI is direct translation of same lines.
   if(lang==='ml') return `Yes, മനസ്സിലായി. ഈ ചാറ്റ് നിർത്തണം എന്നാണ് നിങ്ങൾക്ക്. എന്റെ തുടർച്ചയായ മെസ്സേജുകളും ഓർമ്മപ്പെടുത്തലുകളും കാരണമാകാം.\n\nഇപ്പോൾ നിങ്ങളുടെ നമ്പറിൽ താൽക്കാലിക സ്റ്റോപ്പ് വെച്ചിട്ടുണ്ട്. പൂർണ്ണമായി നിർത്തണമെങ്കിൽ അറിയിക്കൂ?`;
@@ -2017,7 +2019,7 @@ function v36458StopConfirmText(lang){
   return `Yes, Understood. You need to stop this chat. May be due to continuous messages and reminders from me.\n\nNow i set a temporary stop on your number, If you want to stop completely let me know?`;
 }
 function v36458StopConfirmButtons(lang){
-  // V364.66: buttons EXACT from screenshot: [Talk Later] [Stop]. STOP_LATER=Talk Later=temporary stop continues, 1 reminder at his time only. STOP_FINAL=Stop=stop completely, no more messages, fired list.
+  // V364.67: buttons EXACT from screenshot: [Talk Later] [Stop]. STOP_LATER=Talk Later=temporary stop continues, 1 reminder at his time only. STOP_FINAL=Stop=stop completely, no more messages, fired list.
   return [{id:'STOP_LATER',title:'Talk Later'},{id:'STOP_FINAL',title:'Stop'}];
 }
 // ===== END V364.37 Q1/Q2 =====
@@ -2793,6 +2795,10 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
       if(redisReady && redis){ await redis.del(`reminder:${uid}:${type}`); }
       const state = await getState(uid);
       if(!state || state.flow==='DONE') return;
+      // V364.67 VERIFIED/STOPPED GUARD 29/11/2026 - Log proof 29/11 11:41-11:45 am: 918139021300 was Payment VERIFIED yet got maya_idle_1->2->3 escalated.
+      // Cause: firing callback only checked flow DONE. VERIFIED webhook clears old timers, but any idle timer re-armed AFTER verification (user replies to give name/details) fired anyway.
+      // Fix: NEVER fire ANY reminder (idle, GEN, OPP, video) for VERIFIED / STOPPED / DONE. Verified users go to Details/Tender flow, never Idle.
+      if(state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED' || String(state.lastStep||'').includes('Stopped - Fired') || String(state.lastStep||'').includes('Stop - Confirm') && state.firedGate==='STOPPED') return;
       if(state.isRealTime && state.lastReplyAt && (Date.now() - state.lastReplyAt) < 2*60*1000){ console.log(`V290 SKIP reminder ${type} - real-time user replied ${Math.round((Date.now()-state.lastReplyAt)/1000)}s ago`); return; }
       const lastActive = state.lastActive ? Date.now() - state.lastActive : 999999999;
       if(type.endsWith(':1') && !type.endsWith(':12') && !type.endsWith(':24') && lastActive < 30*60*1000){ console.log(`Skipping 1h reminder, active ${lastActive}ms ago`); return; }
@@ -2959,7 +2965,7 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
         if(String(uid).endsWith('8590175977')){ console.log(`V364 SKIP idle - test number ${uid}`); return; }
         // If user already replied / paid / done / stopped -> do NOT nudge
         if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
-        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages - V364.66 FIX: MUST be before any use of stage, else TDZ crash Cannot access 'stage' before initialization at 2946 (918848142822 + 917034757977, 29/11/2026)
+        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages - V364.67 FIX: MUST be before any use of stage, else TDZ crash Cannot access 'stage' before initialization at 2946 (918848142822 + 917034757977, 29/11/2026)
         // V364.47 FIX (919961660712): user replied <2min ago -> SKIP this stage but ADVANCE lastIdleStage.
         // Old code returned WITHOUT advancing, so Stage 2-6 all failed the order check (stage!==last+1) and the whole chain died silently, no reminder ever.
         if(state.lastUserAt && (Date.now()-state.lastUserAt) < 2*60*1000){ try{ state.lead=state.lead||{}; state.lead.lastIdleStage=stage; if(stage>=6) state.lead.idleDone=true; await setState(uid,state); }catch(e){} console.log(`V364.47 SKIP idle stage=${stage} - user just replied, advancing stage so chain survives`); return; }
@@ -3856,7 +3862,7 @@ app.post('/webhook', async(req,res)=>{
     const incomingPhoneId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID; try{ if(uid && incomingPhoneId) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){}
     const txt = msg.text?.body||'';
     let btnId = msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
-    // ===== V364.66 TOP STOP GUARD - SINGLE SOURCE OF TRUTH - 29/11/2026 =====
+    // ===== V364.67 TOP STOP GUARD - SINGLE SOURCE OF TRUTH - 29/11/2026 =====
     // WHY THIS REPEATED: Stop was fixed 3 times in 3 LOWER places (V316 at ~5036, V364.37 at ~3931, M45 at ~3889),
     // but V62/V63 deploys touched only Q1 reminder / _super, never Stop. Any path that fell through to V296 last-net
     // sent 'Shall we continue? [Business Opportunity | Use Other Services]' for 'Stop' (919095216700 on 25 Nov, 919562149577 on 29 Nov).
@@ -3872,7 +3878,7 @@ app.post('/webhook', async(req,res)=>{
       const _topIsFinalLater = /STOP_FINAL|STOP_LATER|FIRED_STOP|TEMPLATE_STOP/.test(_topStopBtn);
       if((_topIsStopText || _topIsStopBtn) && !_topIsFinalLater){
         const _topLang = state.lang || 'ml';
-        await setState(uid,{...state, lang:_topLang, lastStep:'V364.66 - Stop - Confirm Temporary or Permanent', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
+        await setState(uid,{...state, lang:_topLang, lastStep:'V364.67 - Stop - Confirm Temporary or Permanent', phoneId: incomingPhoneId}); try{clearReminders(uid);}catch(e){}
         await sendWithDelay(interactiveButton(uid, v36458StopConfirmText(_topLang), v36458StopConfirmButtons(_topLang), incomingPhoneId));
         return;
       }
@@ -4816,8 +4822,8 @@ Welcome to Bizmapia! 🙏
         await setState(uid,{...state, lastStep:'V270 - Business Video Sent', aiMode:true, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}});
         await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId));
         // V270: Capacity reminder after 3 min (180s) - only if user has NOT replied / picked level yet
-        // V364.66 FIX: OLD V270 setTimeout Capacity reminder REMOVED - it skipped Q1, jumped to 30K/2L/5L, and died on redeploy. Company Video reminder = Q1 (replaces Video reminder).
-        try{ scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3', sl, 3*60*1000, incomingPhoneId); }catch(e){} // V364.66: Q1 at 3min, persistent in Redis
+        // V364.67 FIX: OLD V270 setTimeout Capacity reminder REMOVED - it skipped Q1, jumped to 30K/2L/5L, and died on redeploy. Company Video reminder = Q1 (replaces Video reminder).
+        try{ scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3', sl, 3*60*1000, incomingPhoneId); }catch(e){} // V364.67: Q1 at 3min, persistent in Redis
         try{ await logLeadPerfect(uid, state, {lastMsg: txt, summary: 'V265 sorted: business_opportunity'}); }catch(e){}
         return;
       }
@@ -4985,8 +4991,8 @@ Welcome to Bizmapia! 🙏
       const sortMsg = sl==='ml' ? `👍 മനസ്സിലായി! ബിസിനസ് അവസരമാണ് വേണ്ടത്. 🙏\n\n🎥 *വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.*\n\nകമ്പനി എന്താണ് *പ്രതീക്ഷിക്കുന്നത്*,\nഅവസരത്തിന് അപേക്ഷിക്കാനുള്ള *Terms & Conditions* എന്തൊക്കെയാണ് —\n_എല്ലാം ഇതിൽ ഉണ്ട്._\n\n👇 *വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:*\n\nവീഡിയോ കണ്ട ശേഷം റിപ്ലൈ ചെയ്യൂ.\n\nഅതിന് ശേഷം *Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം* തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳` : sl==='hi' ? `👍 समझ गई! बिज़नेस अवसर चाहिए। 🙏\n\n🎥 *वीडियो देखें, कंपनी को समझें।*\n\nकंपनी क्या *उम्मीद* करती है, अवसर के लिए *Terms & Conditions* क्या हैं — _सब इसमें है।_\n\n👇 *इस अवसर का वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:*\n\nवीडियो देखने के बाद रिप्लाई करें।\n\nउसके बाद *Bizmapia से सही अवसर* चुनने में मैं मदद करूंगी। 🤝 ⏳` : `👍 Got it! You want Business Opportunity. 🙏\n\n🎥 *Watch the video, understand the company.*\n\nWhat the company *expects*, what are the *Terms & Conditions* to apply — _everything is in it._\n\n👇 *Click the button below to see video right now - See Video:*\n\nSee the video right now and reply after seeing it.\n\nAfter that I will help you choose the *right opportunity from Bizmapia.* 🤝 ⏳`;
       await setState(uid,{...state, lastStep:'V270 - Business Video Sent', aiMode:true, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}});
       await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId));
-      // V364.66 FIX: OLD V270 setTimeout Capacity reminder REMOVED - it skipped Q1, jumped to 30K/2L/5L, and died on redeploy. Company Video reminder = Q1 (replaces Video reminder).
-      try{ scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3', sl, 3*60*1000, incomingPhoneId); }catch(e){} // V364.66: Q1 at 3min, persistent in Redis
+      // V364.67 FIX: OLD V270 setTimeout Capacity reminder REMOVED - it skipped Q1, jumped to 30K/2L/5L, and died on redeploy. Company Video reminder = Q1 (replaces Video reminder).
+      try{ scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3', sl, 3*60*1000, incomingPhoneId); }catch(e){} // V364.67: Q1 at 3min, persistent in Redis
       await saveToSheet('System_Logs',[nowIso,uid,sl,'V276 AI_BUSINESS '+incomingPhoneId,'AI_BUSINESS button -> direct Company Video + See Video button, no AI loop','V276',HELP_ADMIN,'V276 Business',''],false);
       // V343 FIX: Business Opportunity tap itself must also write to Franchise_Funnel, not only System_Logs - user found Nov 22 test missing
       try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,sl,'Business Opportunity '+incomingPhoneId,'Business Opportunity - Tapped','Clicked',HELP_MARKETING,'V343 Business Tapped',''],true); }catch(e){}
@@ -6332,7 +6338,7 @@ function v350DoubtAnswer(low, L){
     // V296 UNIVERSAL RESPONDER - 🔒 LOCKED: NEVER restart if in finalization. If we reach here in finalization, V301/V302/V303 already handled it. This block is fallback ONLY for non-finalization.
     // V296 GUARD - if finalization, NEVER generic restart
     try{ var _g=(state.lastStep||''); if(/Company Video|Capacity|Opportunity Video|Benefits|Support|Requirements|Corp Check|Pay Token|V300|Video Known|Balance Shown|Submit Application/.test(_g) && isFreeText){ var _Lg=lang||state.lang||'en'; var _mg='Got it - '+String(txt||'').slice(0,50)+'. We are in '+_g+' step. Are you ready to continue? Tap below.'; try{ await sendWithDelay(interactiveButton(uid,_mg,[{id:'AI_BUSINESS',title:'Business Opportunity'}],incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_mg,incomingPhoneId)); } await saveToSheet('System_Logs',[nowIso,uid,_Lg,'V296 Guard '+incomingPhoneId,'Guard prevented restart', 'V296-GUARD',HELP_ADMIN,'V296 Guard',''],false); return; } }catch(_){}
-    // V364.66 DEFENSIVE: if Stop ever reaches here (top guard skipped), NEVER send Continue. Return silently - top guard already asked confirm.
+    // V364.67 DEFENSIVE: if Stop ever reaches here (top guard skipped), NEVER send Continue. Return silently - top guard already asked confirm.
     try{ const _v296Stop = String(txt||'').toLowerCase().trim(); if(/^(stop|nirthu|nirthuka|stop\s*cheyyu|vend|niruthu)[\s.!]*$/i.test(_v296Stop)){ return; } }catch(_){}
     // This is the LAST net: anything that reached here (AI null, unknown button, joke, doubt, abuse, emoji, gibberish, sticker, photo, location, single letter) gets ONE warm reply in user's language + guides back to next step.
     // Rule: NEVER send old mainMenu (Thank you for selecting English + 5 services). NEVER send bare Sorry + Repeat. ALWAYS: acknowledge what they said + answer or ask 1 question + 2 buttons max.
@@ -6955,7 +6961,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.66 STOP-USER-WORDING-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.67 VERIFIED-NO-IDLE-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
