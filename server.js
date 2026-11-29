@@ -1,5 +1,7 @@
-// ===== V364.59 SERVICES-ONLY-FIX - FULL BODY SCAN 29/11/2026 =====
-// RECORDED MISTAKE 29/11/2026 10:04 IST - User informed, assistant recorded as mistake: If user selects Services, Maya must give ONLY 4 Services (Cab / Directory / Delivery / Booking), NEVER Business Opportunity button inside a service message. Bug was in 4th service message: [Book Anything | Business Opportunity]. Fixed in V364.59 - removed AI_BUSINESS from 4th service message, kept only SVC_BOOKING. If this error comes again, refer to this record. Chat 919447008606 screenshot proof.
+// ===== V364.60 STAGE-FIX - FULL BODY SCAN 29/11/2026 =====
+// RECORDED MISTAKE 29/11/2026 10:15 IST - V364.60 STAGE-FIX: maya_idle_1 crashed 'Cannot access stage before initialization' because stage was used at line 2946 before const stage at 2949. Chain died, maya_idle_2/3 skipped out-of-order last=0. Fixed by moving const stage above the check. Users affected: 918848142822, 917034757977. Also includes V364.59 Services-only fix.
+
+// RECORDED MISTAKE 29/11/2026 10:04 IST - User informed, assistant recorded as mistake: If user selects Services, Maya must give ONLY 4 Services (Cab / Directory / Delivery / Booking), NEVER Business Opportunity button inside a service message. Bug was in 4th service message: [Book Anything | Business Opportunity]. Fixed in V364.60 - removed AI_BUSINESS from 4th service message, kept only SVC_BOOKING. If this error comes again, refer to this record. Chat 919447008606 screenshot proof.
 
 // Audited against EVERY chat in this tab (Chat funnel). All confirmed present:
 // 1 Welcome English first, then language lock EN/HI/ML only, no Manglish/mixing.
@@ -2943,10 +2945,10 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
         if(String(uid).endsWith('8590175977')){ console.log(`V364 SKIP idle - test number ${uid}`); return; }
         // If user already replied / paid / done / stopped -> do NOT nudge
         if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
+        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages - V364.60 FIX: MUST be before any use of stage, else TDZ crash Cannot access 'stage' before initialization at 2946 (918848142822 + 917034757977, 29/11/2026)
         // V364.47 FIX (919961660712): user replied <2min ago -> SKIP this stage but ADVANCE lastIdleStage.
         // Old code returned WITHOUT advancing, so Stage 2-6 all failed the order check (stage!==last+1) and the whole chain died silently, no reminder ever.
         if(state.lastUserAt && (Date.now()-state.lastUserAt) < 2*60*1000){ try{ state.lead=state.lead||{}; state.lead.lastIdleStage=stage; if(stage>=6) state.lead.idleDone=true; await setState(uid,state); }catch(e){} console.log(`V364.47 SKIP idle stage=${stage} - user just replied, advancing stage so chain survives`); return; }
-        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
         // V362 ORDER: stage must be exactly lastIdleStage+1. Stage 2 before Stage 1, or duplicate Stage, is dropped.
@@ -6923,7 +6925,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.59 SERVICES-ONLY-FIX-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.60 STAGE-FIX-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
