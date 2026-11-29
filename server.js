@@ -1,3 +1,6 @@
+// V364.81 IDLE-3X + FOLLOWUP-3X FIX - Built from V364.80 - ONLY 2 FIXES, NOTHING ELSE:
+// FIX-1 IDLE: idle stage guard was stage==last+1 on state.lead.lastIdleStage, but full-state setState overwrites it back to 0, so Stage 2/3 always logged SKIP out-of-order last=0. Now idle stage is tracked in a separate map (memory + Redis key idleStage:uid) that full-state saves cannot clobber, and guard is stage>lastSent (allow next, block only duplicate/older). Stage 1,2,3 all send.
+// FIX-2 FOLLOWUP 1h/12h/24h: scheduleReminder deduped by type.split(':')[0] = 'install' for ALL install:* reminders, so scheduling GEN/OPP FOLLOWUP 12H deleted the 1H timer, and 24H deleted the 12H timer - only 24H ever survived. Now dedupe key is install:<FOLLOWUP-NAME> so 1H, 12H, 24H coexist. Also 1h FOLLOWUPs are exempt from the generic ':1 + active<30min' skip - they are intentional 1h reminders.
 // V364.80 SUMMARY-UNIQUE-COUNT - Built from V364.79 - Day-End + Weekly count UNIQUE numbers (1 number = 1 chat). Day-End no longer uses 24h-active scan. Weekly rolls daily into weekly once per day, so weekly = full week, not just today. Payments already gated to 100/150/250 only.
 // V364.80 DRIVER-REMINDERS-ALL-STEPS - Built from V364.75 - Timed 1h/12h/24h reminders for Driver Step2, Step3, Step4, Step5 Date. Stale-guard by drvStep.
 // V364.75 MALAPPURAM-DRIVER-NEW-ORDER - Built from V364.74 - Step1 Greeting, Step2 Voucher+App, Step3 Demo Video reminder, Step4 Yes/No, Step5 Test Trip. Malappuram only, other numbers unchanged.
@@ -526,6 +529,7 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
     const _chainId = Date.now();
     try{ const _st = await getState(uid); _st.idleChainId = _chainId; _st.lead = _st.lead||{}; _st.lead.lastIdleStage = 0; await setState(uid, _st); }catch(e){}
+    try{ globalThis.__idleStageSent = globalThis.__idleStageSent||{}; globalThis.__idleStageSent[uid]=0; if(redisReady && redis){ await redis.set(`idleStage:${uid}`,'0'); } }catch(e){}
     scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId);
     scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, base+2*60*1000, phoneId);
     scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, base+4*60*1000, phoneId);
@@ -2330,7 +2334,7 @@ function getEscalatedGeneralText(lang, originalText, level, stepName){
 
 function scheduleReminder(uid, type, lang, ms, phoneId){
   // V364.70 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
-  try{ const _stage20 = String(type).split(':')[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
+  try{ const _parts81 = String(type).split(':'); const _stage20 = (_parts81.length>=2 && _parts81[0]==='install') ? 'install:'+_parts81[1] : _parts81[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
 
   // V364.19: Test numbers get NO reminders at all (8590175977 / 8590183646). Real leads unaffected.
   if(isTestNumber(uid)){ console.log(`V364.19 SKIP reminder ${type} - test number ${uid}`); return; }
@@ -2352,7 +2356,7 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
       if(!state || state.flow==='DONE') return;
       if(state.isRealTime && state.lastReplyAt && (Date.now() - state.lastReplyAt) < 2*60*1000){ console.log(`V290 SKIP reminder ${type} - real-time user replied ${Math.round((Date.now()-state.lastReplyAt)/1000)}s ago`); return; }
       const lastActive = state.lastActive ? Date.now() - state.lastActive : 999999999;
-      if(type.endsWith(':1') && !type.endsWith(':12') && !type.endsWith(':24') && lastActive < 30*60*1000){ console.log(`Skipping 1h reminder, active ${lastActive}ms ago`); return; }
+      if(type.endsWith(':1') && !type.endsWith(':12') && !type.endsWith(':24') && !type.includes('FOLLOWUP') && lastActive < 30*60*1000){ console.log(`Skipping 1h reminder, active ${lastActive}ms ago`); return; }
       // V285 FIX: User already replied after this reminder was scheduled -> reminder is STALE, do not fire.
       // Example: user typed "Watched video, whats next?" then old VIDEO reminder still fired 1 min later.
       // If user was active in last 2 min, ANY VIDEO / OPP / GEN / Are-you-there / Busy reminder firing now is stale.
@@ -2423,8 +2427,13 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
-        // V362 ORDER: stage must be exactly lastIdleStage+1. Stage 2 before Stage 1, or duplicate Stage, is dropped.
-        try{ const _last = (state.lead&&state.lead.lastIdleStage)||0; if(stage!==_last+1){ console.log(`V364 SKIP idle out-of-order stage=${stage} last=${_last} uid=${uid}`); return; } }catch(e){}
+        // V364.81 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
+        globalThis.__idleStageSent = globalThis.__idleStageSent || {};
+        let _last = Number(globalThis.__idleStageSent[uid]||0);
+        try{ if(redisReady && redis){ const _rs = await redis.get(`idleStage:${uid}`); if(_rs!=null) _last = Math.max(_last, Number(_rs)||0); } }catch(e){}
+        if(stage<=_last){ console.log(`V364.81 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
+        globalThis.__idleStageSent[uid]=stage;
+        try{ if(redisReady && redis){ await redis.set(`idleStage:${uid}`, String(stage)); } }catch(e){}
         state.lead = state.lead || {};
         state.lead.idleCount = (state.lead.idleCount||0)+1;
         state.lead.lastIdleStage = stage;
@@ -6192,7 +6201,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.80', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.81', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
 app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.80', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
