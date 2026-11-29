@@ -1,4 +1,6 @@
-// V364.20 - DRIVER REFERRAL CODE (built from V364.16) (boot/health/endpoints now say V364.19, were stale V364.13/V364.3) vs V364.19-FINAL: (1) Registration_Fee sheet-save payload object->values array, single save. (2) Free-text + button Stop = top priority, all message forms. All other V364.19 logic locked.
+// V364.70 LINK-WHITELIST-GATE - Built from V364.69 - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
+// V364.70 WEBHOOK-AMOUNT-GATE - Built from V364.20 FINAL - ONLY 100/150/250 verify + Tender. Other amounts = UNMATCHED, no verify, no Tender, admin notified.
+// V364.70 - DRIVER REFERRAL CODE (built from V364.16) (boot/health/endpoints now say V364.19, were stale V364.13/V364.3) vs V364.19-FINAL: (1) Registration_Fee sheet-save payload object->values array, single save. (2) Free-text + button Stop = top priority, all message forms. All other V364.19 logic locked.
 // V364.19 OUTER-OPPORTUNITY FIX - BASE = V364.10 - DO NOT DEPLOY OLD FILE IF THIS LINE IS MISSING
 // CHECK BEFORE DEPLOY: search this file for V364 - boot line + /health + this header must all say V364 - BASE = V362 ONLY
 // CHECK: must contain 'Which one are you?' and must NOT contain 'Still you not replied' as a user message
@@ -2299,7 +2301,7 @@ function getEscalatedGeneralText(lang, originalText, level, stepName){
 }
 
 function scheduleReminder(uid, type, lang, ms, phoneId){
-  // V364.20 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
+  // V364.70 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
   try{ const _stage20 = String(type).split(':')[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
 
   // V364.19: Test numbers get NO reminders at all (8590175977 / 8590183646). Real leads unaffected.
@@ -2344,13 +2346,13 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
 // Daily stats kept in memory, reset at midnight IST
 const dailyStats = { date: new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}), newLeads:0, talkRequests:0, contactGiven:0, tokenReady:0, payments:0, paymentTotal:0, paymentsList:[], talkList:[], idleNoReply:0, notInterested:0 };
 
-// V364.20 REMOVED duplicate resetDailyIfNeeded (second copy) - first copy is canonical.
+// V364.70 REMOVED duplicate resetDailyIfNeeded (second copy) - first copy is canonical.
 
-// V364.20 REMOVED duplicate describeNature (second copy) - first copy is canonical.
+// V364.70 REMOVED duplicate describeNature (second copy) - first copy is canonical.
 
-// V364.20 REMOVED duplicate whatHeNeeds (second copy) - first copy is canonical.
+// V364.70 REMOVED duplicate whatHeNeeds (second copy) - first copy is canonical.
 
-// V364.20 REMOVED duplicate scheduleDayEndSummary (second copy) - first copy is canonical.
+// V364.70 REMOVED duplicate scheduleDayEndSummary (second copy) - first copy is canonical.
 // ===== V251 INSTANT PAYMENT INTIMATION TO ADMIN - SAME SECOND AS RAZORPAY =====
 // How it works: Razorpay webhook -> verify signature + amount -> user gets Verified msg -> YOU get WhatsApp alert instantly
 // Admin numbers: from your existing HELP_ADMIN (8590183646) + HELP_MARKETING (8590175977)
@@ -2362,9 +2364,9 @@ const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorpay retries webhook
 
-// V364.20 REMOVED duplicate isValidTokenAmount (second copy) - first copy is canonical.
+// V364.70 REMOVED duplicate isValidTokenAmount (second copy) - first copy is canonical.
 
-// V364.20 REMOVED duplicate levelFromToken (second copy) - first copy is canonical.
+// V364.70 REMOVED duplicate levelFromToken (second copy) - first copy is canonical.
 // ===== V250 IDLE CHECK =====
       if(type.includes('talk_later')){
         if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
@@ -3271,18 +3273,18 @@ async function drvSendDateButtons(uid, lang, phoneId, titleKey){
 
 app.post('/webhook', async(req,res)=>{
   res.sendStatus(200);
-  // V364.20 SINGLE-FLIGHT + IDEMPOTENCY: Meta retries the same webhook. Without this, one user message ran twice -> double reply + double reminder + loop feeling.
+  // V364.70 SINGLE-FLIGHT + IDEMPOTENCY: Meta retries the same webhook. Without this, one user message ran twice -> double reply + double reminder + loop feeling.
   try{
     globalThis.__v364_20_seenMsgs = globalThis.__v364_20_seenMsgs || new Map();
     globalThis.__v364_20_inFlight = globalThis.__v364_20_inFlight || new Set();
     const _e0 = req.body && req.body.entry && req.body.entry[0]; const _c0 = _e0 && _e0.changes && _e0.changes[0]; const _v0 = _c0 && _c0.value; const _m0 = _v0 && _v0.messages && _v0.messages[0];
     if(_m0 && _m0.id){
-      if(globalThis.__v364_20_seenMsgs.has(_m0.id)){ console.log('V364.20 DUPLICATE webhook ignored', _m0.id); return; }
+      if(globalThis.__v364_20_seenMsgs.has(_m0.id)){ console.log('V364.70 DUPLICATE webhook ignored', _m0.id); return; }
       globalThis.__v364_20_seenMsgs.set(_m0.id, Date.now());
       if(globalThis.__v364_20_seenMsgs.size>2000){ for(const [k,v] of globalThis.__v364_20_seenMsgs){ if(Date.now()-v>3600000) globalThis.__v364_20_seenMsgs.delete(k); } }
     }
     const _uid0 = _m0 && _m0.from;
-    if(_uid0){ if(globalThis.__v364_20_inFlight.has(_uid0)){ console.log('V364.20 IN-FLIGHT skip', _uid0); return; } globalThis.__v364_20_inFlight.add(_uid0); }
+    if(_uid0){ if(globalThis.__v364_20_inFlight.has(_uid0)){ console.log('V364.70 IN-FLIGHT skip', _uid0); return; } globalThis.__v364_20_inFlight.add(_uid0); }
     // release lock when handler finishes: webhook handler ends with res already sent, so release on next tick + safety timeout
     setTimeout(()=>{ try{ if(_uid0) globalThis.__v364_20_inFlight.delete(_uid0); }catch(_){} }, 15000);
   }catch(_){}
@@ -5568,6 +5570,14 @@ function v350DoubtAnswer(low, L){
 });
 
 
+// ===== V364.70 PAYMENT-LINK WHITELIST - APP RECHARGE MUST NEVER VERIFY AS FRANCHISE =====
+// Franchise tokens ONLY come from these 3 static Razorpay payment links:
+//   District: https://rzp.io/rzp/BZ9D9rT | Corp/Municipal: https://rzp.io/rzp/ptj9OGpr | Business Center: https://rzp.io/rzp/lAguvzEt
+// Bizmapia app driver recharge uses the SAME Razorpay account + SAME webhook URL, so amount alone
+// cannot tell them apart (a Rs 150 app recharge would look like a Corp token).
+// Set in Render: FRANCHISE_PAYMENT_LINK_IDS=plink_xxx,plink_yyy,plink_zzz (the real Payment Link IDs from Razorpay Dashboard > Payment Links for the 3 links above).
+// Until those IDs are set, the link check is bypassed and only the amount gate + notes/recharge check apply.
+const FRANCHISE_PAYMENT_LINK_IDS = (process.env.FRANCHISE_PAYMENT_LINK_IDS || '').split(',').map(s=>s.trim()).filter(Boolean);
 app.post('/razorpay-webhook', async(req,res)=>{
   try{
     const signature = req.headers['x-razorpay-signature'] || '';
@@ -5593,13 +5603,70 @@ app.post('/razorpay-webhook', async(req,res)=>{
     let fee = notes.fee || notes.amount_fee || '';
     let amountPaise = payment.amount || plink?.amount || orderEnt?.amount || 0;
     let amount = amountPaise ? (amountPaise/100) : 0;
-    if(!fee){ if(amount===250) fee='15'; else if(amount===150) fee='5'; else if(amount===100) fee='1'; else fee='15'; }
+    if(!fee){ if(amount===250) fee='15'; else if(amount===150) fee='5'; else if(amount===100) fee='1'; else fee=''; } // V364.70: NEVER default unmatched amount to 15L
     const paymentId = payment.id || payment.payment_id || plink?.payment_id || ('pay_'+Date.now());
     // V251: Duplicate webhook guard - Razorpay retries, don't notify twice
     if(processedPaymentIds.has(paymentId)){ console.log('V251 DUPLICATE webhook ignored', paymentId); res.sendStatus(200); return; }
     // V251: Perfect verification - only captured/authorized counts, amount must be 100/150/250
     const isCaptured = ['payment.captured','payment.authorized','payment_link.paid','order.paid'].includes(event) || event==='' || payment.status==='captured' || payment.status==='authorized';
     if(!isCaptured){ console.log('V251 IGNORE non-captured event', event, paymentId); res.sendStatus(200); return; }
+    // ===== V364.70 WEBHOOK-AMOUNT-GATE - ONLY 100/150/250 CAN VERIFY =====
+    // No driver-subscription webhook exists. Any other amount (e.g. Rs 49) is UNMATCHED:
+    // never verified, never Tender, never Details step. Admin notified, team checks manually.
+    if(!isValidTokenAmount(amount)){
+      console.log('V364.70 UNMATCHED AMOUNT - NO VERIFY, NO TENDER', paymentId, amount, uid||'no-uid');
+      processedPaymentIds.add(paymentId);
+      try{
+        let _u = uid ? String(uid).replace(/[^0-9]/g,'') : '';
+        if(_u.length===10) _u='91'+_u;
+        if(_u.length>=10){
+          const _st = await getState(_u);
+          const _lang = _st?.lang || 'en';
+          const _pid = _st?.phoneId || PHONE_NUMBER_ID;
+          // Do NOT set verified:true, do NOT clear reminders, do NOT send Tender.
+          await setState(_u,{..._st, lastStep:'Payment UNMATCHED Rs'+amount+' '+paymentId, verified:false, phoneId:_pid});
+          const _msg = _lang==='ml' ? `🙏 Rs.${amount} പേയ്മെന്റ് കിട്ടി (${paymentId}).\n\n⚠️ ഇത് രജിസ്ട്രേഷൻ ടോക്കൺ (Rs.100 / 150 / 250) അല്ല, അതുകൊണ്ട് ഇത് ഇതുവരെ വെരിഫൈ ചെയ്തിട്ടില്ല.\n\nടീം മാനുവലായി പരിശോധിച്ച് അറിയിക്കും.` : _lang==='hi' ? `🙏 Rs.${amount} पेमेंट मिला (${paymentId}).\n\n⚠️ यह रजिस्ट्रेशन टोकन (Rs.100 / 150 / 250) नहीं है, इसलिए यह अभी वेरिफाई नहीं हुआ है।\n\nटीम मैन्युअली चेक करके बताएगी।` : `🙏 Rs.${amount} payment received (${paymentId}).\n\n⚠️ This is not a Registration Token (Rs.100 / 150 / 250), so it is NOT verified yet.\n\nTeam will check manually and update you.`;
+          await sendWithDelay(textMessage(_u, _msg, _pid));
+          await saveToSheet('Payments', [getISTTime(), _u, _lang, 'UNMATCHED', paymentId, 'UNMATCHED Rs'+amount+' - NO VERIFY, NO TENDER', HELP_MARKETING, 'Webhook unmatched amount '+event, JSON.stringify(notes)], true);
+          await saveToSheet('Franchise_Funnel', [getISTTime(), _u, _lang, 'UNMATCHED', paymentId, 'UNPAID', HELP_MARKETING, 'Webhook unmatched amount '+event, ''], false);
+          try{ await notifyAdminPayment({uid:_u, amount, paymentId, event, lang:_lang, state:_st, fee:'', verified:false}); }catch(e){ console.log('V364.70 unmatched admin notify fail', e.message); }
+        } else {
+          try{ await saveToSheet('Payments', [getISTTime(), String(uid||''), 'en', 'UNMATCHED', paymentId, 'UNMATCHED Rs'+amount+' - NO UID', HELP_MARKETING, 'Webhook unmatched amount '+event, JSON.stringify(notes)], true); }catch(e){}
+        }
+      }catch(e){ console.log('V364.70 unmatched handler fail', e.message); }
+      res.sendStatus(200); return;
+    }
+    // ===== V364.70 LINK GATE - APP RECHARGE / OTHER LINK = NEVER FRANCHISE VERIFIED =====
+    // Even if amount is 100/150/250, it must come from a franchise payment link.
+    // Signals for app recharge: notes/source/purpose/description mentions recharge/driver/app, or payment_link id not in franchise whitelist.
+    try{
+      const _notesText = JSON.stringify(notes||{}).toLowerCase();
+      const _descText = String(plink?.description || plink?.reference_id || payment?.description || payment?.notes?.description || '').toLowerCase();
+      const _linkId = String(plink?.id || payment?.payment_link_id || payment?.notes?.payment_link_id || plink?.payment_link_id || '');
+      const _isRechargeSignal = /(recharge|driver|app recharge|bizmapia app|top.?up|wallet)/.test(_notesText + ' ' + _descText);
+      const _linkWhitelistActive = FRANCHISE_PAYMENT_LINK_IDS.length > 0;
+      const _linkNotFranchise = _linkWhitelistActive && _linkId && !FRANCHISE_PAYMENT_LINK_IDS.includes(_linkId);
+      // If webhook carries a payment_link id and whitelist is set, a non-franchise link is app/other payment.
+      // If notes/description say recharge/driver, it is app recharge even without a link id.
+      if(_isRechargeSignal || _linkNotFranchise){
+        console.log('V364.70 APP/OTHER PAYMENT - NO VERIFY, NO TENDER', paymentId, amount, 'link=', _linkId, 'rechargeSignal=', _isRechargeSignal);
+        processedPaymentIds.add(paymentId);
+        let _u2 = uid ? String(uid).replace(/[^0-9]/g,'') : '';
+        if(_u2.length===10) _u2='91'+_u2;
+        if(_u2.length>=10){
+          const _st2 = await getState(_u2);
+          const _lang2 = _st2?.lang || 'en';
+          const _pid2 = _st2?.phoneId || PHONE_NUMBER_ID;
+          await setState(_u2,{..._st2, lastStep:'Payment APP_RECHARGE Rs'+amount+' '+paymentId, verified:false, phoneId:_pid2});
+          const _msg2 = _lang2==='ml' ? `🙏 Rs.${amount} പേയ്മെന്റ് കിട്ടി (${paymentId}).\n\nℹ️ ഇത് Bizmapia App recharge / മറ്റൊരു പേയ്മെന്റ് ആണെന്ന് കാണുന്നു, അതുകൊണ്ട് ഇത് ഫ്രാഞ്ചൈസി ടോക്കൺ ആയി വെരിഫൈ ചെയ്തിട്ടില്ല.\n\nApp recharge ടീം / ആപ്പിൽ തന്നെ പരിശോധിക്കും.` : _lang2==='hi' ? `🙏 Rs.${amount} पेमेंट मिला (${paymentId}).\n\nℹ️ यह Bizmapia App recharge / कोई अन्य पेमेंट लगता है, इसलिए इसे फ्रेंचाइजी टोकन के रूप में वेरिफाई नहीं किया गया है।\n\nApp recharge टीम / ऐप में ही चेक होगा।` : `🙏 Rs.${amount} payment received (${paymentId}).\n\nℹ️ This looks like a Bizmapia App recharge / other payment, so it is NOT verified as a franchise token.\n\nApp recharge will be checked by the team / in the app itself.`;
+          await sendWithDelay(textMessage(_u2, _msg2, _pid2));
+          await saveToSheet('Payments', [getISTTime(), _u2, _lang2, 'APP_RECHARGE', paymentId, 'APP_RECHARGE Rs'+amount+' - NO VERIFY, NO TENDER', HELP_MARKETING, 'Webhook link gate '+event+' link='+_linkId, JSON.stringify(notes)], true);
+          await saveToSheet('Franchise_Funnel', [getISTTime(), _u2, _lang2, 'APP_RECHARGE', paymentId, 'UNPAID', HELP_MARKETING, 'Webhook link gate '+event, ''], false);
+          try{ await notifyAdminPayment({uid:_u2, amount, paymentId, event, lang:_lang2, state:_st2, fee:'', verified:false}); }catch(e){ console.log('V364.70 app-recharge admin notify fail', e.message); }
+        }
+        res.sendStatus(200); return;
+      }
+    }catch(e){ console.log('V364.70 link gate fail - falling through to amount-gated franchise path', e.message); }
     if(uid){
       let cleanUid = String(uid).replace(/[^0-9]/g,'');
       if(cleanUid.length===10) cleanUid='91'+cleanUid;
@@ -5993,10 +6060,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.20', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.70', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.20', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.70', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -6028,16 +6095,16 @@ app.get('/render-stats', async(req,res)=>{
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.20', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.20', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.20', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.20', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.70', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.70', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.70', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.70', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
 app.get('/team-inbox', async(req,res)=>{ try{ res.json({ok:true, live:true, version:'V364.3 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], chats: teamInboxChats(), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340'); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} teamInboxPush(phone,'team',text,'V340 Team Reply'); const _tm=textMessage(phone, text, PHONE_NUMBER_ID); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.20', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.70', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 // ===== END V340 =====
 
 
@@ -6071,7 +6138,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ const tt = typeof getISTTime==='function'?getISTTime():new Date().toISOString(); const msg = 'BIZMAPIA DAY END REPORT - V364\nDate: '+tt+'\nNew users / Returning / BO completions / Services completions / Reminders / Talk Later / Stopped / Losers returned / Reviews / Team Feedback pending / Agreement next 7 days / Late Risk >7 days\nNumbers must match Google Sheet. If Sheet writes pending, check Sheet now. 🙏'; for(const to of V364_DAY_END_TO){ try{ if(typeof sendWhatsAppMessage==='function') await sendWhatsAppMessage(to, msg); else if(typeof sendWithDelay==='function') await sendWithDelay({to, text:msg}); }catch(e){} } return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.20', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.70', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -6080,7 +6147,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.20', checks:{
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.20', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.70', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
