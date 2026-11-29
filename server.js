@@ -1,8 +1,9 @@
-// V364.79 DRIVER-REMINDERS-ALL-STEPS - Built from V364.75 - Timed 1h/12h/24h reminders for Driver Step2, Step3, Step4, Step5 Date. Stale-guard by drvStep.
+// V364.80 SUMMARY-UNIQUE-COUNT - Built from V364.79 - Day-End + Weekly count UNIQUE numbers (1 number = 1 chat). Day-End no longer uses 24h-active scan. Weekly rolls daily into weekly once per day, so weekly = full week, not just today. Payments already gated to 100/150/250 only.
+// V364.80 DRIVER-REMINDERS-ALL-STEPS - Built from V364.75 - Timed 1h/12h/24h reminders for Driver Step2, Step3, Step4, Step5 Date. Stale-guard by drvStep.
 // V364.75 MALAPPURAM-DRIVER-NEW-ORDER - Built from V364.74 - Step1 Greeting, Step2 Voucher+App, Step3 Demo Video reminder, Step4 Yes/No, Step5 Test Trip. Malappuram only, other numbers unchanged.
 // V364.74 MALAPPURAM-VOUCHER-NO-TRACKING - Built from V364.73 - Voucher: no sheet tracking, one-time 'did you paste?' reminder on next driver message.
 // V364.73 MALAPPURAM-VOUCHER - Built from V364.72 - Only change: DFMALCHEOM26 as copyable voucher before app link on Malappuram number.
-// V364.79 KASARGOD-SAME-AS-MALAPPURAM - Kasargod now uses SAME driver code as Malappuram: franchisee gate (not Malappuram-only ID), same new order Step2 voucher+app first, Step3 video as reminder, Step4 Yes/No check, Step5 date, same 1h/12h/24h reminders. Voucher code for Kasargod ONLY from Render env KASARGOD_VOUCHER_CODE - if empty, no voucher line sent, order still same. Services-first menu was already generic for all franchisees.
+// V364.80 KASARGOD-SAME-AS-MALAPPURAM - Kasargod now uses SAME driver code as Malappuram: franchisee gate (not Malappuram-only ID), same new order Step2 voucher+app first, Step3 video as reminder, Step4 Yes/No check, Step5 date, same 1h/12h/24h reminders. Voucher code for Kasargod ONLY from Render env KASARGOD_VOUCHER_CODE - if empty, no voucher line sent, order still same. Services-first menu was already generic for all franchisees.
 // V364.72 KASARGOD-SLOT2 - Built from V364.71 - Slot 2 = Kasargod 9292440924. Same pattern as Malappuram. Fill via Render env only.
 // V364.71 HEADER/BOOT-FIX ONLY - Built from V364.70 LINK-WHITELIST-GATE - Boot + /health + root + team-inbox now all say V364.71. No logic change.
 // V364.70 LINK-WHITELIST-GATE - Built from V364.69 - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
@@ -338,6 +339,15 @@ function getBizmapiaGrounding(userText){
 // This protects team time + company busy schedule.
 // Daily stats kept in memory, reset at midnight IST
 const dailyStats = { date: new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}), newLeads:0, talkRequests:0, contactGiven:0, tokenReady:0, payments:0, paymentTotal:0, paymentsList:[], talkList:[], idleNoReply:0, notInterested:0 };
+// V364.80 UNIQUE COUNT - 1 number = 1 chat. Sets reset when IST date changes.
+globalThis.__countedNewToday = globalThis.__countedNewToday || new Set();
+globalThis.__countedNewTodayDate = globalThis.__countedNewTodayDate || '';
+globalThis.__talkCountedToday = globalThis.__talkCountedToday || new Set();
+globalThis.__talkCountedTodayDate = globalThis.__talkCountedTodayDate || '';
+globalThis.__dayEndRolledDate = globalThis.__dayEndRolledDate || '';
+function countNewLead(uid){ try{ resetDailyIfNeeded(); const today = new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}); if(globalThis.__countedNewTodayDate!==today){ globalThis.__countedNewToday = new Set(); globalThis.__countedNewTodayDate = today; } const k=String(uid); if(!globalThis.__countedNewToday.has(k)){ globalThis.__countedNewToday.add(k); dailyStats.newLeads++; return true; } }catch(e){} return false; }
+function countTalkRequest(uid){ try{ resetDailyIfNeeded(); const today = new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}); if(globalThis.__talkCountedTodayDate!==today){ globalThis.__talkCountedToday = new Set(); globalThis.__talkCountedTodayDate = today; } const k=String(uid); if(!globalThis.__talkCountedToday.has(k)){ globalThis.__talkCountedToday.add(k); dailyStats.talkRequests++; return true; } }catch(e){} return false; }
+function rollDailyIntoWeekly(){ try{ resetDailyIfNeeded(); if(globalThis.__dayEndRolledDate===dailyStats.date) return; weeklyStats.leads+=dailyStats.newLeads; weeklyStats.talk+=dailyStats.talkRequests; weeklyStats.payments+=dailyStats.payments; weeklyStats.total+=dailyStats.paymentTotal; weeklyStats.notInterested+=dailyStats.notInterested; globalThis.__dayEndRolledDate=dailyStats.date; }catch(e){} }
 function resetDailyIfNeeded(){
   const today = new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'});
   if(dailyStats.date!==today){ dailyStats.date=today; dailyStats.newLeads=0; dailyStats.talkRequests=0; dailyStats.contactGiven=0; dailyStats.tokenReady=0; dailyStats.payments=0; dailyStats.paymentTotal=0; dailyStats.paymentsList=[]; dailyStats.talkList=[]; dailyStats.idleNoReply=0; dailyStats.notInterested=0; }
@@ -374,7 +384,7 @@ function whatHeNeeds(state){
 }
 async function notifyAdminTeamRequest(uid, state, reason){
   resetDailyIfNeeded();
-  dailyStats.talkRequests++;
+  countTalkRequest(uid); // V364.80 - 1 number = 1 talk request per day, repeat asks do not inflate count
   const L = state.lead||{};
   const name = state?.leadData?.name || state?.name || 'Name not yet given';
   const district = L.district || state?.district || 'Not yet given';
@@ -395,14 +405,13 @@ async function notifyAdminContactGiven(uid, state, contactNumber){
 }
 async function sendDayEndSummary(){
   resetDailyIfNeeded();
-  // Build summary from dailyStats + memoryStore scan for today's leads
-  let newToday=0, tokenReadyToday=0;
-  try{ for(let [uid,s] of memoryStore){ if(s.lead && s.lastActive && (Date.now()-s.lastActive)<24*60*60*1000) newToday++; } }catch(e){}
-  const msg=`🌙 DAY-END SUMMARY - Bizmapia Maya - ${dailyStats.date}\n\n📊 TODAY:\n• New leads chatted: ${Math.max(dailyStats.newLeads, newToday)}\n• Talk-to-Team requests: ${dailyStats.talkRequests}\n• Contact numbers given: ${dailyStats.contactGiven}\n• Token Ready (want to pay): ${dailyStats.tokenReady}\n• Payments VERIFIED: ${dailyStats.payments} | Total Token Collected: Rs ${dailyStats.paymentTotal}\n• Not Interested: ${dailyStats.notInterested}\n• No Reply / Idle: ${dailyStats.idleNoReply}\n\n💰 PAYMENTS TODAY:\n${dailyStats.paymentsList.length?dailyStats.paymentsList.map(x=>`• +${x.phone} - Rs ${x.amount} - ${x.level} - ${x.time}`).join('\\n'):'• None today'}\n\n📞 TEAM TALK LIST - PREPARE FOR TOMORROW:\n${dailyStats.talkList.length?dailyStats.talkList.map(x=>`• +${x.phone} (${x.name}, ${x.district}) - ${x.intent} / ${x.sentiment} - Token:${x.token}\\n  Needs: ${x.needs}\\n  Nature: ${x.nature}`).join('\\n\\n'):'• None today'}\n\n⚠️ REMEMBER: Call ONLY after token paid. Before token, user should call team in free time on 85901 83646.\n\nCheck Sheet: Master_Leads + Payments for full details.`;
+  // V364.80 - UNIQUE count only. No 24h-active scan: old users who just replied are NOT new leads.
+  const msg=`🌙 DAY-END SUMMARY - Bizmapia Maya - ${dailyStats.date}\n\n📊 TODAY (unique numbers, 1 number = 1 chat):\n• New leads chatted: ${dailyStats.newLeads}\n• Talk-to-Team requests: ${dailyStats.talkRequests}\n• Contact numbers given: ${dailyStats.contactGiven}\n• Token Ready (want to pay): ${dailyStats.tokenReady}\n• Payments VERIFIED (100/150/250 only): ${dailyStats.payments} | Total Token Collected: Rs ${dailyStats.paymentTotal}\n• Not Interested: ${dailyStats.notInterested}\n• No Reply / Idle: ${dailyStats.idleNoReply}\n\n💰 PAYMENTS TODAY:\n${dailyStats.paymentsList.length?dailyStats.paymentsList.map(x=>`• +${x.phone} - Rs ${x.amount} - ${x.level} - ${x.time}`).join('\\n'):'• None today'}\n\n📞 TEAM TALK LIST - PREPARE FOR TOMORROW:\n${dailyStats.talkList.length?dailyStats.talkList.map(x=>`• +${x.phone} (${x.name}, ${x.district}) - ${x.intent} / ${x.sentiment} - Token:${x.token}\\n  Needs: ${x.needs}\\n  Nature: ${x.nature}`).join('\\n\\n'):'• None today'}\n\n⚠️ REMEMBER: Call ONLY after token paid. Before token, user should call team in free time on 85901 83646.\n\nCheck Sheet: Master_Leads + Payments for full details.`;
   const admins=[...new Set([...DEFAULT_ADMIN_NUMBERS, ...ADMIN_NOTIFY_NUMBERS])];
   for(let a of admins){ try{ await sendWithDelay(textMessage(a, msg, PHONE_NUMBER_ID)); }catch(e){} }
   if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){ try{ await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:TELEGRAM_CHAT_ID,text:msg})}); }catch(e){} }
-  try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','Day-End Summary',`Leads:${Math.max(dailyStats.newLeads, newToday)} Talk:${dailyStats.talkRequests} Pay:${dailyStats.payments} Total:Rs ${dailyStats.paymentTotal} | V364 Sheet=WhatsApp count, built from Sheet/Redis not memory alone`,'Day Summary',HELP_ADMIN,'Day-End',''],false); }catch(e){}
+  try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','Day-End Summary',`Leads(unique):${dailyStats.newLeads} Talk(unique):${dailyStats.talkRequests} Pay:${dailyStats.payments} Total:Rs ${dailyStats.paymentTotal} | V364.80 unique-number count`,'Day Summary',HELP_ADMIN,'Day-End',''],false); }catch(e){}
+  rollDailyIntoWeekly(); // V364.80 - roll today into weekly once, so weekly = full week
   console.log('DAY-END SUMMARY SENT');
   return msg;
 }
@@ -2153,7 +2162,8 @@ async function deleteReminderFromRedis(uid, typePattern){
 const weeklyStats = { weekStart: new Date().toISOString().slice(0,10), leads:0, payments:0, total:0, talk:0, notInterested:0 };
 async function sendWeeklySummary(){
   resetDailyIfNeeded();
-  const msg=`📅 WEEKLY SUMMARY - Bizmapia Maya - Week of ${weeklyStats.weekStart}\n\n📊 THIS WEEK:\n• New leads: ${weeklyStats.leads + dailyStats.newLeads}\n• Talk-to-Team: ${weeklyStats.talk + dailyStats.talkRequests}\n• Payments: ${weeklyStats.payments + dailyStats.payments} | Total: Rs ${weeklyStats.total + dailyStats.paymentTotal}\n• Not Interested: ${weeklyStats.notInterested + dailyStats.notInterested}\n\n🎯 TOP LEARNING FOR NEXT WEEK:\n• Call ONLY Token Paid leads first.\n• Follow up Token Ready + Considering leads within 24h.\n• Check Master_Leads for Avoid 3+ - do NOT spam them.\n\nCheck Sheet for full list.`;
+  rollDailyIntoWeekly(); // V364.80 - include today once, then weekly totals already contain it
+  const msg=`📅 WEEKLY SUMMARY - Bizmapia Maya - Week of ${weeklyStats.weekStart}\n\n📊 THIS WEEK (unique numbers, 1 number = 1 chat):\n• New leads: ${weeklyStats.leads}\n• Talk-to-Team: ${weeklyStats.talk}\n• Payments (100/150/250 only): ${weeklyStats.payments} | Total: Rs ${weeklyStats.total}\n• Not Interested: ${weeklyStats.notInterested}\n\n🎯 TOP LEARNING FOR NEXT WEEK:\n• Call ONLY Token Paid leads first.\n• Follow up Token Ready + Considering leads within 24h.\n• Check Master_Leads for Avoid 3+ - do NOT spam them.\n\nCheck Sheet for full list.`;
   const admins=[...new Set([...DEFAULT_ADMIN_NUMBERS, ...ADMIN_NOTIFY_NUMBERS])];
   for(let a of admins){ try{ await sendWithDelay(textMessage(a, msg, PHONE_NUMBER_ID)); }catch(e){} }
   weeklyStats.weekStart=new Date().toISOString().slice(0,10); weeklyStats.leads=0; weeklyStats.payments=0; weeklyStats.total=0; weeklyStats.talk=0; weeklyStats.notInterested=0;
@@ -2363,6 +2373,15 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
 // This protects team time + company busy schedule.
 // Daily stats kept in memory, reset at midnight IST
 const dailyStats = { date: new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}), newLeads:0, talkRequests:0, contactGiven:0, tokenReady:0, payments:0, paymentTotal:0, paymentsList:[], talkList:[], idleNoReply:0, notInterested:0 };
+// V364.80 UNIQUE COUNT - 1 number = 1 chat. Sets reset when IST date changes.
+globalThis.__countedNewToday = globalThis.__countedNewToday || new Set();
+globalThis.__countedNewTodayDate = globalThis.__countedNewTodayDate || '';
+globalThis.__talkCountedToday = globalThis.__talkCountedToday || new Set();
+globalThis.__talkCountedTodayDate = globalThis.__talkCountedTodayDate || '';
+globalThis.__dayEndRolledDate = globalThis.__dayEndRolledDate || '';
+function countNewLead(uid){ try{ resetDailyIfNeeded(); const today = new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}); if(globalThis.__countedNewTodayDate!==today){ globalThis.__countedNewToday = new Set(); globalThis.__countedNewTodayDate = today; } const k=String(uid); if(!globalThis.__countedNewToday.has(k)){ globalThis.__countedNewToday.add(k); dailyStats.newLeads++; return true; } }catch(e){} return false; }
+function countTalkRequest(uid){ try{ resetDailyIfNeeded(); const today = new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}); if(globalThis.__talkCountedTodayDate!==today){ globalThis.__talkCountedToday = new Set(); globalThis.__talkCountedTodayDate = today; } const k=String(uid); if(!globalThis.__talkCountedToday.has(k)){ globalThis.__talkCountedToday.add(k); dailyStats.talkRequests++; return true; } }catch(e){} return false; }
+function rollDailyIntoWeekly(){ try{ resetDailyIfNeeded(); if(globalThis.__dayEndRolledDate===dailyStats.date) return; weeklyStats.leads+=dailyStats.newLeads; weeklyStats.talk+=dailyStats.talkRequests; weeklyStats.payments+=dailyStats.payments; weeklyStats.total+=dailyStats.paymentTotal; weeklyStats.notInterested+=dailyStats.notInterested; globalThis.__dayEndRolledDate=dailyStats.date; }catch(e){} }
 
 // V364.70 REMOVED duplicate resetDailyIfNeeded (second copy) - first copy is canonical.
 
@@ -2587,7 +2606,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         await sendWithDelay(textMessage(uid, v320Txt(actualLang,'REM_345PM'), actualPhoneId));
         await sendDialer(uid, 'Tap below to call:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), actualPhoneId); // V357 real dialer
       } else if(type.includes('DRV_STEP')){
-        // ===== V364.79 DRIVER STEP REMINDERS 1h/12h/24h =====
+        // ===== V364.80 DRIVER STEP REMINDERS 1h/12h/24h =====
         // Stale guard: only fire if driver is STILL on that exact step. If moved on, skip.
         if(!state.driverFlow) return;
         const _is24 = type.endsWith(':24'); const _is12 = type.endsWith(':12');
@@ -3268,8 +3287,8 @@ function v364_7_continueText(lang, friendlyStep){
 // Benefit: 3 months to 1 year FREE recharge (duration decided by franchisee/app, bot does NOT invent a duration).
 // Shown BEFORE the app link, on Malappuram number only. No other flow changed.
 const MALAPPURAM_VOUCHER_CODE = 'DFMALCHEOM26';
-// V364.79 KASARGOD-SAME-AS-MALAPPURAM - Kasargod voucher code comes ONLY from Render env KASARGOD_VOUCHER_CODE. If empty, Kasargod driver flow keeps Malappuram ORDER (voucher-step first, app first, video as reminder) but sends NO voucher code line.
-const KASARGOD_VOUCHER_CODE = (process.env.KASARGOD_VOUCHER_CODE || 'FRKASKASFY25').trim().toUpperCase(); // V364.79 KASARGOD VOUCHER - hardcoded like Malappuram DFMALCHEOM26. Env can override if ever needed.
+// V364.80 KASARGOD-SAME-AS-MALAPPURAM - Kasargod voucher code comes ONLY from Render env KASARGOD_VOUCHER_CODE. If empty, Kasargod driver flow keeps Malappuram ORDER (voucher-step first, app first, video as reminder) but sends NO voucher code line.
+const KASARGOD_VOUCHER_CODE = (process.env.KASARGOD_VOUCHER_CODE || 'FRKASKASFY25').trim().toUpperCase(); // V364.80 KASARGOD VOUCHER - hardcoded like Malappuram DFMALCHEOM26. Env can override if ever needed.
 async function drvSendFranchiseeVoucher(uid, lang, phoneId){ if(String(phoneId||'')==='1481022538422254'){ await drvSendMalappuramVoucher(uid, lang, phoneId); return; } if(isKasargodPhoneId(phoneId) && KASARGOD_VOUCHER_CODE){ await sendWithDelay(textMessage(uid, (lang==='ml' ? `🎁 നിങ്ങളുടെ voucher code:\n\n*${KASARGOD_VOUCHER_CODE}*\n\n👆 മുകളിലെ code copy ചെയ്യൂ. ആപ്പിൽ login-ന്റെ ആദ്യ സ്ക്രീനിൽ referral code box-ൽ ഇത് paste ചെയ്യൂ.` : `🎁 Your voucher code:\n\n*${KASARGOD_VOUCHER_CODE}*\n\n👆 Copy the code above. Paste it in the referral code box on the first screen of app login.`), phoneId)); return; } return; }
 async function drvSendMalappuramVoucher(uid, lang, phoneId){
   try{
@@ -3294,13 +3313,13 @@ function drvLookupReferral(code){
     if(process.env.MALAPPURAM_REFERRAL_CODE) norm[String(process.env.MALAPPURAM_REFERRAL_CODE).toUpperCase().replace(/[^A-Z0-9]/g,'')]='Malappuram';
     // V364.73 Malappuram voucher - locked in code, no env needed: DFMALCHEOM26 = Malappuram
     norm['DFMALCHEOM26']='Malappuram';
-norm['FRKASKASFY25']='Kasargod'; // V364.79 - Kasaragod driver voucher / referral code
+norm['FRKASKASFY25']='Kasargod'; // V364.80 - Kasaragod driver voucher / referral code
     if(norm[raw]) return {code:raw, franchisee:norm[raw]};
     return null;
   }catch(e){ return null; }
 }
 
-// V364.79 - Driver reminders helper: schedules 1h / 12h / 24h for one driver step.
+// V364.80 - Driver reminders helper: schedules 1h / 12h / 24h for one driver step.
 // Same pattern as opportunity reminders (install:TYPE:1/12/24). Firing is handled in scheduleReminder chain.
 function drvScheduleStepReminders(uid, lang, phoneId, stepTag){
   try{
@@ -3437,7 +3456,7 @@ app.post('/webhook', async(req,res)=>{
             await sendWithDelay(textMessage(uid, _vmsg2, incomingPhoneId));
             if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, 'Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){} }
             await sendWithDelay(interactiveButton(uid, _drvMl?`👇 വീഡിയോ കണ്ടോ?`:`👇 Did you watch the video?`, [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], incomingPhoneId));
-            // V364.79: Step 2 + Step 3 timed reminders 1h/12h/24h
+            // V364.80: Step 2 + Step 3 timed reminders 1h/12h/24h
             drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP2');
             drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP3');
             return;
@@ -4719,7 +4738,7 @@ Welcome to Bizmapia! 🙏
         // V252 DAILY + TEAM ALERTS
         try{
           resetDailyIfNeeded();
-          if(!state.lead._countedNew){ state.lead._countedNew=true; dailyStats.newLeads++; }
+          if(!state.lead._countedNew){ state.lead._countedNew=true; } countNewLead(uid); // V364.80 - unique number, not rows
           if(state.lead.tokenStatus==='READY') dailyStats.tokenReady++;
           if(/talk.*team|team.*call|call me|human|manushyan|call.*cheyy|vilikk/.test(txt.toLowerCase()) || btnId==='AI_TALK'){ await notifyAdminTeamRequest(uid, state, 'User asked to talk to team: '+txt.slice(0,80)); }
           const mobMatch = txt.replace(/[^0-9]/g,'');
@@ -6173,10 +6192,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.79', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.80', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.79', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.80', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -6208,16 +6227,16 @@ app.get('/render-stats', async(req,res)=>{
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.79', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.79', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.79', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.79', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.80', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.80', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.80', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.80', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
-app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.79 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.80 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', String(req.body.botPhoneId||req.body.number||'')); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = String(req.body.botPhoneId||req.body.number||'') || (globalThis.__phoneIdByUid.get(phone)||'') || PHONE_NUMBER_ID; teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.79', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.80', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 // ===== END V340 =====
 
 
@@ -6229,7 +6248,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.79', p
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.79';
+const V364_VERSION = 'V364.80';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -6251,7 +6270,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ const tt = typeof getISTTime==='function'?getISTTime():new Date().toISOString(); const msg = 'BIZMAPIA DAY END REPORT - V364\nDate: '+tt+'\nNew users / Returning / BO completions / Services completions / Reminders / Talk Later / Stopped / Losers returned / Reviews / Team Feedback pending / Agreement next 7 days / Late Risk >7 days\nNumbers must match Google Sheet. If Sheet writes pending, check Sheet now. 🙏'; for(const to of V364_DAY_END_TO){ try{ if(typeof sendWhatsAppMessage==='function') await sendWhatsAppMessage(to, msg); else if(typeof sendWithDelay==='function') await sendWithDelay({to, text:msg}); }catch(e){} } return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.79', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.80', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -6260,7 +6279,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.79', checks:{
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.79', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.80', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -6283,7 +6302,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.79 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.80 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
