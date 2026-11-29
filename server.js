@@ -1,4 +1,6 @@
-// ===== V364.58 STOP-NEW-WORDING - FULL BODY SCAN 29/11/2026 =====
+// ===== V364.59 SERVICES-ONLY-FIX - FULL BODY SCAN 29/11/2026 =====
+// RECORDED MISTAKE 29/11/2026 10:04 IST - User informed, assistant recorded as mistake: If user selects Services, Maya must give ONLY 4 Services (Cab / Directory / Delivery / Booking), NEVER Business Opportunity button inside a service message. Bug was in 4th service message: [Book Anything | Business Opportunity]. Fixed in V364.59 - removed AI_BUSINESS from 4th service message, kept only SVC_BOOKING. If this error comes again, refer to this record. Chat 919447008606 screenshot proof.
+
 // Audited against EVERY chat in this tab (Chat funnel). All confirmed present:
 // 1 Welcome English first, then language lock EN/HI/ML only, no Manglish/mixing.
 // 2 Q1 ONLY after Company Video. Q2 ONLY for RUNNING/PLANNING, NEVER for JUST_ENQUIRY.
@@ -4891,7 +4893,7 @@ Welcome to Bizmapia! 🙏
       await setState(uid,{...state, lang:sl, lastStep:'AI Maya - Services Menu', aiMode:true});
       try{ await sendWithDelay(interactiveButton(uid, (sl==='ml' ? `🙏 സൂപ്പർ! സേവനങ്ങൾ കാണിക്കുന്നതിന് മുൻപ് ഒരു ചെറിയ ചോദ്യം — നിങ്ങൾ ഏത് കൂട്ടത്തിലാണ്? Customer ആണോ, Driver ആണോ, Shop Owner ആണോ? അതനുസരിച്ച് ഞാൻ കൃത്യമായി സഹായിക്കാം. 💛\n\n` : sl==='hi' ? `🙏 Super! Services dikhane se pehle ek chhota sawaal — aap kis category mein hain? Customer, Driver, ya Shop Owner? Us hisaab se main aapko bilkul sahi guide karungi. 💛\n\n` : `🙏 Super! Before I show you the services, one small question — which one are you? Customer, Driver, or Shop Owner? I will guide you exactly the way you need. 💛\n\n`) + svcText, [b2('WHO_CUSTOMER','🙋 Customer','Customer','Customer'), b2('WHO_DRIVER','🚖 Driver','Driver','Driver'), b2('WHO_SHOP','🏪 Shop Owner','Shop Owner','Shop Owner')], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, svcText, incomingPhoneId)); }
       await delay(300);
-      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BOOKING','📦 ബുക്ക് ചെയ്യാം','Book Anything','Book Anything'), b2('AI_BUSINESS','ബിസിനസ് അവസരം','Business Opportunity','Business Opportunity')], incomingPhoneId)); }catch(e){}
+      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BOOKING','📦 ബുക്ക് ചെയ്യാം','Book Anything','Book Anything')], incomingPhoneId)); }catch(e){}
       await saveToSheet('System_Logs',[nowIso,uid,sl,'AI Services Menu '+incomingPhoneId,'User tapped Know Our Services - showed 4 services','AI Services',HELP_ADMIN,'AI Services Menu',''],false);
       return;
     }
@@ -6921,7 +6923,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.58 STOP-NEW-WORDING-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.59 SERVICES-ONLY-FIX-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
