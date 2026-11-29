@@ -1,4 +1,4 @@
-// ===== V364.55 FINAL-AUDITED - FULL BODY SCAN 29/11/2026 =====
+// ===== V364.56 Q1-FIX - FULL BODY SCAN 29/11/2026 =====
 // Audited against EVERY chat in this tab (Chat funnel). All confirmed present:
 // 1 Welcome English first, then language lock EN/HI/ML only, no Manglish/mixing.
 // 2 Q1 ONLY after Company Video. Q2 ONLY for RUNNING/PLANNING, NEVER for JUST_ENQUIRY.
@@ -6117,16 +6117,21 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
         if(_isContinue){
           const _L3 = lang || state.lang || 'en';
           let _nextIdx = -1, _curName='';
+          // V364.56 Q1 FIX: Company Video -> Q1, Q1 -> Q2, Q2 -> Capacity. NEVER skip Q1/Q2.
           if(/Company Video/.test(_s3)){ _nextIdx=1; _curName='Company Video'; }
-          else if(/Capacity|Income Level/.test(_s3)){ _nextIdx=2; _curName='Capacity'; }
-          else if(/Opportunity Video|V300|Video Known|Balance Shown/.test(_s3)){ _nextIdx=3; _curName='Opportunity Video'; }
-          else if(/Benefits/.test(_s3)){ _nextIdx=4; _curName='Benefits'; }
-          else if(/Support/.test(_s3)){ _nextIdx=5; _curName='Support'; }
-          else if(/Requirements/.test(_s3)){ _nextIdx=6; _curName='Requirements'; }
-          else if(/Corp Check|Submit Application/.test(_s3)){ _nextIdx=7; _curName='Corp Check'; }
-          else if(/Pay|Token|EMI/.test(_s3)){ _nextIdx=8; _curName='Pay Token'; }
+          else if(/Q1/.test(_s3)){ _nextIdx=2; _curName='Q1'; }
+          else if(/Q2/.test(_s3)){ _nextIdx=3; _curName='Q2'; }
+          else if(/Capacity|Income Level/.test(_s3)){ _nextIdx=4; _curName='Capacity'; }
+          else if(/Opportunity Video|V300|Video Known|Balance Shown/.test(_s3)){ _nextIdx=5; _curName='Opportunity Video'; }
+          else if(/Benefits/.test(_s3)){ _nextIdx=6; _curName='Benefits'; }
+          else if(/Support/.test(_s3)){ _nextIdx=7; _curName='Support'; }
+          else if(/Requirements/.test(_s3)){ _nextIdx=8; _curName='Requirements'; }
+          else if(/Corp Check|Submit Application/.test(_s3)){ _nextIdx=9; _curName='Corp Check'; }
+          else if(/Pay|Token|EMI/.test(_s3)){ _nextIdx=10; _curName='Pay Token'; }
           if(_nextIdx>=0){
             const _steps3 = [
+              {en:'Q1', ml:'Q1', hi:'Q1', msg: _L3==='ml' ? `✅ Company Video കണ്ടു — നന്ദി! 🙏\n\n` + v36436Q1Text(_L3) : _L3==='hi' ? `✅ Company Video देखा — धन्यवाद! 🙏\n\n` + v36436Q1Text(_L3) : `✅ Company Video seen — thank you! 🙏\n\n` + v36436Q1Text(_L3), btns: v36436Q1Buttons(_L3), last:'Q1 - After Company Video Watched'},
+              {en:'Q2', ml:'Q2', hi:'Q2', msg: _L3==='ml' ? `✅ നന്ദി! 🙏\n\n` + v36436Q2Text(_L3) : _L3==='hi' ? `✅ धन्यवाद! 🙏\n\n` + v36436Q2Text(_L3) : `✅ Thank you! 🙏\n\n` + v36436Q2Text(_L3), btns: v36436Q2Buttons(), last:'Q2 - Serious Only'},
               {en:'Capacity', ml:'Capacity', hi:'Capacity', msg: _L3==='ml' ? `✅ Company Video കണ്ടു — നന്ദി! 🙏\n\n💰 *Capacity — ഞങ്ങളുടെ ബിസിനസ് അവസരം തിരഞ്ഞെടുക്കാൻ, താങ്കൾക്ക് മുടക്കാൻ സാധിക്കുന്ന ഒരു വില പരിധി തിരഞ്ഞെടുത്താൽ ഞാൻ അതിന് പറ്റുന്ന അവസരത്തെക്കുറിച്ച് വിവരങ്ങൾ നൽകാം.*` : _L3==='hi' ? `✅ Company Video देखा — धन्यवाद! 🙏\n\n💰 *Capacity — हमारी Business Opportunity चुनने के लिए, आप invest कर सकने वाली एक price range select करें, मैं उसके लिए सही अवसर के बारे में details दूँगा.*` : `✅ Company Video seen — thank you! 🙏\n\n💰 *Capacity — To select our Business Opportunity, if you select a price range you can invest, I will give details about the opportunity that suits it.*`, btns:[{id:'OPP_CENTER',title:'30K - 1L'},{id:'OPP_CORP',title:'2L - 5L'},{id:'OPP_DISTRICT',title:'5L - 15L'}], last:'Capacity'},
               {en:'Opportunity Video', ml:'Opportunity Video', hi:'Opportunity Video', msg: _L3==='ml' ? `✅ Capacity noted! 🙏\n\n🎥 *Opportunity Video — ഇത് കണ്ടാൽ Balance + Token മനസ്സിലാകും.*\n\nവീഡിയോ കണ്ടോ?` : _L3==='hi' ? `✅ Capacity noted! 🙏\n\n🎥 *Opportunity Video — इसे देखने से Balance + Token समझ आएगा।*\n\nVideo देखा?` : `✅ Capacity noted! 🙏\n\n🎥 *Opportunity Video — watching this explains Balance + Token.*\n\nDid you watch it?`, btns:[{id:'VIDEO_WATCHED',title: _L3==='ml'?'കണ്ടു':'Seen'},{id:'VIDEO_NOT_WATCHED',title: _L3==='ml'?'കണ്ടില്ല':'Not Seen'}], last:'Opportunity Video - Must Watch'},
               {en:'Benefits', ml:'Benefits', hi:'Benefits', msg: _L3==='ml' ? `✅ Opportunity Video കണ്ടു — നന്ദി! 🙏\n\n📋 *Benefits — ഇത് വായിച്ചോ?*\n\nമനസ്സിലായെങ്കിൽ “Understood” അമർത്തൂ.` : _L3==='hi' ? `✅ Opportunity Video देखा — धन्यवाद! 🙏\n\n📋 *Benefits — पढ़ा?*\n\nसमझ गए तो “Understood” दबाएँ।` : `✅ Opportunity Video seen — thank you! 🙏\n\n📋 *Benefits — did you read it?*\n\nIf understood, tap “Understood”.`, btns:[{id:'UNDERSTOOD_BEN',title:'Understood'},{id:'SKIP_3CLICKS',title:'Skip'}], last:'Benefits - After Video Watched'},
@@ -6907,7 +6912,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.55 FINAL-AUDITED-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.56 Q1-FIX-ALL-REQUIREMENTS - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
