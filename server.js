@@ -1968,6 +1968,9 @@ async function sendWithDelay(msg){
   try{
     try{ console.log('SEND TO ' + (msg.to||'unknown') + ' : ' + (msg.type||'message')); }catch(e){}
     if(!msg.messaging_product) msg.messaging_product='whatsapp';
+    // V364.101: hand-built sends ({to, text:'...'} with no type - day-end report, team alerts) used to reach the API as raw string text -> 'text expected [object, null]' FAIL. Normalize here so EVERY sender is safe.
+    if(!msg.type && msg.text) msg.type = msg.interactive ? 'interactive' : 'text';
+    if(typeof msg.text==='string') msg.text={body: msg.text};
     if(msg.type==='text' && typeof msg.text==='string') msg.text={body: msg.text};
     if(msg.type==='text' && msg.text && typeof msg.text.body!=='string') msg.text={body: String(msg.text.body||'')};
     if(msg.type==='text' && (!msg.text || !String(msg.text.body||'').trim())){
@@ -1995,7 +1998,7 @@ async function sendWithDelay(msg){
         const retryMsg = { messaging_product:'whatsapp', to: msg.to, type:'text', text:{body: String(retryBody).substring(0,4096)} };
         const phoneId2 = msg._phoneId || PHONE_ID_OLD;
         const url2 = `https://graph.facebook.com/v20.0/${phoneId2}/messages`;
-        await httpClient.post(url2, retryMsg, {headers:{Authorization:`Bearer ${getWhatsAppTokenForPhoneId(phoneIdToUse)}`, 'Content-Type':'application/json'}});
+        await httpClient.post(url2, retryMsg, {headers:{Authorization:`Bearer ${getWhatsAppTokenForPhoneId(phoneId2)}`, 'Content-Type':'application/json'}});
         console.log('SEND FAIL RETRY OK to ' + msg.to);
         return {retry:true};
       }
@@ -6453,7 +6456,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.100 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.101 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
