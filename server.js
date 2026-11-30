@@ -2372,13 +2372,15 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
       if(redisReady && redis){ await redis.del(`reminder:${uid}:${type}`); }
       const state = await getState(uid);
       if(!state || state.flow==='DONE') return;
-      if(state.isRealTime && state.lastReplyAt && (Date.now() - state.lastReplyAt) < 2*60*1000){ console.log(`V290 SKIP reminder ${type} - real-time user replied ${Math.round((Date.now()-state.lastReplyAt)/1000)}s ago`); return; }
+      // V364.92 REMINDER RULE: NEVER skip a reminder because the user typed something. Reminder is a required step after every message.
+      // OLD: real-time reply < 2 min ago -> reminder skipped. That killed reminders in the screenshot (user typed a note, video reminder never came).
+      // NEW: only step-based guards below (flow DONE / already Seen / moved to next step) can stop a reminder.
       const lastActive = state.lastActive ? Date.now() - state.lastActive : 999999999;
-      if(type.endsWith(':1') && !type.endsWith(':12') && !type.endsWith(':24') && !type.includes('FOLLOWUP') && lastActive < 30*60*1000){ console.log(`Skipping 1h reminder, active ${lastActive}ms ago`); return; }
+      // V364.92: 1h reminder also fires even if user was active - activity is not completion. Only step guards stop it.
       // V285 FIX: User already replied after this reminder was scheduled -> reminder is STALE, do not fire.
       // Example: user typed "Watched video, whats next?" then old VIDEO reminder still fired 1 min later.
       // If user was active in last 2 min, ANY VIDEO / OPP / GEN / Are-you-there / Busy reminder firing now is stale.
-      if((type.includes('VIDEO') || type.includes('OPP_') || type.includes('GEN_') || type.includes('ARE_YOU_THERE') || type.includes('BUSY_CHECK')) && lastActive < 2*60*1000){ console.log(`V285 SKIP stale reminder ${type} - user replied ${Math.round(lastActive/1000)}s ago, last=${state?.lastStep}`); return; }
+      // V364.92: V285 stale gate removed - a typed message is NOT completion. Reminder fires while user is still on the same step.
       // V286 FIX: Already Seen + marked in replay -> never send video link again. Reminders about video are stale.
       // If user is now stuck on Benefits/Support/Requirements, the GEN chain (not video reminders) handles it.
       if(state.videoWatched && (type.includes('VIDEO') || type.includes('OPP_ARE_YOU_THERE') || type.includes('OPP_BUSY_CHECK') || type.includes('OPP_1HOUR') || type.includes('OPP_FOLLOWUP'))){ console.log(`V286 SKIP video reminder - already marked Seen, last=${state?.lastStep}`); return; }
@@ -4298,7 +4300,7 @@ Welcome to Bizmapia! 🙏
         const _capUid = uid, _capPhone = incomingPhoneId, _capLang = sl, _capSentAt = Date.now();
         setTimeout(async()=>{ try{
           const cur = await getState(_capUid);
-          if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; if(cur.lastReplyAt && cur.lastReplyAt > _capSentAt) return; /* V289 replied after video */
+          if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; /* V364.92: NO reply-cancel - Q1 fires while still on video step, even if user typed something */
           // V364.87 Q1 FIX: 3-min timer after Company Video must send Q1, NOT capacity.
           // OLD BUG: timer sent 30K/2L/5L capacity directly -> Q1 (Running / New / Just Enquiry) never asked. Same issue in screenshot.
           // LOCKED ORDER: Company Video -> Q1 -> Capacity. Q1_BIZ/Q1_NEW -> Capacity. Q1_JUST -> Services only.
@@ -4481,7 +4483,7 @@ Welcome to Bizmapia! 🙏
       await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId));
       const _capUid2 = uid, _capPhone2 = incomingPhoneId, _capLang2 = sl, _capSentAt2 = Date.now();
       // V364.87 Q1 FIX: same fix as V270 timer - AI_BUSINESS path in screenshot. Send Q1, NOT capacity.
-      setTimeout(async()=>{ try{ const cur = await getState(_capUid2); if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; if(cur.lastReplyAt && cur.lastReplyAt > _capSentAt2) return; /* V289 replied after video */
+      setTimeout(async()=>{ try{ const cur = await getState(_capUid2); if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; /* V364.92: NO reply-cancel - Q1 fires while still on video step, even if user typed something */
       const q1Msg2 = _capLang2==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\nനിങ്ങൾക്ക് ചേരുന്ന ശരിയായ അവസരം കണ്ടുപിടിക്കാൻ, നിങ്ങളുടെ ആവശ്യവും കഴിവും മനസ്സിലാക്കാനാണ് ഇത് ചോദിക്കുന്നത്.\n\n🏢 ബിസിനസ്സിനൊപ്പം — ഇപ്പോൾ തന്നെ ഒരു ബിസിനസ് നടത്തുന്നുണ്ട്\n🚀 പുതുതായി തുടങ്ങാം — പുതിയ ബിസിനസ് തുടങ്ങാൻ പ്ലാൻ ചെയ്യുന്നു\n👀 വെറുതെ അന്വേഷണം — വെറുതെ വിവരങ്ങൾ അറിയാൻ വന്നതാണ്\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : _capLang2==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\nआपके लिए सही अवसर चुनने के लिए, आपकी ज़रूरत और क्षमता समझने के लिए यह पूछ रहे हैं।\n\n🏢 Business kar raha — अभी एक business चला रहे हैं\n🚀 Naya shuru karna — नया business शुरू करने की योजना है\n👀 Bas enquiry — सिर्फ जानकारी जानने आए हैं\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\nThis helps me understand your requirement and ability, so I can suggest the right opportunity for you.\n\n🏢 Running Business — you already run a business\n🚀 Start New — you plan to start a new business\n👀 Just Enquiry — you just came to know the details\n\n👇 Select one:`;
       const q1Btns2 = _capLang2==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : _capLang2==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}];
       try{ await sendWithDelay(interactiveButton(_capUid2, q1Msg2, q1Btns2, _capPhone2)); }catch(e){ await sendWithDelay(textMessage(_capUid2, q1Msg2, _capPhone2)); }
@@ -6387,7 +6389,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.91 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.92 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
