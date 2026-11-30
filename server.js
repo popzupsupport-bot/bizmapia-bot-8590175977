@@ -2442,8 +2442,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         if(String(uid).endsWith('8590175977')){ console.log(`V364 SKIP idle - test number ${uid}`); return; }
         // If user already replied / paid / done / stopped -> do NOT nudge
         if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
-        // If user replied very recently (lastUserAt within 2 min), skip - they are typing
-        if(state.lastUserAt && (Date.now()-state.lastUserAt) < 2*60*1000) return;
+        // V364.93: NO 2-min reply-skip. User tapped Malayalam at 2:18, Stage 1 due 2:19 was skipped because 'replied within 2 min'. Reminder is a required step after every message - a typed message is NOT completion. Only step guards (DONE / VERIFIED / STOPPED / not_interested / stale chain / duplicate stage) can stop it.
         const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
@@ -4118,8 +4117,8 @@ app.post('/webhook', async(req,res)=>{
       const _delay = _botAt ? (Date.now() - _botAt) : 999999;
       if(_botAt && _delay < 2*60*1000){
         state.isRealTime = true; state.slowUser = false; state.fastReplyCount = (state.fastReplyCount||0)+1;
-        clearReminders(uid);
-        console.log(`V290 REAL-TIME replied in ${Math.round(_delay/1000)}s - reminders cancelled`);
+        // V364.94: NEVER clearReminders on a fast reply. V290 wiped ALL reminders whenever the user replied within 2 min of a bot message - that is why reminders never came in live tests (user always replies fast). Reminder is a required step after every message. Old step reminders die only when the step actually changes (step handlers clear + reschedule).
+        console.log(`V364.94 REAL-TIME replied in ${Math.round(_delay/1000)}s - reminders KEPT (never cancelled on reply)`);
       } else {
         state.fastReplyCount = 0;
         if(!state.isRealTime) state.slowUser = true;
@@ -6389,7 +6388,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.92 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.94 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
