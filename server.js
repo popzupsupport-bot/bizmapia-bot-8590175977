@@ -4181,6 +4181,21 @@ Welcome to Bizmapia! 🙏
       try{ const _lm2=interactiveButton(uid,_lm,[{id:'TALK_1H',title:'After 1 hour'},{id:'TALK_2H',title:'After 2 hours'},{id:'TALK_MANUAL',title:'Type time'}], incomingPhoneId); _lm2._isIdle=true; await sendWithDelay(_lm2); }catch(e){ const _lm3=textMessage(uid,_lm,incomingPhoneId); _lm3._isIdle=true; await sendWithDelay(_lm3); }
       return;
     }
+    if(btnId==='AI_STILL_HERE'){
+      // V364.97: Yes Continue on idle reminder - was MISSING, tap fell through and restarted at Language. Now resumes EXACT stuck step.
+      clearReminders(uid);
+      const _sl = state.lang || 'ml';
+      await setState(uid,{...state, lastStep: state.lastStep, phoneId: incomingPhoneId});
+      await sendContinueResume(uid, state, _sl, incomingPhoneId);
+      return;
+    }
+    if(btnId==='AI_NEED_TIME'){
+      // V364.97: Need Time on idle reminder - was MISSING too. Same as Talk Later: ask when to remind.
+      await setState(uid,{...state, lastStep:'V348 - Talk Later - Choose Time', phoneId: incomingPhoneId, lead:{...(state.lead||{}), talkLaterPending:true}});
+      const _lmN = (state.lang||'ml')==='ml' ? `👍 ശരി, സമയം തരാം. 😊\n\nഎപ്പോൾ ഓർമ്മിപ്പിക്കണം? താഴെ തിരഞ്ഞെടുക്കൂ, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യൂ: "after 30 minutes" / "tomorrow 10 am"` : (state.lang||'ml')==='hi' ? `👍 Theek hai, time deta hoon. 😊\n\nKab yaad dilau? Neeche chunein ya type karein: "after 30 minutes" / "tomorrow 10 am"` : `👍 OK, take your time. 😊\n\nWhen should I remind you? Pick below or type: "after 30 minutes" / "tomorrow 10 am"`;
+      try{ const _lm2=interactiveButton(uid,_lmN,[{id:'TALK_1H',title:'After 1 hour'},{id:'TALK_2H',title:'After 2 hours'},{id:'TALK_MANUAL',title:'Type time'}], incomingPhoneId); _lm2._isIdle=true; await sendWithDelay(_lm2); }catch(e){ const _lm3=textMessage(uid,_lmN,incomingPhoneId); _lm3._isIdle=true; await sendWithDelay(_lm3); }
+      return;
+    }
     if(btnId==='TALK_1H' || btnId==='TALK_2H'){
       const _ms = btnId==='TALK_1H' ? 1*60*60*1000 : 2*60*60*1000;
       const _label = btnId==='TALK_1H' ? 'after 1 hour' : 'after 2 hours';
@@ -4456,6 +4471,18 @@ Welcome to Bizmapia! 🙏
       await saveToSheet('System_Logs',[nowIso,uid,sl,'V321 Try Free Start '+incomingPhoneId,'OPP_TRY_FREE_START -> sharing started','V321',HELP_ADMIN,'V321 Try Free Start',''],false);
       return;
     }
+    // ===== V364.97 CONTINUE-RESUME - ONE PATTERN FOR EVERY Yes/Continue =====
+    // Every Yes/Continue must: (1) remind where he left off (friendly step name), (2) resend THAT step with what to do to go next. NEVER restart at Language unless he really has no language yet.
+    async function sendContinueResume(uid, state, lang, phoneId){
+      const _sl = lang || state.lang || 'ml';
+      if(!state.lang){
+        await sendWithDelay(interactiveButton(uid, `👍 തുടരാം! 😊\n\n📍 നിങ്ങൾ നിർത്തിയത്: *Language selection*\n\n📋 What to do here: tap your language below, then I will ask what you need:`, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], phoneId));
+        return;
+      }
+      const _friendly = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep) : (state.lastStep||'last step'));
+      await sendWithDelay(textMessage(uid, v364_7_continueText(_sl, _friendly), phoneId));
+      try{ await repeatLastStep(uid, state, _sl, phoneId); }catch(_){}
+    }
     // ===== V321 CONTINUE BUSINESS OPPORTUNITY - resume exact stuck step, NEVER restart =====
     if(btnId==='OPP_CONTINUE'){
       clearReminders(uid);
@@ -4468,10 +4495,9 @@ Welcome to Bizmapia! 🙏
         try{ await sendWithDelay(interactiveButton(uid, m2, [{id:'OPP_TRY_FREE',title: sl==='ml'?'ഫ്രീ ആയി നോക്കാം':sl==='hi'?'Free में आज़माएं':'Try Free Business'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, m2, incomingPhoneId)); }
         return;
       }
-      const thx = lang==='ml' ? `Thanks for continuing 😊\n\nനിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuck}* — ഇപ്പോൾ തന്നെ തുടരാം:` : lang==='hi' ? `Thanks for continuing 😊\n\nआप यहाँ रुके थे: *${stuck}* — अभी जारी रखते हैं:` : `Thanks for continuing 😊\n\nYou stopped at: *${stuck}* — let's continue right now:`;
+      // V364.97: ONE shared Continue pattern - stopped-at (friendly name) + resend stuck step with what to do
       await setState(uid,{...state, lastStep:stuck, phoneId:incomingPhoneId});
-      await sendWithDelay(textMessage(uid, thx, incomingPhoneId));
-      try{ await repeatLastStep(uid, state, lang, incomingPhoneId); }catch(_){}
+      await sendContinueResume(uid, {...state, lastStep: stuck}, lang, incomingPhoneId);
       return;
     }
     // V276 FIX: AI_BUSINESS must go DIRECT to Company Video, NOT to generic AI chat (that caused loop + More services in screenshot).
@@ -5087,11 +5113,9 @@ Let's check Business Center details.
     if(btnId==='GEN_CONTINUE'){
       // Generic "Yes - Continue" from Are-you-there (non-video steps): resend the stuck step
       clearReminders(uid);
-      const stuckName = (state.lastStep||'').replace(/^V\d+ - /,'') || 'last step';
+      // V364.97: ONE shared Continue pattern - stopped-at (friendly name) + resend stuck step with what to do
       await setState(uid, {...state, lastStep: state.lastStep, phoneId: incomingPhoneId});
-      const thxG = lang==='ml' ? `Thanks for continuing your chat 😊\n\nനിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}* — ഇപ്പോൾ തന്നെ തുടരാം:` : lang==='hi' ? `Thanks for continuing your chat 😊\n\nआप यहाँ रुके थे: *${stuckName}* — अभी जारी रखते हैं:` : `Thanks for continuing your chat 😊\n\nYou stopped at: *${stuckName}* — let's continue right now:`;
-      await sendWithDelay(textMessage(uid, thxG, incomingPhoneId));
-      try{ await repeatLastStep(uid, state, lang, incomingPhoneId); }catch(_){}
+      await sendContinueResume(uid, state, lang, incomingPhoneId);
       return;
     }
     // ===== V283 BUSY / STOP CHAIN =====
@@ -5108,16 +5132,16 @@ Let's check Business Center details.
     if(btnId==='BUSY_NO'){
       // No = continue now - back to Yes seen / Watch now
       clearReminders(uid);
+      const _stuckBusy = state.lastStep||''; // V364.97: keep ORIGINAL stuck step - setState below overwrote it, losing where he left off
       await setState(uid, {...state, lastStep:'V283 - Busy No - Continue Now', phoneId: incomingPhoneId});
       // V284 GENERIC: No = continue now. Video step -> Yes seen / Watch now. Any other stuck step -> resend THAT step (repeatLastStep) with a Thanks line.
       if((state.lastStep||'').includes('Video') || (state.lastStep||'').includes('Opportunity')){
-        const thx = lang==='ml' ? `Thanks for continuing your chat 😊\n\n👉 ഇപ്പോൾ തന്നെ തുടരാം — *Yes seen* അല്ലെങ്കിൽ *Watch now* ബട്ടൺ തിരഞ്ഞെടുക്കൂ, അടുത്ത സ്റ്റെപ്പിലേക്ക് പോകാം:` : lang==='hi' ? `Thanks for continuing your chat 😊\n\n👉 अभी जारी रखते हैं — *Yes seen* या *Watch now* बटन चुनें, अगले स्टेप पर चलते हैं:` : `Thanks for continuing your chat 😊\n\n👉 Let's continue right now — please select *Yes seen* or *Watch now* button now to go to the next step:`;
+        const _friendlyBusy = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_stuckBusy) : _stuckBusy); // V364.97: stopped-at name
+        const thx = lang==='ml' ? `Thanks for continuing your chat 😊\n\n📍 നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${_friendlyBusy}*\n\n👉 ഇപ്പോൾ തന്നെ തുടരാം — *Yes seen* അല്ലെങ്കിൽ *Watch now* ബട്ടൺ തിരഞ്ഞെടുക്കൂ, അടുത്ത സ്റ്റെപ്പിലേക്ക് പോകാം:` : lang==='hi' ? `Thanks for continuing your chat 😊\n\n👉 अभी जारी रखते हैं — *Yes seen* या *Watch now* बटन चुनें, अगले स्टेप पर चलते हैं:` : `Thanks for continuing your chat 😊\n\n👉 Let's continue right now — please select *Yes seen* or *Watch now* button now to go to the next step:`;
         await sendWithDelay(interactiveButton(uid, thx, [{id:'VIDEO_WATCHED',title:'Yes seen'},{id:'VIDEO_NOT_WATCHED',title:'Watch now'}], incomingPhoneId));
       } else {
-        const stuckName = (state.lastStep||'').replace(/^V\d+ - /,'') || 'last step';
-        const thx2 = lang==='ml' ? `Thanks for continuing your chat 😊\n\nനിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}* — ഇപ്പോൾ തന്നെ തുടരാം:` : lang==='hi' ? `Thanks for continuing your chat 😊\n\nआप यहाँ रुके थे: *${stuckName}* — अभी जारी रखते हैं:` : `Thanks for continuing your chat 😊\n\nYou stopped at: *${stuckName}* — let's continue right now:`;
-        await sendWithDelay(textMessage(uid, thx2, incomingPhoneId));
-        try{ await repeatLastStep(uid, state, lang, incomingPhoneId); }catch(_){}
+        // V364.97: ONE shared Continue pattern with ORIGINAL stuck step
+        await sendContinueResume(uid, {...state, lastStep: _stuckBusy}, lang, incomingPhoneId);
       }
       return;
     }
@@ -6388,7 +6412,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.96 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.97 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
