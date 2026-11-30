@@ -536,6 +536,14 @@ function mayaIdleButtons(lang, stage){
 // V345: Reading-time based Are-you-there. Wait = reading time + half of reading time.
 // Reading speed ~210 words/min (~3.5 words/sec). Clamped 60s - 300s so short msgs don't spam and long msgs get time.
 function readingWaitMs(text){ try{ const words=String(text||'').trim().split(/\s+/).filter(Boolean).length||1; const readingSec=words/3.5; const waitSec=readingSec*1.5; return Math.round(Math.min(300, Math.max(60, waitSec))*1000); }catch(e){ return 120000; } }
+// V364.100: VIDEO-WATCH WINDOW - every See Video step in Company Video + Opportunity Video, ALL languages (step names are language-neutral; only message text/URL change with lang). Q1 ('Q1 - After Company Video'), Skipped, Watched, Benefits/After-Watched are NOT windows.
+function isVideoWatchWindow(ls){
+  const s = String(ls||'').trim();
+  if(/Video Sent|Video Must Watch|V299 - Video Yes After Ask/i.test(s)) return true;
+  if(/^(Company Video|Opportunity Video) - (Must Watch$|Watch$|Not Watched)/i.test(s)) return true; // V364.100: 'Watch$' anchored - 'Watched' must NOT match
+  if(/^(Company Video|Opportunity Video)$/i.test(s)) return true;
+  return false;
+}
 async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   // V348 chain: 1=reading-time, 2=+2min after 1st, 3=+2min after 2nd, 4=1H after 3rd, 5=12H after 3rd, 6=24H after 3rd. Reply cancels all.
   try{
@@ -546,11 +554,17 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
     const base = firstDelayMs||2*60*1000;
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
     const _chainId = Date.now();
+    // V364.99: VIDEO-WATCH WINDOW - between See Video and its reminder, NO no-activity (Are you there?) nudges. Video steps = lastStep contains 'Video Sent'. Q1 ('Q1 - After Company Video') is NOT a video window - nudges resume there.
+    let _inVideoWindow = false;
+    try{ const _stV = await getState(uid); _inVideoWindow = isVideoWatchWindow(_stV.lastStep); }catch(e){}
     try{ const _st = await getState(uid); _st.idleChainId = _chainId; _st.lead = _st.lead||{}; _st.lead.lastIdleStage = 0; await setState(uid, _st); }catch(e){}
     try{ globalThis.__idleStageSent = globalThis.__idleStageSent||{}; globalThis.__idleStageSent[uid]=0; if(redisReady && redis){ await redis.set(`idleStage:${uid}`,'0'); } }catch(e){}
-    scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId);
-    scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, base+2*60*1000, phoneId);
-    scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, base+4*60*1000, phoneId);
+    // V364.99: Stages 1-3 are the no-activity nudges - skip them inside video-watch window. Stages 4-6 (1h/12h/24h finalizing) still arm.
+    if(!_inVideoWindow){
+      scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId);
+      scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, base+2*60*1000, phoneId);
+      scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, base+4*60*1000, phoneId);
+    } else { console.log(`V364.99 SKIP idle Stages 1-3 - in video-watch window uid=${uid} last=${String((await getState(uid).catch(()=>({}))).lastStep||'')}`); }
     scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, base+4*60*1000+1*60*60*1000, phoneId);
     scheduleReminder(uid,'maya_idle_5:'+_chainId, lang, base+4*60*1000+12*60*60*1000, phoneId);
     scheduleReminder(uid,'maya_idle_6:'+_chainId, lang, base+4*60*1000+24*60*60*1000, phoneId);
@@ -2442,6 +2456,11 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // V364.96: test-number idle block REMOVED - same reason as above. Tester is 918590175977, idle must fire there.
         // If user already replied / paid / done / stopped -> do NOT nudge
         if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
+        // V364.99: VIDEO-WATCH WINDOW - chain armed before video was sent must not fire no-activity nudges (Stages 1-3) while user is watching video. Only the video reminder (3 min / 5 min) speaks in that window. Stages 4-6 (finalizing) still allowed.
+        if(isVideoWatchWindow(state.lastStep)){
+          const _stageV = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:4;
+          if(_stageV<=3){ console.log(`V364.99 SKIP idle Stage ${_stageV} - in video-watch window uid=${uid} last=${state.lastStep}`); return; }
+        }
         // V364.93: NO 2-min reply-skip. User tapped Malayalam at 2:18, Stage 1 due 2:19 was skipped because 'replied within 2 min'. Reminder is a required step after every message - a typed message is NOT completion. Only step guards (DONE / VERIFIED / STOPPED / not_interested / stale chain / duplicate stage) can stop it.
         const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
@@ -4686,6 +4705,8 @@ Welcome to Bizmapia! 🙏
             state.lastStep='V299 - Video Yes After Ask'; state.aiMode=true; await setState(uid, state);
             const _ansV = _L9==='ml' ? `🎥 സൂപ്പർ! Company Video ഇതാ — 2 മിനിറ്റ് കണ്ടാൽ കമ്പനി മനസ്സിലാകും.\n\nകണ്ട ശേഷം പറയൂ — “kandu” എന്ന് ടൈപ്പ് ചെയ്താൽ മതി.` : `🎥 Super! Here is the Company Video — 2 minutes and you will understand the company.\n\nAfter watching, just type “seen”.`;
             try{ await sendWithDelay(singleCta(uid, _ansV, {title:'🎥 See Video', url: getCompanyVideoUrl(_L9)}, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _ansV, incomingPhoneId)); }
+            // V364.100: V299 had NO video reminder - idle was the only nudge. Now: Company Video 3-min reminder, same as every other See Video path.
+            try{ scheduleReminder(uid, 'install:COMPANY_VIDEO_3MIN:3', _L9, 3*60*1000, incomingPhoneId); }catch(e){}
             return;
           }
         }
@@ -6432,7 +6453,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.98 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.100 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
