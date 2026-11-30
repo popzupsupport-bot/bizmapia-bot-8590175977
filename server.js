@@ -3404,7 +3404,16 @@ app.post('/webhook', async(req,res)=>{
       if(globalThis.__v364_20_seenMsgs.size>2000){ for(const [k,v] of globalThis.__v364_20_seenMsgs){ if(Date.now()-v>3600000) globalThis.__v364_20_seenMsgs.delete(k); } }
     }
     const _uid0 = _m0 && _m0.from;
-    if(_uid0){ if(globalThis.__v364_20_inFlight.has(_uid0)){ console.log('V364.85 IN-FLIGHT skip', _uid0); return; } globalThis.__v364_20_inFlight.add(_uid0); }
+    if(_uid0){
+      // V364.86 IN-FLIGHT QUEUE FIX: NEVER drop a tap because the previous message is still processing.
+      // OLD BUG: 1988 -> welcome sent -> user tapped Malayalam within seconds -> IN-FLIGHT skip -> tap dropped -> no reply.
+      // English worked later only because the 15s lock had expired by then. Same error as previous chat.
+      // NEW: wait for the lock to clear (lock auto-clears at 15s), max 16s, then proceed. No tap is ever dropped.
+      let _waited = 0;
+      while(globalThis.__v364_20_inFlight.has(_uid0) && _waited < 16000){ await new Promise(r=>setTimeout(r, 500)); _waited += 500; }
+      if(_waited>0) console.log('V364.86 IN-FLIGHT waited', _uid0, _waited+'ms');
+      globalThis.__v364_20_inFlight.add(_uid0);
+    }
     // release lock when handler finishes: webhook handler ends with res already sent, so release on next tick + safety timeout
     setTimeout(()=>{ try{ if(_uid0) globalThis.__v364_20_inFlight.delete(_uid0); }catch(_){} }, 15000);
   }catch(_){}
@@ -6365,7 +6374,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.85 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.86 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
