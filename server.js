@@ -1,3 +1,14 @@
+// V364.112 - Built from V364.111 - NEED TIME FIX ONLY ADDED, NOTHING ELSE.
+// FIX: typed 'സമയം വേണം' / 'need time' / 'talk later' now = tapping [Need Time] -> ask-time sender, then STOP. Before: typed Need Time fell to resume block -> Details push (screenshot bug).
+// The AI_NEED_TIME button handler itself is UNCHANGED (it already sent ask-time + returned). Only the typed-text mapper was missing.
+// V364.111 Opportunity Video fix (ACK only, Benefits after 3 min) carried as-is. No other logic changed.
+// V364.111 - Built from CLEAN V364.108 - OPPORTUNITY VIDEO FIX ONLY, NOTHING ELSE.
+// V364.109 / V364.110 DISCARDED - do not base on them. This file is V364.108 + only the Opp Video fix below.
+// FIX: OPP_VIDEO_WATCHED (typed 'Kandu' / tapped Watched after Opportunity Explainer Video) sent Benefits IMMEDIATELY. That was wrong.
+// Now: watched -> ACK ONLY (locked thanks line). Next step (Benefits / 3 Clicks 1 of 3) comes after 3 minutes via new timer 'install:OPP_BENEFITS_3MIN:3'. Timer fires only if still on 'Opportunity Video - Watched' step.
+// OPP_LEARN_READ (user chose Read 3 Clicks) UNCHANGED - immediate Benefits is correct there (explicit choice, not video watched).
+// VIDEO_WATCHED, COMPANY_VIDEO, Need Time, and all other code UNCHANGED.
+// NO other logic changed.
 // V364.85 - ALL V364.xx STAMPS UNIFIED TO V364.85 (boot + V364_VERSION + endpoints + logs + comments). No logic change.
 // V364.85 - Built from V364.85 - ONLY 2 FIXES, NOTHING ELSE:
 // (1) AGREEMENT DATE PICKER: NO today/tomorrow (was: calendar included today). Calendar now day+2..day+31, typed DD/MM/YYYY now rejects before day+2, max +60 days unchanged. Button IDs, handlers, warning logic untouched.
@@ -1933,7 +1944,7 @@ async function sendDialer(to, bodyText, phoneFull, phoneId){
     try{ return await sendWithDelay({ messaging_product:'whatsapp', to, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:full, type:'WORK'}]}], _phoneId: phoneId }); }catch(e2){ return await sendWithDelay(textMessage(to, String(bodyText), phoneId)); }
   }
 }
-// V364.108 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
+// V364.112 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
 function getCallNowNumber(phoneId){
   if(isMalappuramPhoneId(phoneId)) return '+919995441970';
   if(isKasargodPhoneId(phoneId)) return '+919292440924';
@@ -2378,6 +2389,13 @@ function getEscalatedGeneralText(lang, originalText, level, stepName){
   return originalText;
 }
 
+// V364.111: Benefits sender - exact lines moved from OPP_VIDEO_WATCHED handler (V364.108). ONLY the 3-min timer calls this now.
+async function v364_111_sendOppBenefits(uid, state, lang, phoneId){
+  const benDynV = getBenText(state.sub, lang);
+  const qTextV = lang==='ml' ? `\n\n👋 ആനുകൂല്യങ്ങൾ വായിച്ചോ? മനസ്സിലായോ?\n👉 മനസ്സിലായെങ്കിൽ താഴെ ക്ലിക്ക് ചെയ്യുക:` : lang==='hi' ? `\n\n👋 लाभ पढ़े? समझ में आया?\n👉 समझ आया तो नीचे क्लिक करें:` : `\n\n👋 Did you read Benefits? Understood?\n👉 If understood, click below:`;
+  await sendWithDelay(interactiveButton(uid, oppProgress(lang,3)+`\n\n`+oppCongrats(lang,3)+`\n\n📄 3 Clicks — 1 of 3: Benefits\n\n`+benDynV+qTextV, [{id:'UNDERSTOOD_BEN',title:L.understoodBen},{id:'SKIP_3CLICKS',title: lang==='ml' ? '⏭️ Skip - അടുത്തത്' : lang==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], phoneId));
+}
+
 function scheduleReminder(uid, type, lang, ms, phoneId){
   // V364.85 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
   try{ const _parts81 = String(type).split(':'); const _stage20 = (_parts81.length>=2 && _parts81[0]==='install') ? 'install:'+_parts81[1] : _parts81[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
@@ -2569,6 +2587,10 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         const cWatched = actualLang==='ml' ? 'കമ്പനി വീഡിയോ കണ്ടു' : actualLang==='hi' ? 'कंपनी वीडियो देखा' : 'Watched Company Video';
         const cNot = actualLang==='ml' ? 'കമ്പനി വീഡിയോ കണ്ടില്ല' : actualLang==='hi' ? 'कंपनी वीडियो नहीं देखा' : 'Company Video Not Seen';
         await sendWithDelay(interactiveButton(uid, cMsg, [{id:'COMPANY_WATCHED',title:cWatched},{id:'COMPANY_NOT_WATCHED',title:cNot}], actualPhoneId));
+      } else if(type.includes('OPP_BENEFITS_3MIN')){
+        // V364.111: Benefits after 3 min - fire ONLY if still on 'Opportunity Video - Watched' (user did not move on).
+        if(String(state.lastStep||'')!=='Opportunity Video - Watched') return;
+        await v364_111_sendOppBenefits(uid, state, actualLang, actualPhoneId);
       } else if(type.includes('VIDEO_5MIN')){
         // V281: Opportunity Video reminder - buttons = Yes seen / Watch now + SAME video link again in this reminder.
         // Nobody replies after watching, so reminder must carry the video again, not just ask.
@@ -3950,6 +3972,11 @@ app.post('/webhook', async(req,res)=>{
         else { btnId = 'VIDEO_WATCHED'; console.log('V287 free-text watched -> VIDEO_WATCHED (Opportunity Video stage)'); }
       }
     }catch(_){}
+    // V364.112: typed 'സമയം വേണം' / 'need time' / 'talk later' = tapping [Need Time]. (Tap arrived as text in user test -> fell to resume block -> Details push.)
+    try{
+      const _tl = String(txt||'').toLowerCase().trim();
+      if(!btnId && !state.lead?.talkLaterPending && /സമയം വേണം|need time|talk later|samayam venam/.test(_tl)){ btnId='AI_NEED_TIME'; console.log('V364.112 typed need-time -> AI_NEED_TIME'); }
+    }catch(_){}
     // ===== V292: HURRY-PROOF - EXPECT EVERY TYPE OF ACTION =====
     // Hurried users do: "hi", "k", "ok", "??", "price", "video", wrong tap, double tap, "back", 3 msgs at once, voice note.
     // Maya must NOT treat these as generic chat. It must map them by step, allow Back, ignore duplicates, keep it short.
@@ -5146,11 +5173,10 @@ Let's check Business Center details.
 
     // ===== V247 LEARN CHOICE - SINGLE MESSAGE EACH, with Congrats + What to do =====
     if(btnId==='OPP_VIDEO_WATCHED'){
-      // V358: user tapped Watched after See Video CTA already opened the video. Do NOT resend video. Go to Benefits.
+      // V364.111: Opp Video watched -> ACK ONLY. Next step (Benefits) comes after 3 minutes, NOT immediately. (V364.108 sent Benefits immediately - wrong.)
       state.videoWatched=true; state.oppVideoWatched=true; state.learnMode='video'; state.lastStep='Opportunity Video - Watched'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      const benDynV = getBenText(state.sub, lang);
-      const qTextV = lang==='ml' ? `\n\n👋 ആനുകൂല്യങ്ങൾ വായിച്ചോ? മനസ്സിലായോ?\n👉 മനസ്സിലായെങ്കിൽ താഴെ ക്ലിക്ക് ചെയ്യുക:` : lang==='hi' ? `\n\n👋 लाभ पढ़े? समझ में आया?\n👉 समझ आया तो नीचे क्लिक करें:` : `\n\n👋 Did you read Benefits? Understood?\n👉 If understood, click below:`;
-      await sendWithDelay(interactiveButton(uid, oppProgress(lang,3)+`\n\n`+oppCongrats(lang,3)+`\n\n📄 3 Clicks — 1 of 3: Benefits\n\n`+benDynV+qTextV, [{id:'UNDERSTOOD_BEN',title:L.understoodBen},{id:'SKIP_3CLICKS',title: lang==='ml' ? '⏭️ Skip - അടുത്തത്' : lang==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], incomingPhoneId));
+      await sendWithDelay(textMessage(uid, lang==='ml' ? `✅ വീഡിയോ കണ്ടതിന് നന്ദി! അവസരം മനസ്സിലായി.` : lang==='hi' ? `✅ वीडियो देखने के लिए धन्यवाद! अवसर समझ में आ गया।` : `✅ Thanks for watching video! Opportunity understood.`, incomingPhoneId));
+      scheduleReminder(uid, 'install:OPP_BENEFITS_3MIN:3', lang, 3*60*1000, incomingPhoneId);
       return;
     }
     if(btnId==='OPP_LEARN_VIDEO'){
@@ -5561,7 +5587,7 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
       return;
     }
     // V318 AUDIT FIX: CALL_DIALER_<num> / DIAL_<num> reply buttons (from call-button builders) had NO handler - tap fell through. Now = open dialer for that number.
-    // V364.108 CALL_NOW tap = dialer NOW. No re-sent button, no text. Contacts card -> tap contact -> Call -> dialer opens with the number.
+    // V364.112 CALL_NOW tap = dialer NOW. No re-sent button, no text. Contacts card -> tap contact -> Call -> dialer opens with the number.
     if(btnId==='CALL_NOW'){
       await sendCallNowDialer(uid, incomingPhoneId);
       return;
@@ -6497,7 +6523,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.108 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.112 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
