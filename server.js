@@ -4025,10 +4025,11 @@ app.post('/webhook', async(req,res)=>{
       if(!btnId){
         const _low = String(txt||'').toLowerCase().trim();
         const _ls = state.lastStep||'';
-        const _isYes = _low==='yes' || _low==='yes.' || _low==='yeah' || _low==='yep' || _low==='ok' || _low==='okay' || _low==='sheri' || _low==='shery' || _low==='athe' || _low==='haan' || _low==='haa';
+        const _isYes = _low==='yes' || _low==='yes.' || _low==='yeah' || _low==='yep' || _low==='ok' || _low==='okay' || _low==='sheri' || _low==='shery' || _low==='athe' || _low==='haan' || _low==='haa' || _low.includes('👍') || _low.includes('👌');
         const _isNext = _low.includes('next') || _low.includes('aduth') || _low.includes('aage') || _low==='continue' || _low.includes('continue');
-        const _isSkip = _low.includes('skip') || _low.includes('skip cheyy') || _low.includes('vittekk');
+        const _isSkip = _low.includes('skip') || _low.includes('skip cheyy') || _low.includes('vittekk') || _low.includes('⏭') || _low.includes('⏩');
         const _isUnderstood = _low.includes('understood') || _low.includes('manasilayi') || _low.includes('manasilaayi') || _low.includes('samajh') || _low.includes('got it') || _low.includes('puriy') || _low==='ok' || _low==='okay' || _low.includes('understand');
+        const _isWatched = (_low.includes('kandilla') || _low.includes('not seen') || _low.includes('not watched') || _low.includes('nahi dekha')) ? false : (_low.includes('kand') || _low.includes('seen') || _low.includes('watched') || _low.includes('dekha') || _low.includes('dekhi') || _low.includes('paarth') || _low.includes('paar') || _low.includes('👀'));
         const _isNo = _low==='no' || _low==='no.' || _low==='illa' || _low==='nahi' || _low==='vendaa' || _low==='venda';
         // Language step
         if(_ls.includes('Language') || _ls.includes('LANG') || _ls.includes('AI Maya - Lang')){
@@ -4041,9 +4042,16 @@ app.post('/webhook', async(req,res)=>{
           if(_low.includes('business') || _low.includes('opportunity') || _low.includes('oppertunity') || _low.includes('franchise')) btnId='AI_BUSINESS';
           else if(_low.includes('service') || _low.includes('other service')) btnId='AI_SERVICES';
         }
+        // V364.102: Q1 stage - typed answers count like taps. MUST come before Company Video branch (Q1 lastStep contains 'Company Video').
+        else if(_ls.includes('Q1')){
+          if(_low.includes('business') || _low.includes('biz') || _low.includes('nadath') || _low.includes('chal raha') || _low.includes('already run')) btnId='Q1_BIZ';
+          else if(_low.includes('new') || _low.includes('puthuth') || _low.includes('pudhu') || _low.includes('thudang') || _low.includes('shuru') || _low.includes('naya') || _low.includes('start')) btnId='Q1_NEW';
+          else if(_low.includes('just') || _low.includes('veruthe') || _low.includes('verum') || _low.includes('enquir') || _low.includes('anvesh') || _low.includes('bas ') || _low.includes('sirf') || _low.includes('details') || _low.includes('inform')) btnId='Q1_JUST';
+        }
         // Company Video stage (already handled for watched, but also skip / not watched)
         else if(_ls.includes('Company Video') || _ls.includes('V270 - Business Video')){
           if(_isSkip) btnId='COMPANY_SKIP';
+          else if(_isWatched) btnId='COMPANY_WATCHED'; // V364.102: typed 'kandu / seen / watched' = watched, same as tapping Watched
           else if(_low.includes('not seen') || _low.includes('not watched') || _low.includes('kandilla') || _low.includes('nahi dekha')) btnId='COMPANY_NOT_WATCHED';
         }
         // Capacity / Income Level stage
@@ -4054,7 +4062,9 @@ app.post('/webhook', async(req,res)=>{
         }
         // Opportunity Video stage (watched already handled above, but also not watched / skip)
         else if(_ls.includes('Opportunity Video') || _ls.includes('V280 - Opportunity Video')){
-          if(_low.includes('not seen') || _low.includes('not watched') || _low.includes('kandilla')) btnId='VIDEO_NOT_WATCHED';
+          if(_isSkip) btnId='VIDEO_NOT_WATCHED'; // V364.102: Opp Video has NO skip (must watch) - typed skip = resend video + 5-min reminder, same as Not Watched
+          else if(_isWatched) btnId='OPP_VIDEO_WATCHED'; // V364.102: typed 'kandu / seen / watched' = watched
+          else if(_low.includes('not seen') || _low.includes('not watched') || _low.includes('kandilla')) btnId='VIDEO_NOT_WATCHED';
         }
         // 3 Clicks - Benefits / Support / Requirements: understood / next / skip all mean "go next"
         else if(_ls.includes('Benefits')){
@@ -4964,7 +4974,23 @@ Welcome to Bizmapia! 🙏
       scheduleReminder(uid, 'install:COMPANY_VIDEO_3MIN:3', lang, 3*60*1000, incomingPhoneId);
       return;
     }
-    if(btnId==='COMPANY_KNOW' || btnId==='COMPANY_SKIP'){
+    // V364.102: Q1 body shared by WATCHED / SKIP / KNOW - only the first line changes to match what he actually did.
+    function q1KnowText(lg){ return lg==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\nനിങ്ങൾക്ക് ചേരുന്ന ശരിയായ അവസരം കണ്ടുപിടിക്കാൻ, നിങ്ങളുടെ ആവശ്യവും കഴിവും മനസ്സിലാക്കാനാണ് ഇത് ചോദിക്കുന്നത്.\n\n🏢 ബിസിനസ്സിനൊപ്പം — ഇപ്പോൾ തന്നെ ഒരു ബിസിനസ് നടത്തുന്നുണ്ട്\n🚀 പുതുതായി തുടങ്ങാം — പുതിയ ബിസിനസ് തുടങ്ങാൻ പ്ലാൻ ചെയ്യുന്നു\n👀 വെറുതെ അന്വേഷണം — വെറുതെ വിവരങ്ങൾ അറിയാൻ വന്നതാണ്\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lg==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\nआपके लिए सही अवसर चुनने के लिए, आपकी ज़रूरत और क्षमता समझने के लिए यह पूछ रहे हैं।\n\n🏢 Business kar raha — अभी एक business चला रहे हैं\n🚀 Naya shuru karna — नया business शुरू करने की योजना है\n👀 Bas enquiry — सिर्फ जानकारी जानने आए हैं\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\nThis helps me understand your requirement and ability, so I can suggest the right opportunity for you.\n\n🏢 Running Business — you already run a business\n🚀 Start New — you plan to start a new business\n👀 Just Enquiry — you just came to know the details\n\n👇 Select one:`; }
+    if(btnId==='COMPANY_SKIP'){
+      // V364.102: SKIP is NOT watching - never say 'thanks for watching'. Reply = what he did: skipped, no problem. Then same Q1.
+      state.lastStep='Company Video - Skipped'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
+      const _q1s = q1KnowText(lang); const _firstS = lang==='ml' ? '✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏' : lang==='hi' ? '✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏' : '✅ Thanks for watching Company video! 🙏'; const _skipFirst = lang==='ml' ? '👍 വീഡിയോ skip ചെയ്തു, കുഴപ്പമില്ല! 🙏' : lang==='hi' ? '👍 वीडियो skip किया, कोई बात नहीं! 🙏' : '👍 Video skipped, no problem! 🙏';
+      await sendWithDelay(interactiveButton(uid, _q1s.replace(_firstS, _skipFirst), lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
+      return;
+    }
+    if(btnId==='COMPANY_KNOW'){
+      // V364.102: KNOW = already knows Bizmapia, did NOT watch now - never say 'thanks for watching'. Reply = what he said: already knows.
+      state.lastStep='Company Video - Skipped - I Know Bizmapia'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
+      const _q1k = q1KnowText(lang); const _firstK = lang==='ml' ? '✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏' : lang==='hi' ? '✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏' : '✅ Thanks for watching Company video! 🙏'; const _knowFirst = lang==='ml' ? '✅ Bizmapia അറിയാം എന്ന് മനസ്സിലായി! 🙏' : lang==='hi' ? '✅ Bizmapia जानते हैं — समझ गया! 🙏' : '✅ Got it — you already know Bizmapia! 🙏';
+      await sendWithDelay(interactiveButton(uid, _q1k.replace(_firstK, _knowFirst), lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
+      return;
+    }
+    if(false){
       state.lastStep='Company Video - Skipped - I Know Bizmapia'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const incomeMsg2 = lang==='ml' ? `✅ Bizmapia അറിയാമെന്ന് സ്ഥിരീകരിച്ചു!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ Bizmapia जानते हैं - कन्फर्म!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:` : `✅ Confirmed - You know Bizmapia!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 What to do now: Select investing capacity from below:`;
       state.lastStep='Q1 - After Company Video'; await setState(uid,state);
@@ -6456,7 +6482,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.101 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.102 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
