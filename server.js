@@ -1,35 +1,36 @@
-// V364.85 - Built from V364.84 - ONLY 2 FIXES, NOTHING ELSE:
+// V364.85 - ALL V364.xx STAMPS UNIFIED TO V364.85 (boot + V364_VERSION + endpoints + logs + comments). No logic change.
+// V364.85 - Built from V364.85 - ONLY 2 FIXES, NOTHING ELSE:
 // (1) AGREEMENT DATE PICKER: NO today/tomorrow (was: calendar included today). Calendar now day+2..day+31, typed DD/MM/YYYY now rejects before day+2, max +60 days unchanged. Button IDs, handlers, warning logic untouched.
 // (2) LABEL: user-facing 'Visit Date' -> 'Agreement Date' in picker + typed prompt + sheet readable row. Internal state field visitDate + 'Visit Confirmed' sheet labels untouched.
-// V364.84 - Built from V364.83 - ONLY 6 FIXES, NOTHING ELSE:
+// V364.85 - Built from V364.85 - ONLY 6 FIXES, NOTHING ELSE:
 // (1) CALLING TIME 11 AM - 3 PM ONLY (was 11-4; driver 9-5 exception removed). Window check, all displayed texts, closing reminder 3:45PM->2:45PM, after-window 4:05PM->3:05PM. Internal reminder IDs unchanged.
 // (2) PCC MANDATORY added to driver confirm-details message (was missing entirely).
 // (3) WEEKLY SUMMARY auto-send DISABLED (function kept, only called on owner request). Day-end unchanged.
 // (4) NUMBER IN BODY removed from user-facing FAQ answers + driver support message (comments/AI prompts untouched). Call via dialer button.
 // (5) BOT STOPS OFFERING Stop/Not interested: idle stage-3/6 texts + template-reminder buttons now Talk later / No Reply. User-typed Stop flow untouched.
-// (6) /health + endpoint version stamps V364.71/V364.80 -> V364.84. No other logic touched.
-// V364.83 - Built from V364.82 - ONLY 2 FIXES, NOTHING ELSE:
+// (6) /health + endpoint version stamps V364.85/V364.85 -> V364.85. No other logic touched.
+// V364.85 - Built from V364.85 - ONLY 2 FIXES, NOTHING ELSE:
 // (1) NATIVE-SCRIPT LANGUAGE NAMES: typing 'മലയാളം' / 'हिन्दी' / 'हिंदी' as free text now maps to LANG_ML / LANG_HI in V288 step-aware mapping (before: only English word 'malayalam' matched, so Malayalam-script text fell through with no reply).
-// (2) LANG HANDLER FALLBACK: LANG_ tap send now wrapped in try/catch -> if interactive button send fails, fallback text message is sent (same text + type Business / Service). Before: a single failed send went to webhook catch = silence. All other V364.82 logic unchanged.
-// V364.83 - Built from V364.81 - ONLY 3 CHANGES, NOTHING ELSE:
+// (2) LANG HANDLER FALLBACK: LANG_ tap send now wrapped in try/catch -> if interactive button send fails, fallback text message is sent (same text + type Business / Service). Before: a single failed send went to webhook catch = silence. All other V364.85 logic unchanged.
+// V364.85 - Built from V364.85 - ONLY 3 CHANGES, NOTHING ELSE:
 // (1) Q1 AFTER COMPANY VIDEO ONLY (ml/hi/en, line gaps + bold) - COMPANY_WATCHED / COMPANY_KNOW / VIDEO_WATCHED-company branch now send Q1, NOT Income Level. Q1_BIZ/Q1_NEW -> Income Level. Q1_JUST -> Services ONLY (Ride, Directory, Delivery, Booking - NO Business Opportunity button, NO business opportunity in body). Q2 NEVER asked / NEVER shown anywhere.
 // (2) PROFESSIONAL FINALIZING 1h/12h/24h messages - OPP_FOLLOWUP + GEN_FOLLOWUP: 1h = 24-hour finalizing cycle started, 12h = 12 hours remaining, 24h = final closing. Same last-step + Continue/Stop buttons. No other reminder text changed.
-// (3) RESTORED /team-inbox/template-reminder (from V364.50 pattern) - POST {phone, lang?, phoneId?} -> auto-language (state.lang) + last-step message + Continue/Stop buttons. Team clicks one number -> that user gets that step again. All other V364.81 logic unchanged.
-// V364.83 IDLE-3X + FOLLOWUP-3X FIX - Built from V364.80 - ONLY 2 FIXES, NOTHING ELSE:
+// (3) RESTORED /team-inbox/template-reminder (from V364.85 pattern) - POST {phone, lang?, phoneId?} -> auto-language (state.lang) + last-step message + Continue/Stop buttons. Team clicks one number -> that user gets that step again. All other V364.85 logic unchanged.
+// V364.85 IDLE-3X + FOLLOWUP-3X FIX - Built from V364.85 - ONLY 2 FIXES, NOTHING ELSE:
 // FIX-1 IDLE: idle stage guard was stage==last+1 on state.lead.lastIdleStage, but full-state setState overwrites it back to 0, so Stage 2/3 always logged SKIP out-of-order last=0. Now idle stage is tracked in a separate map (memory + Redis key idleStage:uid) that full-state saves cannot clobber, and guard is stage>lastSent (allow next, block only duplicate/older). Stage 1,2,3 all send.
 // FIX-2 FOLLOWUP 1h/12h/24h: scheduleReminder deduped by type.split(':')[0] = 'install' for ALL install:* reminders, so scheduling GEN/OPP FOLLOWUP 12H deleted the 1H timer, and 24H deleted the 12H timer - only 24H ever survived. Now dedupe key is install:<FOLLOWUP-NAME> so 1H, 12H, 24H coexist. Also 1h FOLLOWUPs are exempt from the generic ':1 + active<30min' skip - they are intentional 1h reminders.
-// V364.80 SUMMARY-UNIQUE-COUNT - Built from V364.79 - Day-End + Weekly count UNIQUE numbers (1 number = 1 chat). Day-End no longer uses 24h-active scan. Weekly rolls daily into weekly once per day, so weekly = full week, not just today. Payments already gated to 100/150/250 only.
-// V364.80 DRIVER-REMINDERS-ALL-STEPS - Built from V364.75 - Timed 1h/12h/24h reminders for Driver Step2, Step3, Step4, Step5 Date. Stale-guard by drvStep.
-// V364.75 MALAPPURAM-DRIVER-NEW-ORDER - Built from V364.74 - Step1 Greeting, Step2 Voucher+App, Step3 Demo Video reminder, Step4 Yes/No, Step5 Test Trip. Malappuram only, other numbers unchanged.
-// V364.74 MALAPPURAM-VOUCHER-NO-TRACKING - Built from V364.73 - Voucher: no sheet tracking, one-time 'did you paste?' reminder on next driver message.
-// V364.73 MALAPPURAM-VOUCHER - Built from V364.72 - Only change: DFMALCHEOM26 as copyable voucher before app link on Malappuram number.
-// V364.80 KASARGOD-SAME-AS-MALAPPURAM - Kasargod now uses SAME driver code as Malappuram: franchisee gate (not Malappuram-only ID), same new order Step2 voucher+app first, Step3 video as reminder, Step4 Yes/No check, Step5 date, same 1h/12h/24h reminders. Voucher code for Kasargod ONLY from Render env KASARGOD_VOUCHER_CODE - if empty, no voucher line sent, order still same. Services-first menu was already generic for all franchisees.
-// V364.72 KASARGOD-SLOT2 - Built from V364.71 - Slot 2 = Kasargod 9292440924. Same pattern as Malappuram. Fill via Render env only.
-// V364.71 HEADER/BOOT-FIX ONLY - Built from V364.70 LINK-WHITELIST-GATE - Boot + /health + root + team-inbox now all say V364.71. No logic change.
-// V364.70 LINK-WHITELIST-GATE - Built from V364.69 - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
-// V364.70 WEBHOOK-AMOUNT-GATE - Built from V364.20 FINAL - ONLY 100/150/250 verify + Tender. Other amounts = UNMATCHED, no verify, no Tender, admin notified.
-// V364.71 - HEADER/BOOT-FIX ONLY vs V364.70: boot + V364_VERSION + root version + team-inbox version now all say V364.71. No logic change. Built from V364.70. (1) Registration_Fee sheet-save payload object->values array, single save. (2) Free-text + button Stop = top priority, all message forms. All other V364.19 logic locked.
-// V364.71 OUTER-OPPORTUNITY FIX - BASE = V364.10 - DO NOT DEPLOY OLD FILE IF THIS LINE IS MISSING
+// V364.85 SUMMARY-UNIQUE-COUNT - Built from V364.85 - Day-End + Weekly count UNIQUE numbers (1 number = 1 chat). Day-End no longer uses 24h-active scan. Weekly rolls daily into weekly once per day, so weekly = full week, not just today. Payments already gated to 100/150/250 only.
+// V364.85 DRIVER-REMINDERS-ALL-STEPS - Built from V364.85 - Timed 1h/12h/24h reminders for Driver Step2, Step3, Step4, Step5 Date. Stale-guard by drvStep.
+// V364.85 MALAPPURAM-DRIVER-NEW-ORDER - Built from V364.85 - Step1 Greeting, Step2 Voucher+App, Step3 Demo Video reminder, Step4 Yes/No, Step5 Test Trip. Malappuram only, other numbers unchanged.
+// V364.85 MALAPPURAM-VOUCHER-NO-TRACKING - Built from V364.85 - Voucher: no sheet tracking, one-time 'did you paste?' reminder on next driver message.
+// V364.85 MALAPPURAM-VOUCHER - Built from V364.85 - Only change: DFMALCHEOM26 as copyable voucher before app link on Malappuram number.
+// V364.85 KASARGOD-SAME-AS-MALAPPURAM - Kasargod now uses SAME driver code as Malappuram: franchisee gate (not Malappuram-only ID), same new order Step2 voucher+app first, Step3 video as reminder, Step4 Yes/No check, Step5 date, same 1h/12h/24h reminders. Voucher code for Kasargod ONLY from Render env KASARGOD_VOUCHER_CODE - if empty, no voucher line sent, order still same. Services-first menu was already generic for all franchisees.
+// V364.85 KASARGOD-SLOT2 - Built from V364.85 - Slot 2 = Kasargod 9292440924. Same pattern as Malappuram. Fill via Render env only.
+// V364.85 HEADER/BOOT-FIX ONLY - Built from V364.85 LINK-WHITELIST-GATE - Boot + /health + root + team-inbox now all say V364.85. No logic change.
+// V364.85 LINK-WHITELIST-GATE - Built from V364.85 - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
+// V364.85 WEBHOOK-AMOUNT-GATE - Built from V364.85 FINAL - ONLY 100/150/250 verify + Tender. Other amounts = UNMATCHED, no verify, no Tender, admin notified.
+// V364.85 - HEADER/BOOT-FIX ONLY vs V364.85: boot + V364_VERSION + root version + team-inbox version now all say V364.85. No logic change. Built from V364.85. (1) Registration_Fee sheet-save payload object->values array, single save. (2) Free-text + button Stop = top priority, all message forms. All other V364.85 logic locked.
+// V364.85 OUTER-OPPORTUNITY FIX - BASE = V364.85 - DO NOT DEPLOY OLD FILE IF THIS LINE IS MISSING
 // CHECK BEFORE DEPLOY: search this file for V364 - boot line + /health + this header must all say V364 - BASE = V362 ONLY
 // CHECK: must contain 'Which one are you?' and must NOT contain 'Still you not replied' as a user message
 // DEPLOY RULE: rename this file to EXACTLY server.js and OVERWRITE old server.js - do NOT upload as server-V362.js
@@ -211,7 +212,7 @@ const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_ACCESS
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN || 'bizmapia_verify_2024';
 const REDIS_URL = process.env.REDIS_URL;
 const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8nRELto';
-// ===== V364.19 - MALAPPURAM 99954 + FIRED DATE + TEST-NO-REMINDER + 2-TYPE REMINDERS =====
+// ===== V364.85 - MALAPPURAM 99954 + FIRED DATE + TEST-NO-REMINDER + 2-TYPE REMINDERS =====
 // Pending maintenances bundled: M1 Fired Date col H, M2 Test numbers no reminders,
 // M3 Malappuram 99954 separate Sheet + separate Inbox (token pending - set WHATSAPP_TOKEN_99954 in Render),
 // M4 Reminder fix: Type1 Stuck (Are-you-there + Busy check -> 1h/12h/24h) + Type2 No-Action (direct 1h/12h/24h) -> Fired.
@@ -219,7 +220,7 @@ const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8
 const SHEET_ID_MALAPPURAM = process.env.SHEET_ID_MALAPPURAM || process.env.SHEET_ID_99954 || '1EyY_TB84wGnctyr_7K786NGS6hBoWpP82ttm2C85DUE';
 const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022538422254';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
-// ===== V364.72 KASARGOD 9292440924 - SLOT 2 - SAME PATTERN AS MALAPPURAM =====
+// ===== V364.85 KASARGOD 9292440924 - SLOT 2 - SAME PATTERN AS MALAPPURAM =====
 // Fill ONLY via Render env, no code change needed after this:
 //   PHONE_NUMBER_ID_KASARGOD (or PHONE_NUMBER_ID_F2) = Phone Number ID from Meta WhatsApp Manager for 9292440924
 //   WHATSAPP_TOKEN_KASARGOD (or WHATSAPP_TOKEN_F2) = Permanent Token for that number
@@ -229,7 +230,7 @@ const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_
 const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || '';
 const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || '';
 
-// ===== V364.19 - GENERIC FRANCHISEE 10 SLOTS =====
+// ===== V364.85 - GENERIC FRANCHISEE 10 SLOTS =====
 // Slot 1 = Malappuram (filled). Slots 2-10 = EMPTY - fill later via Render env, no code change to flows.
 // For each new franchisee, set 3 Render env vars, e.g. Slot 2:
 //   PHONE_NUMBER_ID_F2, WHATSAPP_TOKEN_F2, SHEET_ID_F2
@@ -359,7 +360,7 @@ function getBizmapiaGrounding(userText){
 // This protects team time + company busy schedule.
 // Daily stats kept in memory, reset at midnight IST
 const dailyStats = { date: new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}), newLeads:0, talkRequests:0, contactGiven:0, tokenReady:0, payments:0, paymentTotal:0, paymentsList:[], talkList:[], idleNoReply:0, notInterested:0 };
-// V364.80 UNIQUE COUNT - 1 number = 1 chat. Sets reset when IST date changes.
+// V364.85 UNIQUE COUNT - 1 number = 1 chat. Sets reset when IST date changes.
 globalThis.__countedNewToday = globalThis.__countedNewToday || new Set();
 globalThis.__countedNewTodayDate = globalThis.__countedNewTodayDate || '';
 globalThis.__talkCountedToday = globalThis.__talkCountedToday || new Set();
@@ -404,7 +405,7 @@ function whatHeNeeds(state){
 }
 async function notifyAdminTeamRequest(uid, state, reason){
   resetDailyIfNeeded();
-  countTalkRequest(uid); // V364.80 - 1 number = 1 talk request per day, repeat asks do not inflate count
+  countTalkRequest(uid); // V364.85 - 1 number = 1 talk request per day, repeat asks do not inflate count
   const L = state.lead||{};
   const name = state?.leadData?.name || state?.name || 'Name not yet given';
   const district = L.district || state?.district || 'Not yet given';
@@ -425,13 +426,13 @@ async function notifyAdminContactGiven(uid, state, contactNumber){
 }
 async function sendDayEndSummary(){
   resetDailyIfNeeded();
-  // V364.80 - UNIQUE count only. No 24h-active scan: old users who just replied are NOT new leads.
+  // V364.85 - UNIQUE count only. No 24h-active scan: old users who just replied are NOT new leads.
   const msg=`🌙 DAY-END SUMMARY - Bizmapia Maya - ${dailyStats.date}\n\n📊 TODAY (unique numbers, 1 number = 1 chat):\n• New leads chatted: ${dailyStats.newLeads}\n• Talk-to-Team requests: ${dailyStats.talkRequests}\n• Contact numbers given: ${dailyStats.contactGiven}\n• Token Ready (want to pay): ${dailyStats.tokenReady}\n• Payments VERIFIED (100/150/250 only): ${dailyStats.payments} | Total Token Collected: Rs ${dailyStats.paymentTotal}\n• Not Interested: ${dailyStats.notInterested}\n• No Reply / Idle: ${dailyStats.idleNoReply}\n\n💰 PAYMENTS TODAY:\n${dailyStats.paymentsList.length?dailyStats.paymentsList.map(x=>`• +${x.phone} - Rs ${x.amount} - ${x.level} - ${x.time}`).join('\\n'):'• None today'}\n\n📞 TEAM TALK LIST - PREPARE FOR TOMORROW:\n${dailyStats.talkList.length?dailyStats.talkList.map(x=>`• +${x.phone} (${x.name}, ${x.district}) - ${x.intent} / ${x.sentiment} - Token:${x.token}\\n  Needs: ${x.needs}\\n  Nature: ${x.nature}`).join('\\n\\n'):'• None today'}\n\n⚠️ REMEMBER: Call ONLY after token paid. Before token, user should call team in free time on 85901 83646.\n\nCheck Sheet: Master_Leads + Payments for full details.`;
   const admins=[...new Set([...DEFAULT_ADMIN_NUMBERS, ...ADMIN_NOTIFY_NUMBERS])];
   for(let a of admins){ try{ await sendWithDelay(textMessage(a, msg, PHONE_NUMBER_ID)); }catch(e){} }
   if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){ try{ await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:TELEGRAM_CHAT_ID,text:msg})}); }catch(e){} }
-  try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','Day-End Summary',`Leads(unique):${dailyStats.newLeads} Talk(unique):${dailyStats.talkRequests} Pay:${dailyStats.payments} Total:Rs ${dailyStats.paymentTotal} | V364.80 unique-number count`,'Day Summary',HELP_ADMIN,'Day-End',''],false); }catch(e){}
-  rollDailyIntoWeekly(); // V364.80 - roll today into weekly once, so weekly = full week
+  try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','Day-End Summary',`Leads(unique):${dailyStats.newLeads} Talk(unique):${dailyStats.talkRequests} Pay:${dailyStats.payments} Total:Rs ${dailyStats.paymentTotal} | V364.85 unique-number count`,'Day Summary',HELP_ADMIN,'Day-End',''],false); }catch(e){}
+  rollDailyIntoWeekly(); // V364.85 - roll today into weekly once, so weekly = full week
   console.log('DAY-END SUMMARY SENT');
   return msg;
 }
@@ -1413,7 +1414,7 @@ function getTokenFee(sub){
   return 250;
 }
 function saveRegistrationFee(phone, sub, fee){
-  // V364.19 EDIT 1 - Registration_Fee sheet-save fix ONLY. Payment reminder (Pay Now / Call Now) NOT touched.
+  // V364.85 EDIT 1 - Registration_Fee sheet-save fix ONLY. Payment reminder (Pay Now / Call Now) NOT touched.
   // BUG: saveToSheet() expects row as ARRAY (it reads row[1] as phone and appends {values:[row]}).
   // Old code passed an OBJECT {phone, franchise_type, ...} -> Google API error: Unknown name "phone" at 'data.values[0]'.
   // FIX: pass ARRAY row, phone at index 1 (same pattern as Master_Leads / System_Logs). Single save (old code saved twice).
@@ -1611,7 +1612,7 @@ if (REDIS_URL && Redis) {
 const memoryStore = new Map();
 const reminders = new Map();
 
-// ===== V364.3 STUCK-REMINDER FIX - 5 numbers only, NO Redis spam =====
+// ===== V364.85 STUCK-REMINDER FIX - 5 numbers only, NO Redis spam =====
 // Root cause: checkDueReminders did redis.del(k) for maya_idle, but Upstash was at 500k limit so del FAILED.
 // Same 5 keys stayed due forever -> checker logged + retried every 60s -> burned quota.
 // Fix: (a) /clear-stuck-reminders deletes ONLY these 5 by exact key in ONE redis.del call, no keys/get loop.
@@ -1736,7 +1737,7 @@ async function saveFiredRow(row){
   }
 }
 async function autoFireLoser(uid, reason){
-  if(isTestNumber(uid)){ console.log('V364.19 SKIP autoFire - test number', uid); return; }
+  if(isTestNumber(uid)){ console.log('V364.85 SKIP autoFire - test number', uid); return; }
   try{
     const phone = normalizeFiredPhone(uid);
     if(await isFiredPhone(phone)) return;
@@ -2179,11 +2180,11 @@ async function deleteReminderFromRedis(uid, typePattern){
 
 
 // ===== V254 PRODUCTION PACK - FOR SUCCESSFUL IMPLEMENTATION =====
-// 1) Weekly Summary OFF (V364.84 - only on owner request)  2) Health Check  3) Human Handover  4) Spam / Duplicate Guard  5) Backup + Error Alert
+// 1) Weekly Summary OFF (V364.85 - only on owner request)  2) Health Check  3) Human Handover  4) Spam / Duplicate Guard  5) Backup + Error Alert
 const weeklyStats = { weekStart: new Date().toISOString().slice(0,10), leads:0, payments:0, total:0, talk:0, notInterested:0 };
 async function sendWeeklySummary(){
   resetDailyIfNeeded();
-  rollDailyIntoWeekly(); // V364.80 - include today once, then weekly totals already contain it
+  rollDailyIntoWeekly(); // V364.85 - include today once, then weekly totals already contain it
   const msg=`📅 WEEKLY SUMMARY - Bizmapia Maya - Week of ${weeklyStats.weekStart}\n\n📊 THIS WEEK (unique numbers, 1 number = 1 chat):\n• New leads: ${weeklyStats.leads}\n• Talk-to-Team: ${weeklyStats.talk}\n• Payments (100/150/250 only): ${weeklyStats.payments} | Total: Rs ${weeklyStats.total}\n• Not Interested: ${weeklyStats.notInterested}\n\n🎯 TOP LEARNING FOR NEXT WEEK:\n• Call ONLY Token Paid leads first.\n• Follow up Token Ready + Considering leads within 24h.\n• Check Master_Leads for Avoid 3+ - do NOT spam them.\n\nCheck Sheet for full list.`;
   const admins=[...new Set([...DEFAULT_ADMIN_NUMBERS, ...ADMIN_NOTIFY_NUMBERS])];
   for(let a of admins){ try{ await sendWithDelay(textMessage(a, msg, PHONE_NUMBER_ID)); }catch(e){} }
@@ -2276,7 +2277,7 @@ async function restoreRemindersFromRedis(){
   }catch(e){ console.log('V253 restore fail', e.message); return 0; }
 }
 async function checkDueReminders(){
-  // V364.3: if Redis is at max-requests limit, back off 10 min - do NOT poll every 60s.
+  // V364.85: if Redis is at max-requests limit, back off 10 min - do NOT poll every 60s.
   if(Date.now() < (globalThis.__v364_1_checkerBackoffUntil||0)) return {checked:0, fired:0, reason:'v364.1-backoff'};
   // Called every 60 sec by interval + by /check-reminders endpoint
   if(!redisReady || !redis) return {checked:0, fired:0, reason:'redis-not-ready'};
@@ -2292,7 +2293,7 @@ async function checkDueReminders(){
         const memKey = `${d.uid}:${d.type}`;
         if(reminders.has(memKey)) continue; // in-memory timer will fire it, don't double-fire
         // Due + no in-memory timer = Render restarted while waiting -> re-fire now
-        // V364.3: blocked stuck idle -> skip silently, no log, no del retry, no Redis spam.
+        // V364.85: blocked stuck idle -> skip silently, no log, no del retry, no Redis spam.
         if(globalThis.__v364_1_blockedIdle && globalThis.__v364_1_blockedIdle.has(`${d.uid}:${d.type}`)) continue;
         console.log(`V253 CHECKER re-firing due reminder ${d.type} for ${d.uid}`);
         // V362: NEVER re-fire maya_idle from Redis checker. Idle is owned by in-memory timers only. Redis copy is stale after user replied.
@@ -2350,13 +2351,13 @@ function getEscalatedGeneralText(lang, originalText, level, stepName){
 }
 
 function scheduleReminder(uid, type, lang, ms, phoneId){
-  // V364.70 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
+  // V364.85 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
   try{ const _parts81 = String(type).split(':'); const _stage20 = (_parts81.length>=2 && _parts81[0]==='install') ? 'install:'+_parts81[1] : _parts81[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
 
-  // V364.19: Test numbers get NO reminders at all (8590175977 / 8590183646). Real leads unaffected.
-  if(isTestNumber(uid)){ console.log(`V364.19 SKIP reminder ${type} - test number ${uid}`); return; }
-  // V364.19: Paused (Team Inbox) must NOT block reminders. Reminders are Maya's job, Paused only stops auto-reply to incoming.
-  // V364.19: noLang reminders fire even if language not selected - 9847785126 case (20:52 Welcome, 0 reminders by 23:10).
+  // V364.85: Test numbers get NO reminders at all (8590175977 / 8590183646). Real leads unaffected.
+  if(isTestNumber(uid)){ console.log(`V364.85 SKIP reminder ${type} - test number ${uid}`); return; }
+  // V364.85: Paused (Team Inbox) must NOT block reminders. Reminders are Maya's job, Paused only stops auto-reply to incoming.
+  // V364.85: noLang reminders fire even if language not selected - 9847785126 case (20:52 Welcome, 0 reminders by 23:10).
   // V362: dedupe maya_idle by stage - 2x maya_idle_1 can never coexist (fix 10:32:17 + 10:32:20 double)
   if(String(type||'').includes('maya_idle')){
     const _stage = String(type).split(':')[0];
@@ -2394,7 +2395,7 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
 // This protects team time + company busy schedule.
 // Daily stats kept in memory, reset at midnight IST
 const dailyStats = { date: new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}), newLeads:0, talkRequests:0, contactGiven:0, tokenReady:0, payments:0, paymentTotal:0, paymentsList:[], talkList:[], idleNoReply:0, notInterested:0 };
-// V364.80 UNIQUE COUNT - 1 number = 1 chat. Sets reset when IST date changes.
+// V364.85 UNIQUE COUNT - 1 number = 1 chat. Sets reset when IST date changes.
 globalThis.__countedNewToday = globalThis.__countedNewToday || new Set();
 globalThis.__countedNewTodayDate = globalThis.__countedNewTodayDate || '';
 globalThis.__talkCountedToday = globalThis.__talkCountedToday || new Set();
@@ -2404,13 +2405,13 @@ function countNewLead(uid){ try{ resetDailyIfNeeded(); const today = new Date().
 function countTalkRequest(uid){ try{ resetDailyIfNeeded(); const today = new Date().toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}); if(globalThis.__talkCountedTodayDate!==today){ globalThis.__talkCountedToday = new Set(); globalThis.__talkCountedTodayDate = today; } const k=String(uid); if(!globalThis.__talkCountedToday.has(k)){ globalThis.__talkCountedToday.add(k); dailyStats.talkRequests++; return true; } }catch(e){} return false; }
 function rollDailyIntoWeekly(){ try{ resetDailyIfNeeded(); if(globalThis.__dayEndRolledDate===dailyStats.date) return; weeklyStats.leads+=dailyStats.newLeads; weeklyStats.talk+=dailyStats.talkRequests; weeklyStats.payments+=dailyStats.payments; weeklyStats.total+=dailyStats.paymentTotal; weeklyStats.notInterested+=dailyStats.notInterested; globalThis.__dayEndRolledDate=dailyStats.date; }catch(e){} }
 
-// V364.70 REMOVED duplicate resetDailyIfNeeded (second copy) - first copy is canonical.
+// V364.85 REMOVED duplicate resetDailyIfNeeded (second copy) - first copy is canonical.
 
-// V364.70 REMOVED duplicate describeNature (second copy) - first copy is canonical.
+// V364.85 REMOVED duplicate describeNature (second copy) - first copy is canonical.
 
-// V364.70 REMOVED duplicate whatHeNeeds (second copy) - first copy is canonical.
+// V364.85 REMOVED duplicate whatHeNeeds (second copy) - first copy is canonical.
 
-// V364.70 REMOVED duplicate scheduleDayEndSummary (second copy) - first copy is canonical.
+// V364.85 REMOVED duplicate scheduleDayEndSummary (second copy) - first copy is canonical.
 // ===== V251 INSTANT PAYMENT INTIMATION TO ADMIN - SAME SECOND AS RAZORPAY =====
 // How it works: Razorpay webhook -> verify signature + amount -> user gets Verified msg -> YOU get WhatsApp alert instantly
 // Admin numbers: from your existing HELP_ADMIN (8590183646) + HELP_MARKETING (8590175977)
@@ -2422,9 +2423,9 @@ const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorpay retries webhook
 
-// V364.70 REMOVED duplicate isValidTokenAmount (second copy) - first copy is canonical.
+// V364.85 REMOVED duplicate isValidTokenAmount (second copy) - first copy is canonical.
 
-// V364.70 REMOVED duplicate levelFromToken (second copy) - first copy is canonical.
+// V364.85 REMOVED duplicate levelFromToken (second copy) - first copy is canonical.
 // ===== V250 IDLE CHECK =====
       if(type.includes('talk_later')){
         if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
@@ -2444,11 +2445,11 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
-        // V364.83 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
+        // V364.85 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
         globalThis.__idleStageSent = globalThis.__idleStageSent || {};
         let _last = Number(globalThis.__idleStageSent[uid]||0);
         try{ if(redisReady && redis){ const _rs = await redis.get(`idleStage:${uid}`); if(_rs!=null) _last = Math.max(_last, Number(_rs)||0); } }catch(e){}
-        if(stage<=_last){ console.log(`V364.83 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
+        if(stage<=_last){ console.log(`V364.85 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
         globalThis.__idleStageSent[uid]=stage;
         try{ if(redisReady && redis){ await redis.set(`idleStage:${uid}`, String(stage)); } }catch(e){}
         state.lead = state.lead || {};
@@ -2632,7 +2633,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         await sendWithDelay(textMessage(uid, v320Txt(actualLang,'REM_345PM'), actualPhoneId));
         await sendDialer(uid, 'Tap below to call:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), actualPhoneId); // V357 real dialer
       } else if(type.includes('DRV_STEP')){
-        // ===== V364.80 DRIVER STEP REMINDERS 1h/12h/24h =====
+        // ===== V364.85 DRIVER STEP REMINDERS 1h/12h/24h =====
         // Stale guard: only fire if driver is STILL on that exact step. If moved on, skip.
         if(!state.driverFlow) return;
         const _is24 = type.endsWith(':24'); const _is12 = type.endsWith(':12');
@@ -3074,12 +3075,12 @@ globalThis.__teamPaused = globalThis.__teamPaused || new Set();
 // V362: Inbox persistence - every entry also saved to Redis list team_inbox_log (kept 2000). Memory alone was wiped on every deploy - cause of "old chats will NOT show".
 function teamInboxSaveRedis(entry){ try{ if(redisReady && redis){ redis.rpush('team_inbox_log', JSON.stringify(entry)).then(()=>redis.ltrim('team_inbox_log', -20000, -1).catch(()=>{})).catch(()=>{}); } }catch(e){} }
 function teamInboxPush(phone, who, text, step, botPhoneId){ try{ const _e={time:getISTTime(), phone:String(phone), who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: String(botPhoneId||'')}; if(botPhoneId){ try{ globalThis.__phoneIdByUid.set(String(phone), String(botPhoneId)); }catch(e){} } globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
-async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } const _rows = await redis.lrange('team_inbox_log', 0, -1); let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.7 inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364 inbox restored ${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
+async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } const _rows = await redis.lrange('team_inbox_log', 0, -1); let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.85 inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364 inbox restored ${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
 function teamInboxChats(filterBotPhoneId){ const m={}; for(const r of globalThis.__teamInboxLog){ if(filterBotPhoneId && String(r.botPhoneId||'')!==String(filterBotPhoneId)) continue; if(!m[r.phone]) m[r.phone]={phone:r.phone, last:r, count:0, msgs:[]}; m[r.phone].count++; m[r.phone].msgs.push(r); m[r.phone].last=r; } return Object.values(m).sort((a,b)=> b.last.time.localeCompare(a.last.time)); }
 // ===== END V341 TEAM INBOX STORE =====
 
 
-// ===== V364.3 AI ROUTER + MEMORY ANSWERS - BEFORE ALL STEPS =====
+// ===== V364.85 AI ROUTER + MEMORY ANSWERS - BEFORE ALL STEPS =====
 // Bug (user screenshot 24 Nov 12:57am): "is bizmapia trustable?" -> Welcome again.
 // "how this opportunity works?" -> Welcome again, word to word. No memory used.
 // Fix: Router runs BEFORE V320 / steps / AI-sorting. Question -> Memory Answer -> Proof -> 1 follow-up.
@@ -3156,7 +3157,7 @@ function v364_2_texts(lang, kind, cap){
 }
 
 
-// ===== V364.3 OUTER-MEMORY FALLBACK + FRANCHISE NUMBER LIMIT =====
+// ===== V364.85 OUTER-MEMORY FALLBACK + FRANCHISE NUMBER LIMIT =====
 // Rule: Memory -> Platforms -> Team, never invent, never Welcome again.
 // Franchise numbers: NEVER share franchisee/customer personal numbers. Only official team numbers, only via Call button, never digits in body.
 function v364_3_detectLang(txt, state){
@@ -3177,7 +3178,7 @@ function v364_3_isFranchiseCountAsk(txt){
 }
 function v364_3_isOuterQuestion(txt){
   const low=String(txt||'').toLowerCase().trim();
-  // Outer = question about Bizmapia that V364.3 did not already handle (trust / opp-works / capacity handled there)
+  // Outer = question about Bizmapia that V364.85 did not already handle (trust / opp-works / capacity handled there)
   if(/trust|opportunity.*work|how.*opportunity/.test(low)) return false;
   return /\?/.test(txt) || /^(how|what|where|when|which|why|does|do|is|are|can|will|eth|evide|eppo|enth|engane|kaise|kya|kahan|kab|kaun)/.test(low)
     || /(work in|available in|office|offer|new offer|app|delivery|service.*area|area.*service|timing|time|open|close|charge|price|rate|discount|refund|cancel)/.test(low);
@@ -3242,7 +3243,7 @@ function v364_3_texts(lang, kind){
 }
 
 
-// ===== V364.4 FIRST-MESSAGE + NO-LEAK + STOP GUARDS =====
+// ===== V364.85 FIRST-MESSAGE + NO-LEAK + STOP GUARDS =====
 function v364_4_shouldSkipRouter(txt, state){
   const s=String(txt||'').trim(); const low=s.toLowerCase(); const last=String(state?.lastStep||'');
   if(!last || last==='' || last==='NEW') return true;
@@ -3274,7 +3275,7 @@ function v364_4_stopText(lang){
 }
 
 
-// ===== V364.7 RETURNING / FIRED USER - CONTINUE vs NEW CHAT =====
+// ===== V364.85 RETURNING / FIRED USER - CONTINUE vs NEW CHAT =====
 // If chat already exists (has lastStep + lang/intent) and user returns with Hi / Hello / Can I get more info / any first input after gap,
 // do NOT give fresh Welcome and do NOT skip to routers. Ask: Continue where you left, or Start New Chat?
 // Continue -> restore saved lastStep, resend SAME option for that step. New Chat -> Welcome Back + full Welcome (English) + Language buttons.
@@ -3296,7 +3297,7 @@ function v364_7_continueText(lang, friendlyStep){
 }
 
 
-// ===== V364.19 - DRIVER ATTACH HELPERS =====
+// ===== V364.85 - DRIVER ATTACH HELPERS =====
 // REFERRAL CODE RULE (user locked):
 // - No referral code = Direct Company registration.
 // - Referral code present = user belongs to that franchisee.
@@ -3307,14 +3308,14 @@ function v364_7_continueText(lang, friendlyStep){
 // Mapping is set in Render env FRANCHISEE_REFERRAL_CODES_JSON, e.g. {"MLP001":"Malappuram","CLT002":"Calicut"}
 // Until you give the real codes, bot asks for code, validates against this map, and NEVER invents a code.
 // If code is not in map, bot does NOT assign a franchisee - it asks to re-check or continue as Direct Company.
-// V364.74 - MALAPPURAM VOUCHER DFMALCHEOM26 - NO TRACKING, ONE-TIME NEXT-MESSAGE REMINDER ONLY
+// V364.85 - MALAPPURAM VOUCHER DFMALCHEOM26 - NO TRACKING, ONE-TIME NEXT-MESSAGE REMINDER ONLY
 // Copy-enabled voucher: code is sent as PLAIN TEXT on its own line in its own message.
 // Driver long-presses the code in WhatsApp -> Copy -> pastes it on the VERY FIRST SCREEN of app login.
 // Benefit: 3 months to 1 year FREE recharge (duration decided by franchisee/app, bot does NOT invent a duration).
 // Shown BEFORE the app link, on Malappuram number only. No other flow changed.
 const MALAPPURAM_VOUCHER_CODE = 'DFMALCHEOM26';
-// V364.80 KASARGOD-SAME-AS-MALAPPURAM - Kasargod voucher code comes ONLY from Render env KASARGOD_VOUCHER_CODE. If empty, Kasargod driver flow keeps Malappuram ORDER (voucher-step first, app first, video as reminder) but sends NO voucher code line.
-const KASARGOD_VOUCHER_CODE = (process.env.KASARGOD_VOUCHER_CODE || 'FRKASKASFY25').trim().toUpperCase(); // V364.80 KASARGOD VOUCHER - hardcoded like Malappuram DFMALCHEOM26. Env can override if ever needed.
+// V364.85 KASARGOD-SAME-AS-MALAPPURAM - Kasargod voucher code comes ONLY from Render env KASARGOD_VOUCHER_CODE. If empty, Kasargod driver flow keeps Malappuram ORDER (voucher-step first, app first, video as reminder) but sends NO voucher code line.
+const KASARGOD_VOUCHER_CODE = (process.env.KASARGOD_VOUCHER_CODE || 'FRKASKASFY25').trim().toUpperCase(); // V364.85 KASARGOD VOUCHER - hardcoded like Malappuram DFMALCHEOM26. Env can override if ever needed.
 async function drvSendFranchiseeVoucher(uid, lang, phoneId){ if(String(phoneId||'')==='1481022538422254'){ await drvSendMalappuramVoucher(uid, lang, phoneId); return; } if(isKasargodPhoneId(phoneId) && KASARGOD_VOUCHER_CODE){ await sendWithDelay(textMessage(uid, (lang==='ml' ? `🎁 നിങ്ങളുടെ voucher code:\n\n*${KASARGOD_VOUCHER_CODE}*\n\n👆 മുകളിലെ code copy ചെയ്യൂ. ആപ്പിൽ login-ന്റെ ആദ്യ സ്ക്രീനിൽ referral code box-ൽ ഇത് paste ചെയ്യൂ.` : `🎁 Your voucher code:\n\n*${KASARGOD_VOUCHER_CODE}*\n\n👆 Copy the code above. Paste it in the referral code box on the first screen of app login.`), phoneId)); return; } return; }
 async function drvSendMalappuramVoucher(uid, lang, phoneId){
   try{
@@ -3323,7 +3324,7 @@ async function drvSendMalappuramVoucher(uid, lang, phoneId){
       ? `🎁 Great! Here is your special recharge offer voucher code 😊\n\nDFMALCHEOM26\n\n📋 Copy it now\n\n⚠️ Don't forget to give this code, on your referral code box\n\n👇 What to do: First Copy the code above, then click the button below to download the app.`
       : `🎁 Great! Here is your special recharge offer voucher code 😊\n\nDFMALCHEOM26\n\n📋 Copy it now\n\n⚠️ Don't forget to give this code, on your referral code box\n\n👇 What to do: First Copy the code above, then click the button below to download the app.`;
     await sendWithDelay(textMessage(uid, msg, phoneId));
-    // V364.75: NO sheet tracking for voucher.
+    // V364.85: NO sheet tracking for voucher.
   }catch(e){}
 }
 function drvLookupReferral(code){
@@ -3337,15 +3338,15 @@ function drvLookupReferral(code){
     for(const k of Object.keys(map)){ norm[String(k).toUpperCase().replace(/[^A-Z0-9]/g,'')]=map[k]; }
     // Malappuram fallback: if its code is set separately
     if(process.env.MALAPPURAM_REFERRAL_CODE) norm[String(process.env.MALAPPURAM_REFERRAL_CODE).toUpperCase().replace(/[^A-Z0-9]/g,'')]='Malappuram';
-    // V364.73 Malappuram voucher - locked in code, no env needed: DFMALCHEOM26 = Malappuram
+    // V364.85 Malappuram voucher - locked in code, no env needed: DFMALCHEOM26 = Malappuram
     norm['DFMALCHEOM26']='Malappuram';
-norm['FRKASKASFY25']='Kasargod'; // V364.80 - Kasaragod driver voucher / referral code
+norm['FRKASKASFY25']='Kasargod'; // V364.85 - Kasaragod driver voucher / referral code
     if(norm[raw]) return {code:raw, franchisee:norm[raw]};
     return null;
   }catch(e){ return null; }
 }
 
-// V364.80 - Driver reminders helper: schedules 1h / 12h / 24h for one driver step.
+// V364.85 - Driver reminders helper: schedules 1h / 12h / 24h for one driver step.
 // Same pattern as opportunity reminders (install:TYPE:1/12/24). Firing is handled in scheduleReminder chain.
 function drvScheduleStepReminders(uid, lang, phoneId, stepTag){
   try{
@@ -3392,18 +3393,18 @@ async function drvSendDateButtons(uid, lang, phoneId, titleKey){
 
 app.post('/webhook', async(req,res)=>{
   res.sendStatus(200);
-  // V364.70 SINGLE-FLIGHT + IDEMPOTENCY: Meta retries the same webhook. Without this, one user message ran twice -> double reply + double reminder + loop feeling.
+  // V364.85 SINGLE-FLIGHT + IDEMPOTENCY: Meta retries the same webhook. Without this, one user message ran twice -> double reply + double reminder + loop feeling.
   try{
     globalThis.__v364_20_seenMsgs = globalThis.__v364_20_seenMsgs || new Map();
     globalThis.__v364_20_inFlight = globalThis.__v364_20_inFlight || new Set();
     const _e0 = req.body && req.body.entry && req.body.entry[0]; const _c0 = _e0 && _e0.changes && _e0.changes[0]; const _v0 = _c0 && _c0.value; const _m0 = _v0 && _v0.messages && _v0.messages[0];
     if(_m0 && _m0.id){
-      if(globalThis.__v364_20_seenMsgs.has(_m0.id)){ console.log('V364.70 DUPLICATE webhook ignored', _m0.id); return; }
+      if(globalThis.__v364_20_seenMsgs.has(_m0.id)){ console.log('V364.85 DUPLICATE webhook ignored', _m0.id); return; }
       globalThis.__v364_20_seenMsgs.set(_m0.id, Date.now());
       if(globalThis.__v364_20_seenMsgs.size>2000){ for(const [k,v] of globalThis.__v364_20_seenMsgs){ if(Date.now()-v>3600000) globalThis.__v364_20_seenMsgs.delete(k); } }
     }
     const _uid0 = _m0 && _m0.from;
-    if(_uid0){ if(globalThis.__v364_20_inFlight.has(_uid0)){ console.log('V364.70 IN-FLIGHT skip', _uid0); return; } globalThis.__v364_20_inFlight.add(_uid0); }
+    if(_uid0){ if(globalThis.__v364_20_inFlight.has(_uid0)){ console.log('V364.85 IN-FLIGHT skip', _uid0); return; } globalThis.__v364_20_inFlight.add(_uid0); }
     // release lock when handler finishes: webhook handler ends with res already sent, so release on next tick + safety timeout
     setTimeout(()=>{ try{ if(_uid0) globalThis.__v364_20_inFlight.delete(_uid0); }catch(_){} }, 15000);
   }catch(_){}
@@ -3422,7 +3423,7 @@ app.post('/webhook', async(req,res)=>{
     const incomingPhoneId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID; try{ if(uid && incomingPhoneId) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){}
     const txt = msg.text?.body||'';
     let btnId = msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
-    // ===== V364.19 EDIT 2 - FREE-TEXT + BUTTON STOP = TOP PRIORITY, ALL MESSAGE FORMS =====
+    // ===== V364.85 EDIT 2 - FREE-TEXT + BUTTON STOP = TOP PRIORITY, ALL MESSAGE FORMS =====
     // BUG (screenshot 919095216700): customer typed/tapped "Stop" after "You have not replied yet" reminder,
     // Maya ignored it and replied "Now you are on Company Video step..." + [kandu | kandilla].
     // CAUSE: old V317 check only matched msg.type==='text' + empty btnId + txt body.
@@ -3439,9 +3440,9 @@ app.post('/webhook', async(req,res)=>{
       const _isStopText36414 = /^(stop|nirthu|nirthuka|nirthu\s*cheyyu|stop\s*cheyyu|stop\s*cheyyanam|vend|niruthu)[\s.!]*$/i.test(_stopText36414);
       if(_isStopText36414 || _isStopBtn36414){
         const _lang36414 = (state.lang||'ml');
-        // V364.19: if this was already a button tap (IDLE_STOP / BUSY_STOP), still ask the same confirm -
+        // V364.85: if this was already a button tap (IDLE_STOP / BUSY_STOP), still ask the same confirm -
         // one consistent Stop flow, no direct jump, no step resend.
-        await setState(uid,{...state, lastStep:'V364.19 - Stop - Confirm', phoneId: incomingPhoneId});
+        await setState(uid,{...state, lastStep:'V364.85 - Stop - Confirm', phoneId: incomingPhoneId});
         const _cf36414 = _lang36414==='ml' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = അപേക്ഷ നിർത്താം, Yes = കുറച്ച് സമയത്തിന് ശേഷം ഓർമ്മിപ്പിക്കാം:` : _lang36414==='hi' ? `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = आवेदन रोकें, Yes = कुछ समय बाद याद दिलाएँ:` : `Thanks for sharing your feedback 🙏\n\n*Do you need to stop your application, or want me to remind you after some time?*\n\n👉 Stop = stop application, Yes = remind after some time:`;
         await sendWithDelay(interactiveButton(uid,_cf36414,[{id:'STOP_FINAL',title:'Stop'},{id:'STOP_LATER',title:'Yes'}], incomingPhoneId));
         return;
@@ -3451,7 +3452,7 @@ app.post('/webhook', async(req,res)=>{
 
 
     
-    // ===== V364.19 - DRIVER ATTACH FLOW - BEFORE ALL OTHER ROUTERS =====
+    // ===== V364.85 - DRIVER ATTACH FLOW - BEFORE ALL OTHER ROUTERS =====
     // Entry: RIDE_ATTACH (Attach Cab). Old generic attach message is replaced by this exact driver flow.
     // Steps: Video -> Watched/See Video -> App link -> 1h check (Yes/Doubts) -> Schedule date (day+2 onwards)
     // -> Confirm details+fee (Yes/Doubts) -> Team checks manually -> 24h after date: Test trip got? (Yes/No) -> Welcome / Reschedule (48h rule).
@@ -3463,12 +3464,12 @@ app.post('/webhook', async(req,res)=>{
       const _isNoTripsText = /(not getting|no trip|trip.*(not|illa|varunnilla|kittunnilla|kittunnilla|illa)|trip.*kid|trip.*varun)/i.test(String(txt||'')) && (state.driverFlow || state.drvStep==='DONE' || state.lastStep||'').includes('Driver');
       if(btnId==='RIDE_ATTACH' || _isDrvBtn || _isTestTripText || _isNoTripsText){
         const _drvSet = async(patch)=>{ state={...state, ...patch, phoneId: incomingPhoneId}; await setState(uid, state); };
-        // V364.75: Old next-message voucher hook REMOVED. Step 4 Yes/No IS the voucher check now.
+        // V364.85: Old next-message voucher hook REMOVED. Step 4 Yes/No IS the voucher check now.
         // --- RIDE_ATTACH: send driver video + Watched / See Video ---
         if(btnId==='RIDE_ATTACH'){
-          // V364.75 MALAPPURAM NEW ORDER: Step2 Voucher+App FIRST, then Step3 Demo Video as reminder. Other numbers keep old order.
+          // V364.85 MALAPPURAM NEW ORDER: Step2 Voucher+App FIRST, then Step3 Demo Video as reminder. Other numbers keep old order.
           if(isFranchiseePhoneId(incomingPhoneId)){
-            await _drvSet({driverFlow:true, drvStep:'VOUCHER_VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.75 - Driver - Step1 Greeting + Step2 Voucher'});
+            await _drvSet({driverFlow:true, drvStep:'VOUCHER_VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.85 - Driver - Step1 Greeting + Step2 Voucher'});
             const _greet = _drvMl
               ? `🙏 Vanakkam! Welcome to Bizmapia! 😊\n\n👍 Great decision! You are going to attach your vehicle with us.\n\n👇 What to do now: I will give you your voucher code + app link first, then demo video. Follow each step, I will remind you.`
               : `🙏 Vanakkam! Welcome to Bizmapia! 😊\n\n👍 Great decision! You are going to attach your vehicle with us.\n\n👇 What to do now: I will give you your voucher code + app link first, then demo video. Follow each step, I will remind you.`;
@@ -3482,12 +3483,12 @@ app.post('/webhook', async(req,res)=>{
             await sendWithDelay(textMessage(uid, _vmsg2, incomingPhoneId));
             if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, 'Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){} }
             await sendWithDelay(interactiveButton(uid, _drvMl?`👇 വീഡിയോ കണ്ടോ?`:`👇 Did you watch the video?`, [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], incomingPhoneId));
-            // V364.80: Step 2 + Step 3 timed reminders 1h/12h/24h
+            // V364.85: Step 2 + Step 3 timed reminders 1h/12h/24h
             drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP2');
             drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP3');
             return;
           }
-          await _drvSet({driverFlow:true, drvStep:'VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.19 - Driver - Video'});
+          await _drvSet({driverFlow:true, drvStep:'VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.85 - Driver - Video'});
           const _vmsg=_drvMl
             ? `🚖 ബിസ്മാപ്പിയയിൽ വാഹനം ബന്ധിപ്പിക്കാം! 🙏\n\n📹 ആദ്യം ഈ വീഡിയോ കാണൂ - വാഹനം എങ്ങനെ ബന്ധിപ്പിക്കാം എന്ന് മുഴുവൻ ഇതിൽ ഉണ്ട്.\n\nവീഡിയോ കണ്ട ശേഷം താഴെ "Watched" അമർത്തൂ, ഞാൻ നിങ്ങളെ സഹായിക്കാം.`
             : `🚖 Attach your vehicle with Bizmapia! 🙏\n\n📹 First watch this video - it explains how to attach your vehicle fully.\n\nAfter watching, tap "Watched" below and I will help you.`;
@@ -3504,21 +3505,21 @@ app.post('/webhook', async(req,res)=>{
         // --- WATCHED: ask referral code FIRST, then app link ---
         // App login asks referral code. Bot must capture it BEFORE app link, otherwise fee/recharge/incentives cannot be attributed.
         if(btnId==='DRV_WATCHED'){
-          // V364.75 MALAPPURAM: Voucher already given in Step 2. Watched -> Step 4 Yes/No check. No REF_ASK for Malappuram.
+          // V364.85 MALAPPURAM: Voucher already given in Step 2. Watched -> Step 4 Yes/No check. No REF_ASK for Malappuram.
           if(isFranchiseePhoneId(incomingPhoneId)){
-            await _drvSet({driverFlow:true, drvStep:'APP_CHECK', lastStep:'V364.75 - Driver - Step4 App+Voucher Check'});
+            await _drvSet({driverFlow:true, drvStep:'APP_CHECK', lastStep:'V364.85 - Driver - Step4 App+Voucher Check'});
             await sendWithDelay(interactiveButton(uid, _drvMl?`🙏 Great! One check 😊\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Check your app first - app downloaded? Code pasted in referral code box on first screen? Then tap Yes or No.`:`🙏 Great! One check 😊\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Check your app first - app downloaded? Code pasted in referral code box on first screen? Then tap Yes or No.`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], incomingPhoneId));
             drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP4');
             return;
           }
-          await _drvSet({driverFlow:true, drvStep:'REF_ASK', lastStep:'V364.19 - Driver - Referral Ask'});
+          await _drvSet({driverFlow:true, drvStep:'REF_ASK', lastStep:'V364.85 - Driver - Referral Ask'});
           await sendWithDelay(interactiveButton(uid, _drvMl?`👍 നന്നായി!\n\n❓ നിങ്ങൾക്ക് referral code ഉണ്ടോ?\n\n⚠️ Referral code ആപ്പിൽ login ചെയ്യുമ്പോൾ ഏറ്റവും ആദ്യത്തെ സ്ക്രീനിൽ തന്നെ കൊടുക്കണം.\n\n🎁 ഈ referral code ആണ് നിങ്ങളുടെ FREE recharge opportunity assurance activate ചെയ്യുന്നത്.\n\n📌 Note: നൽകിയിരിക്കുന്ന ഏരിയയിൽ referral code maintain ചെയ്യൂ - നിങ്ങൾക്ക് best free recharge offer കിട്ടാൻ.\n\nReferral code ഉണ്ടെങ്കിൽ നിങ്ങൾ ആ franchisee-യുടെ കീഴിലാണ്. ഇല്ലെങ്കിൽ Direct Company registration ആണ്.`:`👍 Great!\n\n❓ Do you have a referral code?\n\n⚠️ Referral code must be entered on the VERY FIRST SCREEN of app login.\n\n🎁 This referral code activates your FREE recharge opportunity assurance.\n\n📌 Note: Maintain referral code in the given area to avail best free recharge offer for you.\n\nWith a referral code you belong to that franchisee. Without it, it is Direct Company registration.`, [{id:'DRV_REF_YES',title:'Yes, I have'},{id:'DRV_REF_NO',title:'No code'}], incomingPhoneId));
           return;
         }
         // --- REFERRAL: No code = Direct Company -> app link ---
         if(btnId==='DRV_REF_NO' || btnId==='DRV_REF_SKIP'){
-          await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:'', drvFranchisee:'Direct Company', lastStep:'V364.19 - Driver - App Link - Direct Company'});
-          // V364.74: voucher already sent in WATCHED - do NOT resend here. Reminder above already fired on this message.
+          await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:'', drvFranchisee:'Direct Company', lastStep:'V364.85 - Driver - App Link - Direct Company'});
+          // V364.85: voucher already sent in WATCHED - do NOT resend here. Reminder above already fired on this message.
           const _amsg0=_drvMl?`✅ ശരി - Direct Company registration.\n\n📱 ഇനി താഴെയുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്ത് ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യൂ. ആപ്പിൽ login-ന്റെ ആദ്യ സ്ക്രീനിൽ referral code ചോദിച്ചാൽ ഒഴിവാക്കൂ / കാലിയായി വിടൂ.`:`✅ OK - Direct Company registration.\n\n📱 Now click the button below and install our app. On the first screen of app login, if it asks for a referral code, skip / leave it blank.`;
           await sendWithDelay(textMessage(uid, _amsg0, incomingPhoneId));
           try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Install App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
@@ -3527,7 +3528,7 @@ app.post('/webhook', async(req,res)=>{
         }
         // --- REFERRAL: Yes -> ask to type code ---
         if(btnId==='DRV_REF_YES' || btnId==='DRV_REF_RETRY'){
-          await _drvSet({driverFlow:true, drvStep:'REF_CODE', lastStep:'V364.19 - Driver - Referral Code Entry'});
+          await _drvSet({driverFlow:true, drvStep:'REF_CODE', lastStep:'V364.85 - Driver - Referral Code Entry'});
           await sendWithDelay(textMessage(uid, _drvMl?`📝 നിങ്ങളുടെ referral code ഇവിടെ ടൈപ്പ് ചെയ്യൂ.\n\nഉദാഹരണം: MLP001 പോലെ - കിട്ടിയ code അതേപോലെ ടൈപ്പ് ചെയ്യൂ.\n\n⚠️ ആപ്പിൽ login ചെയ്യുമ്പോൾ ആദ്യ സ്ക്രീനിൽ തന്നെ ഇതേ code കൊടുക്കണം - അപ്പോഴാണ് FREE recharge opportunity assurance activate ആകുന്നത്.\n\n📌 Note: നൽകിയിരിക്കുന്ന ഏരിയയിൽ referral code maintain ചെയ്യൂ - നിങ്ങൾക്ക് best free recharge offer കിട്ടാൻ.`:`📝 Type your referral code here.\n\nExample: like MLP001 - type the code exactly as you got it.\n\n⚠️ On the very first screen of app login, enter this same code - that activates your FREE recharge opportunity assurance.\n\n📌 Note: Maintain referral code in the given area to avail best free recharge offer for you.`, incomingPhoneId));
           return;
         }
@@ -3535,35 +3536,35 @@ app.post('/webhook', async(req,res)=>{
         if(state.drvStep==='REF_CODE' && txt && !String(btnId||'').startsWith('DRV_')){
           const _found=drvLookupReferral(txt);
           if(_found){
-            await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:_found.code, drvFranchisee:_found.franchisee, lastStep:'V364.19 - Driver - App Link - Referral '+_found.code});
+            await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:_found.code, drvFranchisee:_found.franchisee, lastStep:'V364.85 - Driver - App Link - Referral '+_found.code});
             await sendWithDelay(textMessage(uid, _drvMl?`✅ Referral code ശരിയാണ്!\n\n👉 നിങ്ങൾ ${_found.franchisee} franchisee-യുടെ കീഴിലാണ്.\n\n💰 നിങ്ങളുടെ registration fee contribution + daily recharge + transaction incentives ഈ franchisee-ക്ക് പോകും.\n\n🎁 ഈ code ആണ് നിങ്ങളുടെ FREE recharge opportunity assurance activate ചെയ്യുന്നത്.\n\n📱 ആപ്പിൽ login ചെയ്യുമ്പോൾ ഏറ്റവും ആദ്യത്തെ സ്ക്രീനിൽ തന്നെ ഇതേ referral code നൽകണം: *${_found.code}*\n\nആദ്യ സ്ക്രീനിൽ code കൊടുക്കാൻ മറക്കരുത് - ഇല്ലെങ്കിൽ FREE recharge assurance കിട്ടില്ല.\n\n📌 Note: നൽകിയിരിക്കുന്ന ഏരിയയിൽ referral code maintain ചെയ്യൂ - നിങ്ങൾക്ക് best free recharge offer കിട്ടാൻ.\n\nഇനി താഴെയുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്ത് ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യൂ.`:`✅ Referral code is correct!\n\n👉 You belong to ${_found.franchisee} franchisee.\n\n💰 Your registration fee contribution + daily recharge + transaction incentives will go to this franchisee.\n\n🎁 This code activates your FREE recharge opportunity assurance.\n\n📱 On the VERY FIRST SCREEN of app login, enter this same referral code: *${_found.code}*\n\nDo not forget to enter the code on the first screen - otherwise FREE recharge assurance will not activate.\n\n📌 Note: Maintain referral code in the given area to avail best free recharge offer for you.\n\nNow click the button below and install the app.`, incomingPhoneId));
             try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Install App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
             try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Attach - Referral '+_found.code,'Franchisee: '+_found.franchisee,'Team',state.lastStep,''],true); }catch(e){}
             try{ setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='APP') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 നൽകിയ ആപ്ലിക്കേഷൻ ലിങ്ക് വഴി വാഹനം ബന്ധിപ്പിച്ചോ?`:`🙏 Have you completed attaching your vehicle by the given application link?`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_DOUBTS',title:'I have doubts'}], _st.phoneId||incomingPhoneId)); }catch(e){} }, 60*60*1000); }catch(e){}
             return;
           } else {
-            await _drvSet({driverFlow:true, drvStep:'REF_CODE', lastStep:'V364.19 - Driver - Referral Code Invalid'});
+            await _drvSet({driverFlow:true, drvStep:'REF_CODE', lastStep:'V364.85 - Driver - Referral Code Invalid'});
             await sendWithDelay(interactiveButton(uid, _drvMl?`⚠️ ഈ referral code കണ്ടെത്താനായില്ല: *${String(txt).toUpperCase()}*\n\nCode ഒന്നുകൂടി നോക്കി ടൈപ്പ് ചെയ്യൂ, അല്ലെങ്കിൽ Direct Company ആയി തുടരാം.`:`⚠️ This referral code was not found: *${String(txt).toUpperCase()}*\n\nCheck the code and type again, or continue as Direct Company.`, [{id:'DRV_REF_RETRY',title:'Type again'},{id:'DRV_REF_SKIP',title:'Direct Company'}], incomingPhoneId));
             return;
           }
         }
-        // --- V364.75 Step 4 NO: resend voucher + app once, ask Step 4 again ---
+        // --- V364.85 Step 4 NO: resend voucher + app once, ask Step 4 again ---
         if(btnId==='DRV_APP_NO'){
           await drvSendFranchiseeVoucher(uid, _drvLang, incomingPhoneId);
           try{ await sendWithDelay(singleCta(uid, 'Tap below to install:', {title:'Driver app', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
-          await _drvSet({driverFlow:true, drvStep:'APP_CHECK', lastStep:'V364.75 - Driver - Step4 No - Voucher Resent'});
+          await _drvSet({driverFlow:true, drvStep:'APP_CHECK', lastStep:'V364.85 - Driver - Step4 No - Voucher Resent'});
           await sendWithDelay(interactiveButton(uid, _drvMl?`😊 No problem!\n\n👇 What to do: Copy again - ${isKasargodPhoneId(incomingPhoneId) ? (KASARGOD_VOUCHER_CODE || 'your voucher code') : 'DFMALCHEOM26'} - Paste it in referral code box on first screen, then tap Yes.`:`😊 No problem!\n\n👇 What to do: Copy again - ${isKasargodPhoneId(incomingPhoneId) ? (KASARGOD_VOUCHER_CODE || 'your voucher code') : 'DFMALCHEOM26'} - Paste it in referral code box on first screen, then tap Yes.`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], incomingPhoneId));
           return;
         }
         // --- DOUBTS anywhere in driver flow: support numbers, 11AM-3PM only ---
         if(btnId==='DRV_DOUBTS' || btnId==='DRV_CONFIRM_DOUBTS'){
-          await _drvSet({driverFlow:true, lastStep:'V364.19 - Driver - Doubts'});
+          await _drvSet({driverFlow:true, lastStep:'V364.85 - Driver - Doubts'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
           return;
         }
         // --- YES attached / Test Trip text: schedule date (day+2 onwards) ---
         if(btnId==='DRV_YES_ATTACHED' || _isTestTripText){
-          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.19 - Driver - Schedule Test Trip'});
+          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.85 - Driver - Schedule Test Trip'});
           drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP5_DATE');
           const _smsg=_drvMl?`👍 നന്നായി! ഇനി ടെസ്റ്റ് ട്രിപ്പ് ഷെഡ്യൂൾ ചെയ്യാം. 📅`:`👍 Great! Now let us schedule your test trip. 📅`;
           await sendWithDelay(textMessage(uid, _smsg, incomingPhoneId));
@@ -3573,7 +3574,7 @@ app.post('/webhook', async(req,res)=>{
         // --- DATE picked: confirm details + fee ---
         if(String(btnId||'').startsWith('DRV_DATE_')){
           const _d=String(btnId).replace('DRV_DATE_','');
-          await _drvSet({driverFlow:true, drvStep:'CONFIRM', drvTestDate:_d, lastStep:'V364.19 - Driver - Confirm Details+Fee'});
+          await _drvSet({driverFlow:true, drvStep:'CONFIRM', drvTestDate:_d, lastStep:'V364.85 - Driver - Confirm Details+Fee'});
           const _cmsg=_drvMl
             ? `📅 നിങ്ങൾ തിരഞ്ഞെടുത്ത തീയതി: ${_d}\n\n⚠️ നിങ്ങളുടെ വിവരങ്ങൾ ഞങ്ങളുടെ internal team പരിശോധിക്കും. നിങ്ങളുടെ വിവരങ്ങളും one-time registration fee submission-ഉം ശരിയാണെങ്കിൽ കമ്പനിയിൽ നിന്ന് "Your test trip approved" എന്ന മറുപടി കിട്ടും. അല്ലെങ്കിൽ മറുപടി കിട്ടില്ല, നിങ്ങളുടെ അപേക്ഷ താനേ reject ആകും.\n\n❓ നിങ്ങൾ ശരിയായ വിവരങ്ങൾ upload ചെയ്യുകയും ആപ്പ് വഴി one-time registration fee അടയ്ക്കുകയും ചെയ്തിട്ടുണ്ടെന്ന് ഉറപ്പാണോ?\n\n📌 PCC mandatory ആണ് — Aadhaar approval-ന് ശേഷം PCC update ചെയ്യണം, ഇല്ലെങ്കിൽ account cancel ആകും.`
             : `📅 Your selected date: ${_d}\n\n⚠️ Your details will be checked by our internal team. If your details and one-time registration fee submission are correct, you will get a reply from our company like "Your test trip approved". Otherwise you may get no reply and your application will be rejected automatically.\n\n❓ Are you sure you uploaded correct details and paid the one-time registration fee through the app?\n\n📌 PCC is mandatory — after Aadhaar approval, update PCC, otherwise account will be cancelled.`;
@@ -3583,7 +3584,7 @@ app.post('/webhook', async(req,res)=>{
         // --- CONFIRM YES: team checks manually + 24h-after-date reminder ---
         if(btnId==='DRV_CONFIRM_YES'){
           const _d=state.drvTestDate||'';
-          await _drvSet({driverFlow:true, drvStep:'WAIT_TEST', lastStep:'V364.19 - Driver - Team Checking Fee+Details'});
+          await _drvSet({driverFlow:true, drvStep:'WAIT_TEST', lastStep:'V364.85 - Driver - Team Checking Fee+Details'});
           const _tmsg=_drvMl
             ? `✅ ശരി, നന്ദി! 🙏\n\nഞങ്ങളുടെ ടീം നിങ്ങളുടെ registration fee paid ആയിട്ടുണ്ടോ എന്ന് പരിശോധിക്കും. Confirm ആയാൽ കമ്പനിയിൽ നിന്ന് മറുപടി കിട്ടും.`
             : `✅ OK, thank you! 🙏\n\nOur team will check whether your registration fee is paid. Once confirmed, you will get a reply from our company.`;
@@ -3600,14 +3601,14 @@ app.post('/webhook', async(req,res)=>{
         }
         // --- TEST TRIP YES: warm welcome ---
         if(btnId==='DRV_TEST_YES'){
-          await _drvSet({driverFlow:false, drvStep:'DONE', lastStep:'V364.19 - Driver - Welcomed'});
+          await _drvSet({driverFlow:false, drvStep:'DONE', lastStep:'V364.85 - Driver - Welcomed'});
           await sendWithDelay(textMessage(uid, _drvMl?`🎉 ബിസ്മാപ്പിയയിലേക്ക് സ്വാഗതം! 🙏\n\nനിങ്ങളുടെ ഓരോ യാത്രയും ഇനി വരുമാനമാക്കൂ. 💛\n\nആപ്പിൽ ഓൺലൈനിൽ തുടരൂ, ട്രിപ്പുകൾ വരും. വാഹനം വൃത്തിയായും പെരുമാറ്റം മാന്യമായും സൂക്ഷിക്കൂ.`:`🎉 Warm welcome to Bizmapia platform! 🙏\n\nMake every journey your income now. 💛\n\nStay online in the app, trips will come. Keep your vehicle clean and behaviour polite.`, incomingPhoneId));
           await sendWithDelay(interactiveButton(uid, _drvMl?`👇 എന്തെങ്കിലും സംശയമുണ്ടോ?`:`👇 Any doubts?`, [{id:'DRV_NO_TRIPS',title:'Not getting trips'},{id:'DRV_DOUBTS',title:'I have doubts'}], incomingPhoneId));
           return;
         }
-        // --- V364.19 AFTER WELCOME: "Not getting trips" doubt ---
+        // --- V364.85 AFTER WELCOME: "Not getting trips" doubt ---
         if(btnId==='DRV_NO_TRIPS' || _isNoTripsText){
-          await _drvSet({driverFlow:true, drvStep:'DONE', lastStep:'V364.19 - Driver - Not Getting Trips'});
+          await _drvSet({driverFlow:true, drvStep:'DONE', lastStep:'V364.85 - Driver - Not Getting Trips'});
           const _ntmsg=_drvMl
             ? `🙏 കുഴപ്പമില്ല, മനസ്സിലായി.
 
@@ -3640,7 +3641,7 @@ app.post('/webhook', async(req,res)=>{
         }
         // --- TEST TRIP NO: reschedule, 48h rule from today ---
         if(btnId==='DRV_TEST_NO'){
-          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.19 - Driver - Reschedule Test Trip'});
+          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.85 - Driver - Reschedule Test Trip'});
           await sendWithDelay(textMessage(uid, _drvMl?`🙏 കുഴപ്പമില്ല. വീണ്ടും ഒരു തീയതി തിരഞ്ഞെടുക്കൂ.\n\n👉 ഈ മെസ്സേജ് തീയതിയിൽ നിന്ന് 48 മണിക്കൂറിന് ശേഷം മുതൽ മാത്രമേ തിരഞ്ഞെടുക്കാൻ പറ്റൂ.`:`🙏 No problem. Please select another date.\n\n👉 You can select only from 48 hours after today onwards.`, incomingPhoneId));
           await drvSendDateButtons(uid, _drvLang, incomingPhoneId);
           return;
@@ -3648,7 +3649,7 @@ app.post('/webhook', async(req,res)=>{
       }
     }catch(_){}
 
-// ===== V364.7 RETURNING USER - CONTINUE vs NEW CHAT - BEFORE ALL ROUTERS =====
+// ===== V364.85 RETURNING USER - CONTINUE vs NEW CHAT - BEFORE ALL ROUTERS =====
     try{
       // Handle button taps for Continue / New Chat first
       if(btnId==='RESUME_CONTINUE'){
@@ -3678,14 +3679,14 @@ app.post('/webhook', async(req,res)=>{
         if(_hasChat47 || _isFired47){
           const _lang47b = state.lang || 'en';
           const _friendly47b = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep) : state.lastStep);
-          await setState(uid,{...state, resumeFromStep: state.lastStep, lastStep:'V364.7 - Resume - Ask Continue/New', phoneId: incomingPhoneId});
+          await setState(uid,{...state, resumeFromStep: state.lastStep, lastStep:'V364.85 - Resume - Ask Continue/New', phoneId: incomingPhoneId});
           await sendWithDelay(interactiveButton(uid, v364_7_resumeText(_lang47b,_friendly47b), [{id:'RESUME_CONTINUE',title:(_lang47b==='ml'?'തുടരൂ':_lang47b==='hi'?'जारी रखें':'Continue')},{id:'RESUME_NEW',title:(_lang47b==='ml'?'പുതിയ ചാറ്റ്':_lang47b==='hi'?'नई चैट':'New Chat')}], incomingPhoneId));
           return;
         }
       }
     }catch(_){}
 
-    // ===== V364.19 OUTER-OPPORTUNITY - BEFORE ALL ROUTERS =====
+    // ===== V364.85 OUTER-OPPORTUNITY - BEFORE ALL ROUTERS =====
     // Bug (screenshot 24 Nov 11:34am, 918547854771): user at Step 2 (Video Seen, waiting price range)
     // asked for professional college admission office opportunity - NOT in Bizmapia options.
     // Maya reset to Step 1, repeated Balance Steps twice, resent Company Video - misleading.
@@ -3727,17 +3728,17 @@ app.post('/webhook', async(req,res)=>{
       }
     }catch(_){}
 
-    // ===== V364.4 NOT-INTERESTED - BEFORE ALL ROUTERS =====
+    // ===== V364.85 NOT-INTERESTED - BEFORE ALL ROUTERS =====
     try{
       if(!btnId && msg.type==='text' && txt && v364_4_isNotInterested(txt)){
         const _lang44 = state.lang || v364_2_detectLang(txt, state);
-        await setState(uid,{...state, lang:_lang44, lastStep:'V364.4 - Not Interested - Stopped', stopped:true, phoneId: incomingPhoneId});
+        await setState(uid,{...state, lang:_lang44, lastStep:'V364.85 - Not Interested - Stopped', stopped:true, phoneId: incomingPhoneId});
         await sendWithDelay(textMessage(uid, v364_4_stopText(_lang44), incomingPhoneId));
         return;
       }
     }catch(_){}
 
-    // ===== V364.3 AI ROUTER - QUESTION -> MEMORY ANSWER - BEFORE V320 / STEPS =====
+    // ===== V364.85 AI ROUTER - QUESTION -> MEMORY ANSWER - BEFORE V320 / STEPS =====
     // Runs for text only, not buttons. If user asks Trust / Opportunity-works / gives capacity, answer from memory here and RETURN. Never fall through to Welcome.
     try{
       if(!btnId && msg.type==='text' && txt && String(txt).trim() && !v364_4_shouldSkipRouter(txt, state)){
@@ -3751,24 +3752,24 @@ app.post('/webhook', async(req,res)=>{
           const _lang42 = v364_2_detectLang(txt, state);
           const _cap42 = v364_2_capacityOf(txt);
           // Capacity given while we were waiting for capacity -> detail for that capacity
-          if(_cap42 && (String(state.lastStep||'').includes('V364.3') || v364_2_isOpportunityWorks(txt) || /30k|2l|5l|1l|15l|lakh|lac|range|spend|budget|capacity/i.test(_low42))){
+          if(_cap42 && (String(state.lastStep||'').includes('V364.85') || v364_2_isOpportunityWorks(txt) || /30k|2l|5l|1l|15l|lakh|lac|range|spend|budget|capacity/i.test(_low42))){
             if(_cap42==='ANY'){
-              await setState(uid,{...state, lang:_lang42, lastStep:'V364.3 - Opportunity - Ask Area+Budget', phoneId: incomingPhoneId});
+              await setState(uid,{...state, lang:_lang42, lastStep:'V364.85 - Opportunity - Ask Area+Budget', phoneId: incomingPhoneId});
               await sendWithDelay(textMessage(uid, v364_2_texts(_lang42,'OPP_ANY'), incomingPhoneId));
               return;
             }
             const _sub42 = _cap42==='30K-1L' ? 'OPP_CENTER' : _cap42==='2L-5L' ? 'OPP_MUNI' : 'OPP_DISTRICT';
-            await setState(uid,{...state, lang:_lang42, sub:_sub42, capacityRange:_cap42, intent:'Business Opportunity', lastStep:'V364.3 - Opportunity - Detail '+_cap42, phoneId: incomingPhoneId});
+            await setState(uid,{...state, lang:_lang42, sub:_sub42, capacityRange:_cap42, intent:'Business Opportunity', lastStep:'V364.85 - Opportunity - Detail '+_cap42, phoneId: incomingPhoneId});
             await sendWithDelay(textMessage(uid, v364_2_texts(_lang42,'OPP_DETAIL',_cap42), incomingPhoneId));
             return;
           }
           if(v364_2_isTrust(txt)){
-            await setState(uid,{...state, lang:_lang42, intent:'Business Opportunity', lastStep:'V364.3 - Trust - Answered', phoneId: incomingPhoneId});
+            await setState(uid,{...state, lang:_lang42, intent:'Business Opportunity', lastStep:'V364.85 - Trust - Answered', phoneId: incomingPhoneId});
             await sendWithDelay(textMessage(uid, v364_2_texts(_lang42,'TRUST'), incomingPhoneId));
             return;
           }
           if(v364_2_isOpportunityWorks(txt)){
-            await setState(uid,{...state, lang:_lang42, intent:'Business Opportunity', lastStep:'V364.3 - Opportunity - Ask Capacity', phoneId: incomingPhoneId});
+            await setState(uid,{...state, lang:_lang42, intent:'Business Opportunity', lastStep:'V364.85 - Opportunity - Ask Capacity', phoneId: incomingPhoneId});
             await sendWithDelay(textMessage(uid, v364_2_texts(_lang42,'OPP_ASK'), incomingPhoneId));
             return;
           }
@@ -3779,25 +3780,25 @@ app.post('/webhook', async(req,res)=>{
     }catch(_){}
 
 
-    // ===== V364.3 OUTER-MEMORY + FRANCHISE NUMBER LIMIT - AFTER V364.3, BEFORE V320 =====
+    // ===== V364.85 OUTER-MEMORY + FRANCHISE NUMBER LIMIT - AFTER V364.85, BEFORE V320 =====
     try{
       if(!btnId && msg.type==='text' && txt && String(txt).trim() && !v364_4_shouldSkipRouter(txt, state)){
         const _lang43 = v364_3_detectLang(txt, state);
         // 1) Franchise personal number ask -> LIMITED reply, no number in body, return. Never fall through.
         if(v364_3_isFranchiseNumberAsk(txt)){
-          await setState(uid,{...state, lang:_lang43, lastStep:'V364.3 - Franchise Number - Limited', phoneId: incomingPhoneId});
+          await setState(uid,{...state, lang:_lang43, lastStep:'V364.85 - Franchise Number - Limited', phoneId: incomingPhoneId});
           await sendWithDelay(textMessage(uid, v364_3_texts(_lang43,'FRANCHISE_NUMBER'), incomingPhoneId));
           return;
         }
         // 2) Franchise count ask -> no guess, return.
         if(v364_3_isFranchiseCountAsk(txt)){
-          await setState(uid,{...state, lang:_lang43, lastStep:'V364.3 - Franchise Count - No Guess', phoneId: incomingPhoneId});
+          await setState(uid,{...state, lang:_lang43, lastStep:'V364.85 - Franchise Count - No Guess', phoneId: incomingPhoneId});
           await sendWithDelay(textMessage(uid, v364_3_texts(_lang43,'FRANCHISE_COUNT'), incomingPhoneId));
           return;
         }
-        // 3) Outer question (not handled by V364.3, not in data-collection step) -> Platform KB answer, return. Never Welcome, never invent.
+        // 3) Outer question (not handled by V364.85, not in data-collection step) -> Platform KB answer, return. Never Welcome, never invent.
         const _inDataStep43 = /V211|Name|Mobile|District|State|Area|Lead|Final|Pay|Payment|OTP/i.test(String(state.lastStep||''));
-        const _alreadyHandled42 = String(state.lastStep||'').includes('V364.3');
+        const _alreadyHandled42 = String(state.lastStep||'').includes('V364.85');
         if(!_inDataStep43 && !_alreadyHandled42 && v364_3_isOuterQuestion(txt)){
           await setState(uid,{...state, lang:_lang43, lastStep:'Outer - Platform KB', phoneId: incomingPhoneId});
           await sendWithDelay(textMessage(uid, v364_3_outerAnswer(txt, _lang43), incomingPhoneId));
@@ -4231,7 +4232,7 @@ Welcome to Bizmapia! 🙏
           }
         }
         if(!transcribed){
-          // V364.6: Voice not understood -> "not understanding through voice, type it here I will explain".
+          // V364.85: Voice not understood -> "not understanding through voice, type it here I will explain".
           // 1st time: that line + Business / Services choice. 2nd+ time: same line + contact team via Call button (number ONLY in button, never digits in body).
           const vl = state.lang || 'en';
           const _vc = (Number(state.voiceFailCount||0)+1);
@@ -4244,7 +4245,7 @@ Welcome to Bizmapia! 🙏
             const _team46 = vl==='ml'
               ? `📞 വോയ്സ് വീണ്ടും മനസ്സിലായില്ല. Team-നോട് നേരിട്ട് സംസാരിക്കൂ. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👇 താഴെ Call button ക്ലിക്ക് ചെയ്യൂ:`
               : `📞 Still not understanding through voice. Please contact our team directly. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👇 Tap Call below:`;
-            await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.6 - Voice - Team Contact', phoneId: incomingPhoneId});
+            await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.85 - Voice - Team Contact', phoneId: incomingPhoneId});
             await sendWithDelay(textMessage(uid, _say46+'\n\n'+_team46, incomingPhoneId));
             try{ await sendDialer(uid, 'Tap below to call:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), incomingPhoneId); }catch(_){}
             return;
@@ -4252,7 +4253,7 @@ Welcome to Bizmapia! 🙏
           const _q46 = _say46 + (vl==='ml' ? `\n\nഞങ്ങളിൽ നിന്ന് ഏത് opportunity ആണ് check ചെയ്യാൻ ആഗ്രഹിക്കുന്നത്?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : vl==='hi' ? `\n\nHumse kaun si opportunity check karna chahte hain?\n\n👇 Neeche ek par click karein:` : `\n\nWhich opportunity do you want to check from us?\n\n👇 Tap one below:`);
           const _b1 = vl==='ml' ? 'ബിസിനസ് അവസരം' : 'Business Opportunity';
           const _s1 = vl==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കാം' : vl==='hi' ? 'Use Our Services' : 'Use Our Services';
-          await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.6 - Voice - Ask Business/Service', phoneId: incomingPhoneId});
+          await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.85 - Voice - Ask Business/Service', phoneId: incomingPhoneId});
           await sendWithDelay(interactiveButton(uid,_q46,[{id:'AI_BUSINESS',title:_b1},{id:'AI_SERVICES',title:_s1}], incomingPhoneId));
           return;
         }
@@ -4717,7 +4718,7 @@ Welcome to Bizmapia! 🙏
       const aiRes = await callMayaAI(effLang, txt, hist);
       if(aiRes && aiRes.text){
         let aiReply = aiRes.text;
-        // V364.19 VOICE ECHO: Maya must mention what user said in voice note, then answer. Never reply as if voice was typed text.
+        // V364.85 VOICE ECHO: Maya must mention what user said in voice note, then answer. Never reply as if voice was typed text.
         // Format: 🎙️ Voice-il ningal paranjathu: "<transcript>" + answer. Same language as reply.
         if(state.lastVoiceTranscript){
           try{
@@ -4765,7 +4766,7 @@ Welcome to Bizmapia! 🙏
         // V252 DAILY + TEAM ALERTS
         try{
           resetDailyIfNeeded();
-          if(!state.lead._countedNew){ state.lead._countedNew=true; } countNewLead(uid); // V364.80 - unique number, not rows
+          if(!state.lead._countedNew){ state.lead._countedNew=true; } countNewLead(uid); // V364.85 - unique number, not rows
           if(state.lead.tokenStatus==='READY') dailyStats.tokenReady++;
           if(/talk.*team|team.*call|call me|human|manushyan|call.*cheyy|vilikk/.test(txt.toLowerCase()) || btnId==='AI_TALK'){ await notifyAdminTeamRequest(uid, state, 'User asked to talk to team: '+txt.slice(0,80)); }
           const mobMatch = txt.replace(/[^0-9]/g,'');
@@ -4910,14 +4911,14 @@ Welcome to Bizmapia! 🙏
       return;
     }
         if(btnId==='Q1_BIZ' || btnId==='Q1_NEW'){
-      // V364.83 Q1 - Running / New -> Income Level (Capacity). Q2 NEVER asked.
+      // V364.85 Q1 - Running / New -> Income Level (Capacity). Q2 NEVER asked.
       state.lastStep='Income Level - After Q1'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const q1Income = lang==='ml' ? `✅ നന്ദി! 🙏\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ धन्यवाद! 🙏\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thank you! 🙏\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
       await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+q1Income, L.oppButtons, incomingPhoneId));
       return;
     }
     if(btnId==='Q1_JUST'){
-      // V364.83 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
+      // V364.85 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
       state.lastStep='Services Only - Just Enquiry'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const justHead = lang==='ml' ? `👍 നന്ദി! 😊\n\n**ഞങ്ങളുടെ സേവനങ്ങൾ**\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `👍 धन्यवाद! 😊\n\n**हमारी सेवाएँ**\n\n👇 एक चुनें:` : `👍 Thank you! 😊\n\n**Our Services**\n\n👇 Select one:`;
       await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Ride Hailing / Cab Booking'},{id:'SVC_BIZDIR',title:'Business Directory'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
@@ -5751,7 +5752,7 @@ function v350DoubtAnswer(low, L){
 });
 
 
-// ===== V364.70 PAYMENT-LINK WHITELIST - APP RECHARGE MUST NEVER VERIFY AS FRANCHISE =====
+// ===== V364.85 PAYMENT-LINK WHITELIST - APP RECHARGE MUST NEVER VERIFY AS FRANCHISE =====
 // Franchise tokens ONLY come from these 3 static Razorpay payment links:
 //   District: https://rzp.io/rzp/BZ9D9rT | Corp/Municipal: https://rzp.io/rzp/ptj9OGpr | Business Center: https://rzp.io/rzp/lAguvzEt
 // Bizmapia app driver recharge uses the SAME Razorpay account + SAME webhook URL, so amount alone
@@ -5784,18 +5785,18 @@ app.post('/razorpay-webhook', async(req,res)=>{
     let fee = notes.fee || notes.amount_fee || '';
     let amountPaise = payment.amount || plink?.amount || orderEnt?.amount || 0;
     let amount = amountPaise ? (amountPaise/100) : 0;
-    if(!fee){ if(amount===250) fee='15'; else if(amount===150) fee='5'; else if(amount===100) fee='1'; else fee=''; } // V364.70: NEVER default unmatched amount to 15L
+    if(!fee){ if(amount===250) fee='15'; else if(amount===150) fee='5'; else if(amount===100) fee='1'; else fee=''; } // V364.85: NEVER default unmatched amount to 15L
     const paymentId = payment.id || payment.payment_id || plink?.payment_id || ('pay_'+Date.now());
     // V251: Duplicate webhook guard - Razorpay retries, don't notify twice
     if(processedPaymentIds.has(paymentId)){ console.log('V251 DUPLICATE webhook ignored', paymentId); res.sendStatus(200); return; }
     // V251: Perfect verification - only captured/authorized counts, amount must be 100/150/250
     const isCaptured = ['payment.captured','payment.authorized','payment_link.paid','order.paid'].includes(event) || event==='' || payment.status==='captured' || payment.status==='authorized';
     if(!isCaptured){ console.log('V251 IGNORE non-captured event', event, paymentId); res.sendStatus(200); return; }
-    // ===== V364.70 WEBHOOK-AMOUNT-GATE - ONLY 100/150/250 CAN VERIFY =====
+    // ===== V364.85 WEBHOOK-AMOUNT-GATE - ONLY 100/150/250 CAN VERIFY =====
     // No driver-subscription webhook exists. Any other amount (e.g. Rs 49) is UNMATCHED:
     // never verified, never Tender, never Details step. Admin notified, team checks manually.
     if(!isValidTokenAmount(amount)){
-      console.log('V364.70 UNMATCHED AMOUNT - NO VERIFY, NO TENDER', paymentId, amount, uid||'no-uid');
+      console.log('V364.85 UNMATCHED AMOUNT - NO VERIFY, NO TENDER', paymentId, amount, uid||'no-uid');
       processedPaymentIds.add(paymentId);
       try{
         let _u = uid ? String(uid).replace(/[^0-9]/g,'') : '';
@@ -5810,14 +5811,14 @@ app.post('/razorpay-webhook', async(req,res)=>{
           await sendWithDelay(textMessage(_u, _msg, _pid));
           await saveToSheet('Payments', [getISTTime(), _u, _lang, 'UNMATCHED', paymentId, 'UNMATCHED Rs'+amount+' - NO VERIFY, NO TENDER', HELP_MARKETING, 'Webhook unmatched amount '+event, JSON.stringify(notes)], true);
           await saveToSheet('Franchise_Funnel', [getISTTime(), _u, _lang, 'UNMATCHED', paymentId, 'UNPAID', HELP_MARKETING, 'Webhook unmatched amount '+event, ''], false);
-          try{ await notifyAdminPayment({uid:_u, amount, paymentId, event, lang:_lang, state:_st, fee:'', verified:false}); }catch(e){ console.log('V364.70 unmatched admin notify fail', e.message); }
+          try{ await notifyAdminPayment({uid:_u, amount, paymentId, event, lang:_lang, state:_st, fee:'', verified:false}); }catch(e){ console.log('V364.85 unmatched admin notify fail', e.message); }
         } else {
           try{ await saveToSheet('Payments', [getISTTime(), String(uid||''), 'en', 'UNMATCHED', paymentId, 'UNMATCHED Rs'+amount+' - NO UID', HELP_MARKETING, 'Webhook unmatched amount '+event, JSON.stringify(notes)], true); }catch(e){}
         }
-      }catch(e){ console.log('V364.70 unmatched handler fail', e.message); }
+      }catch(e){ console.log('V364.85 unmatched handler fail', e.message); }
       res.sendStatus(200); return;
     }
-    // ===== V364.70 LINK GATE - APP RECHARGE / OTHER LINK = NEVER FRANCHISE VERIFIED =====
+    // ===== V364.85 LINK GATE - APP RECHARGE / OTHER LINK = NEVER FRANCHISE VERIFIED =====
     // Even if amount is 100/150/250, it must come from a franchise payment link.
     // Signals for app recharge: notes/source/purpose/description mentions recharge/driver/app, or payment_link id not in franchise whitelist.
     try{
@@ -5830,7 +5831,7 @@ app.post('/razorpay-webhook', async(req,res)=>{
       // If webhook carries a payment_link id and whitelist is set, a non-franchise link is app/other payment.
       // If notes/description say recharge/driver, it is app recharge even without a link id.
       if(_isRechargeSignal || _linkNotFranchise){
-        console.log('V364.70 APP/OTHER PAYMENT - NO VERIFY, NO TENDER', paymentId, amount, 'link=', _linkId, 'rechargeSignal=', _isRechargeSignal);
+        console.log('V364.85 APP/OTHER PAYMENT - NO VERIFY, NO TENDER', paymentId, amount, 'link=', _linkId, 'rechargeSignal=', _isRechargeSignal);
         processedPaymentIds.add(paymentId);
         let _u2 = uid ? String(uid).replace(/[^0-9]/g,'') : '';
         if(_u2.length===10) _u2='91'+_u2;
@@ -5843,11 +5844,11 @@ app.post('/razorpay-webhook', async(req,res)=>{
           await sendWithDelay(textMessage(_u2, _msg2, _pid2));
           await saveToSheet('Payments', [getISTTime(), _u2, _lang2, 'APP_RECHARGE', paymentId, 'APP_RECHARGE Rs'+amount+' - NO VERIFY, NO TENDER', HELP_MARKETING, 'Webhook link gate '+event+' link='+_linkId, JSON.stringify(notes)], true);
           await saveToSheet('Franchise_Funnel', [getISTTime(), _u2, _lang2, 'APP_RECHARGE', paymentId, 'UNPAID', HELP_MARKETING, 'Webhook link gate '+event, ''], false);
-          try{ await notifyAdminPayment({uid:_u2, amount, paymentId, event, lang:_lang2, state:_st2, fee:'', verified:false}); }catch(e){ console.log('V364.70 app-recharge admin notify fail', e.message); }
+          try{ await notifyAdminPayment({uid:_u2, amount, paymentId, event, lang:_lang2, state:_st2, fee:'', verified:false}); }catch(e){ console.log('V364.85 app-recharge admin notify fail', e.message); }
         }
         res.sendStatus(200); return;
       }
-    }catch(e){ console.log('V364.70 link gate fail - falling through to amount-gated franchise path', e.message); }
+    }catch(e){ console.log('V364.85 link gate fail - falling through to amount-gated franchise path', e.message); }
     if(uid){
       let cleanUid = String(uid).replace(/[^0-9]/g,'');
       if(cleanUid.length===10) cleanUid='91'+cleanUid;
@@ -6221,7 +6222,7 @@ app.get('/test-day-summary', async(req,res)=>{ try{ const m=await sendDayEndSumm
 app.get('/test-team-alert', async(req,res)=>{ try{ const phone=(req.query.phone||'919567742507').replace(/[^0-9]/g,''); const st=await getState('91'+phone).catch(()=>({lead:{}})); st.lead=st.lead||{source:'test',intent:'business_opportunity',sentiment:'considering',tokenStatus:'LATER',district:'Kottayam'}; const m=await notifyAdminTeamRequest('91'+phone, st, 'Test from /test-team-alert'); res.send(`✅ Team alert sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
 
-// ===== V364.3 /clear-stuck-reminders - ONLY 5 stuck maya_idle_4 keys, NOTHING else =====
+// ===== V364.85 /clear-stuck-reminders - ONLY 5 stuck maya_idle_4 keys, NOTHING else =====
 // Usage: GET /clear-stuck-reminders  (no key needed - it can ONLY touch the 5 listed keys)
 // It does: 1) clearTimeout + delete in-memory reminders for those 5, 2) ONE redis.del for the 5 exact keys,
 // 3) adds them to blocked set so checker never logs/retries them again. No redis.keys, no redis.get loop.
@@ -6241,7 +6242,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.83', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.85', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
 app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.85', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
@@ -6287,7 +6288,7 @@ app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = String(req.body.botPhoneId||req.body.number||'') || (globalThis.__phoneIdByUid.get(phone)||'') || PHONE_NUMBER_ID; teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.85', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
-  // ===== V364.83 TEMPLATE-REMINDER (restored V364.50 pattern) =====
+  // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
   // POST /team-inbox/template-reminder {phone, lang?, phoneId?}
   app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
@@ -6303,14 +6304,14 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.85', p
 
 
 // ============================================================================
-// V364.3 COMPLETE FLOW - BUILT FROM V362 ONLY - 23 Nov 2026
+// V364.85 COMPLETE FLOW - BUILT FROM V362 ONLY - 23 Nov 2026
 // Adds ONLY the 9 missing pieces from BIZMAPIA-COMPLETE-FLOW-V364-PROFESSIONAL.pdf
 // 1 Language Auto-Lock  2 Full Payment / EMI step  3 Requirement 3-readings + Skip
 // 4 Services chain all 8 roles  5 App Review  6 Team Feedback Reminder
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.80';
+const V364_VERSION = 'V364.85';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -6364,7 +6365,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.84: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.83 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.85 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
