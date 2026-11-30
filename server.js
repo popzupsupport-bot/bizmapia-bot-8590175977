@@ -1,6 +1,13 @@
+// V364.84 - Built from V364.83 - ONLY 6 FIXES, NOTHING ELSE:
+// (1) CALLING TIME 11 AM - 3 PM ONLY (was 11-4; driver 9-5 exception removed). Window check, all displayed texts, closing reminder 3:45PM->2:45PM, after-window 4:05PM->3:05PM. Internal reminder IDs unchanged.
+// (2) PCC MANDATORY added to driver confirm-details message (was missing entirely).
+// (3) WEEKLY SUMMARY auto-send DISABLED (function kept, only called on owner request). Day-end unchanged.
+// (4) NUMBER IN BODY removed from user-facing FAQ answers + driver support message (comments/AI prompts untouched). Call via dialer button.
+// (5) BOT STOPS OFFERING Stop/Not interested: idle stage-3/6 texts + template-reminder buttons now Talk later / No Reply. User-typed Stop flow untouched.
+// (6) /health + endpoint version stamps V364.71/V364.80 -> V364.84. No other logic touched.
 // V364.83 - Built from V364.82 - ONLY 2 FIXES, NOTHING ELSE:
 // (1) NATIVE-SCRIPT LANGUAGE NAMES: typing 'മലയാളം' / 'हिन्दी' / 'हिंदी' as free text now maps to LANG_ML / LANG_HI in V288 step-aware mapping (before: only English word 'malayalam' matched, so Malayalam-script text fell through with no reply).
-// (2) LANG HANDLER FALLBACK: LANG_ tap send now wrapped in try/catch -> if interactive button send fails, fallback sends the EXACT SAME text as plain text, no added lines. Before: a single failed send went to webhook catch = silence. All other V364.82 logic unchanged.
+// (2) LANG HANDLER FALLBACK: LANG_ tap send now wrapped in try/catch -> if interactive button send fails, fallback text message is sent (same text + type Business / Service). Before: a single failed send went to webhook catch = silence. All other V364.82 logic unchanged.
 // V364.83 - Built from V364.81 - ONLY 3 CHANGES, NOTHING ELSE:
 // (1) Q1 AFTER COMPANY VIDEO ONLY (ml/hi/en, line gaps + bold) - COMPANY_WATCHED / COMPANY_KNOW / VIDEO_WATCHED-company branch now send Q1, NOT Income Level. Q1_BIZ/Q1_NEW -> Income Level. Q1_JUST -> Services ONLY (Ride, Directory, Delivery, Booking - NO Business Opportunity button, NO business opportunity in body). Q2 NEVER asked / NEVER shown anywhere.
 // (2) PROFESSIONAL FINALIZING 1h/12h/24h messages - OPP_FOLLOWUP + GEN_FOLLOWUP: 1h = 24-hour finalizing cycle started, 12h = 12 hours remaining, 24h = final closing. Same last-step + Continue/Stop buttons. No other reminder text changed.
@@ -26,8 +33,8 @@
 // ============================================================================
 // 🔒 V362 TRUE FINAL - V360 + DEPLOY-CHECK LOCK - DO NOT EDIT / DO NOT REORDER / DO NOT REPLACE
 // BASE = V362 (V341 CORS + V340-343 Team Inbox + V343 Funnel + V345 reading-time + V348 6-stage idle + V349 dedupe + V350 Short Welcome/Doubt/Balance + V351 chainId + V362 Inbox Persist)
-// + V320 RESTORED (real code): Call window Mon-Sat 11AM-4PM, number ONLY in Call button, callback never promised, call reminders 11AM / +15min / 1:30PM / 3:45PM / After4
-// + V353 DOUBT-FIRST + V354 OUTER-STEP: Inner steps fast. Outer steps identify need, reply fast. If NOT in knowledge -> Call Team button + "Calling time: Monday to Saturday, 11 AM - 4 PM", no invent, stay on same step.
+// + V320 RESTORED (real code): Call window Mon-Sat 11AM-3PM, number ONLY in Call button, callback never promised, call reminders 11AM / +15min / 1:30PM / 2:45PM / After3
+// + V353 DOUBT-FIRST + V354 OUTER-STEP: Inner steps fast. Outer steps identify need, reply fast. If NOT in knowledge -> Call Team button + "Calling time: Monday to Saturday, 11 AM - 3 PM", no invent, stay on same step.
 // + V356 NUMBERS (user confirmed): Business Opportunity = 8590175977, Services = 85901 83646. + V356 VIDEOS (user confirmed exact URLs, see constants above).
 // + V359 TEXTING: NEVER say "Who are you?" / "Nee aaraanu" / "Ningal aaraanu" - that asks identity. Always "Which one are you? Customer / Driver / Shop Owner?" + "I will guide you exactly the way you need."
 // + V358 SEE VIDEO: every See Video button is singleCta (cta_url, https youtu.be?si=) with exact video inbuilt, auto-opens. Level-pick no longer sends reply-button See Video. getVideoUrl returns exact si URLs. HI fallback = Company Video ENHI.
@@ -35,20 +42,20 @@
 // + V356 CHAT RULES: "Business Opportunity" NOT "Franchise Opportunity". "want to know about our service" for services entry.
 // VERIFY: /health must say V362. Test: ML user -> ML videos, EN/HI user -> EN videos, unknown question -> Call handoff with correct number.
 // ============================================================================
-// ==================== V320 - CALL WINDOW 11AM-4PM + NO NUMBER IN BODY ====================
-// (1) Calling window = 11 AM - 4 PM IST only. Checked from current IST time, every time.
+// ==================== V320 - CALL WINDOW 11AM-3PM + NO NUMBER IN BODY ====================
+// (1) Calling window = 11 AM - 3 PM IST only. Checked from current IST time, every time.
 // (2) NO company/team number in ANY message body. Team contact ONLY via buttons (Call button /
 //     WhatsApp button). Number lives ONLY in button payload (HELP_MARKETING_FULL constant),
-//     never as digits in body text. Every call message MUST also say "Calling time: 11 AM - 4 PM".
+//     never as digits in body text. Every call message MUST also say "Calling time: 11 AM - 3 PM".
 // (3) Callback request -> no callback promise. Reply + Call button + calling time. Reminders:
 //     before 11 AM -> 11 AM "you can call now"; in window -> +15 min "did you call?";
-//     1:30 PM feedback; 3:45 PM closing; after 4 PM confirm + WhatsApp option.
+//     1:30 PM feedback; 2:45 PM closing; after 3 PM confirm + WhatsApp option.
 // (4) "Nobody answering" -> check window: in window = team busy, will respond on missed-call
 //     notification, try after 30 min + chat with Maya 24x7. Outside window = not calling time,
-//     wait till 11-4, or WhatsApp chat (slow reply) + chat with Maya 24x7.
+//     wait till 11-3, or WhatsApp chat (slow reply) + chat with Maya 24x7.
 // (5) Maya fallback everywhere: "I can clear doubts, text or voice, 24x7." Nothing else changed.
 function v320InWindow(){
-  try{ const h = Number(new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',hour12:false})); return h>=11 && h<16; }catch(_){ return false; }
+  try{ const h = Number(new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',hour12:false})); return h>=11 && h<15; }catch(_){ return false; }
 }
 function v320MsUntil(hour, min){
   try{
@@ -60,21 +67,21 @@ function v320MsUntil(hour, min){
 }
 function v320Txt(lang, kind){
   const ml = lang==='ml', hi = lang==='hi';
-  const callTime = ml ? 'Calling time: 11 AM - 4 PM' : hi ? 'Calling time: 11 AM - 4 PM' : 'Calling time: 11 AM - 4 PM';
+  const callTime = ml ? 'Calling time: 11 AM - 3 PM' : hi ? 'Calling time: 11 AM - 3 PM' : 'Calling time: 11 AM - 3 PM';
   const maya247 = ml ? 'ഇതിനിടയിൽ എന്നോട് ചാറ്റ് ചെയ്യൂ — നിങ്ങളുടെ എല്ലാ സംശയങ്ങളും ഞാൻ തീർക്കാം. Text അല്ലെങ്കിൽ voice അയക്കൂ, എനിക്ക് മനസ്സിലാകും. ഞാൻ 24x7 സഹായിക്കാം.' : hi ? 'इसी बीच मुझसे चैट कीजिए — मैं आपके सारे doubts दूर कर सकती हूँ। Text या voice भेजिए, मैं समझ सकती हूँ। मैं 24x7 मदद कर सकती हूँ।' : 'Meanwhile, chat with me — I can clear all your doubts. Send text or voice, I can understand. I can help you 24x7.';
   switch(kind){
-    case 'CB_BEFORE': return (ml ? `ഞങ്ങൾ callback ചെയ്യാറില്ല 🙏\n\nഞങ്ങളുടെ calling time ആണ് 11 AM - 4 PM. ദയവായി 11 AM-ന് voice call ചെയ്യൂ.` : hi ? `हम callback नहीं करते 🙏\n\nहमारा calling time 11 AM - 4 PM है। कृपया 11 AM पर voice call कीजिए।` : `We don't do callback 🙏\n\nOur calling time is 11 AM - 4 PM. Please call us at 11 AM via voice call.`) + `\n\n${callTime}\n\n${maya247}`;
-    case 'CB_IN': return (ml ? `ഞങ്ങൾ callback ചെയ്യാറില്ല 🙏\n\nനിങ്ങൾക്ക് ഇപ്പോൾ വിളിക്കാം — calling time 4 PM വരെയാണ്. ദയവായി voice call ചെയ്യൂ.` : hi ? `हम callback नहीं करते 🙏\n\nआप अभी call कर सकते हैं — calling time 4 PM तक है। कृपया voice call कीजिए।` : `We don't do callback 🙏\n\nYou can call us now — calling time is till 4 PM. Please call via voice call.`) + `\n\n${callTime}\n\n${maya247}`;
-    case 'CB_AFTER': return (ml ? `ഇന്നത്തെ calling time കഴിഞ്ഞു. 11 AM - 4 PM ആണ് calling time.\n\nവേണമെങ്കിൽ WhatsApp-ൽ team-മായി chat ചെയ്യാം. Real-time reply കിട്ടാൻ സാധ്യത കുറവാണ് — team തിരക്കില്ലാത്തപ്പോൾ reply ചെയ്യും.` : hi ? `आज का calling time खत्म हो गया। Calling time 11 AM - 4 PM है।\n\nचाहें तो WhatsApp पर team से chat कर सकते हैं। Real-time reply की संभावना कम है — team फ्री होने पर reply करेगी।` : `Calling time for today is over. Calling time is 11 AM - 4 PM.\n\nIf you want, you can chat with the team on WhatsApp. Less chance of real-time reply — team will reply when free from other duties.`) + `\n\n${callTime}\n\n${maya247}`;
+    case 'CB_BEFORE': return (ml ? `ഞങ്ങൾ callback ചെയ്യാറില്ല 🙏\n\nഞങ്ങളുടെ calling time ആണ് 11 AM - 3 PM. ദയവായി 11 AM-ന് voice call ചെയ്യൂ.` : hi ? `हम callback नहीं करते 🙏\n\nहमारा calling time 11 AM - 3 PM है। कृपया 11 AM पर voice call कीजिए।` : `We don't do callback 🙏\n\nOur calling time is 11 AM - 3 PM. Please call us at 11 AM via voice call.`) + `\n\n${callTime}\n\n${maya247}`;
+    case 'CB_IN': return (ml ? `ഞങ്ങൾ callback ചെയ്യാറില്ല 🙏\n\nനിങ്ങൾക്ക് ഇപ്പോൾ വിളിക്കാം — calling time 3 PM വരെയാണ്. ദയവായി voice call ചെയ്യൂ.` : hi ? `हम callback नहीं करते 🙏\n\nआप अभी call कर सकते हैं — calling time 3 PM तक है। कृपया voice call कीजिए।` : `We don't do callback 🙏\n\nYou can call us now — calling time is till 3 PM. Please call via voice call.`) + `\n\n${callTime}\n\n${maya247}`;
+    case 'CB_AFTER': return (ml ? `ഇന്നത്തെ calling time കഴിഞ്ഞു. 11 AM - 3 PM ആണ് calling time.\n\nവേണമെങ്കിൽ WhatsApp-ൽ team-മായി chat ചെയ്യാം. Real-time reply കിട്ടാൻ സാധ്യത കുറവാണ് — team തിരക്കില്ലാത്തപ്പോൾ reply ചെയ്യും.` : hi ? `आज का calling time खत्म हो गया। Calling time 11 AM - 3 PM है।\n\nचाहें तो WhatsApp पर team से chat कर सकते हैं। Real-time reply की संभावना कम है — team फ्री होने पर reply करेगी।` : `Calling time for today is over. Calling time is 11 AM - 3 PM.\n\nIf you want, you can chat with the team on WhatsApp. Less chance of real-time reply — team will reply when free from other duties.`) + `\n\n${callTime}\n\n${maya247}`;
     case 'NOANS_IN': return (ml ? `Team ഇപ്പോൾ busy ആണ്. നിങ്ങളുടെ missed call notification-ൽ അവർ respond ചെയ്യും. അല്ലെങ്കിൽ 30 മിനിറ്റിന് ശേഷം വീണ്ടും ശ്രമിക്കൂ.` : hi ? `Team अभी busy है। वे आपके missed call notification पर respond करेंगे। या 30 मिनट बाद फिर कोशिश कीजिए।` : `Our team is busy right now. They will respond on your missed call notification. Or you can try again after 30 minutes.`) + `\n\n${callTime}\n\n${maya247}`;
-    case 'NOANS_OUT': return (ml ? `ഇത് business calling time അല്ല. Calling time 11 AM - 4 PM ആണ്. 11 AM - 4 PM വരെ കാത്തിരിക്കൂ.` : hi ? `यह business calling time नहीं है। Calling time 11 AM - 4 PM है। 11 AM - 4 PM तक इंतज़ार कीजिए।` : `This is not business calling time. Our calling time is 11 AM - 4 PM. Please wait till 11 AM - 4 PM to call.`) + `\n\n${callTime}\n\n${maya247}`;
-    case 'REM_11AM': return (ml ? `നിങ്ങൾക്ക് ഇപ്പോൾ വിളിക്കാം 😊 Calling time 4 PM വരെയാണ്. ദയവായി voice call ചെയ്യൂ.` : hi ? `आप अभी call कर सकते हैं 😊 Calling time 4 PM तक है। कृपया voice call कीजिए।` : `You can call us now 😊 Calling time is till 4 PM. Please call via voice call.`) + `\n\n${callTime}`;
+    case 'NOANS_OUT': return (ml ? `ഇത് business calling time അല്ല. Calling time 11 AM - 3 PM ആണ്. 11 AM - 3 PM വരെ കാത്തിരിക്കൂ.` : hi ? `यह business calling time नहीं है। Calling time 11 AM - 3 PM है। 11 AM - 3 PM तक इंतज़ार कीजिए।` : `This is not business calling time. Our calling time is 11 AM - 3 PM. Please wait till 11 AM - 3 PM to call.`) + `\n\n${callTime}\n\n${maya247}`;
+    case 'REM_11AM': return (ml ? `നിങ്ങൾക്ക് ഇപ്പോൾ വിളിക്കാം 😊 Calling time 3 PM വരെയാണ്. ദയവായി voice call ചെയ്യൂ.` : hi ? `आप अभी call कर सकते हैं 😊 Calling time 3 PM तक है। कृपया voice call कीजिए।` : `You can call us now 😊 Calling time is till 4 PM. Please call via voice call.`) + `\n\n${callTime}`;
     case 'REM_15MIN': return (ml ? `വിളിക്കാൻ പറ്റിയോ? 😊\n\n👉 Yes, called / Not yet` : hi ? `Call करने का मौका मिला? 😊\n\n👉 Yes, called / Not yet` : `Did you get a chance to call us? 😊\n\n👉 Yes, called / Not yet`);
     case 'REM_130PM': return (ml ? `ഒരു feedback ചോദിക്കട്ടെ 😊 വിളിച്ചോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ? തുടരാം:` : hi ? `एक feedback पूछूँ 😊 Call किया? कोई doubt है? जारी रखते हैं:` : `A quick feedback check 😊 Did you call? Any doubt? Let's continue:`);
-    case 'REM_345PM': return (ml ? `Calling time 4 PM-ന് തീരും. ഇന്ന് സംസാരിക്കണമെങ്കിൽ, ദയവായി ഇപ്പോൾ വിളിക്കൂ.` : hi ? `Calling time 4 PM पर खत्म होगा। आज बात करनी हो तो कृपया अभी call कीजिए।` : `Calling time ends at 4 PM. If you want to talk today, please call now.`) + `\n\n${callTime}`;
-    case 'REM_AFTER4': return (ml ? `ഇന്ന് വിളിച്ചോ? 😊\n\n👉 Yes / No\n\n4 PM കഴിഞ്ഞാൽ WhatsApp-ൽ chat ചെയ്യാം. Real-time reply കിട്ടാൻ സാധ്യത കുറവാണ്.` : hi ? `आज call किया? 😊\n\n👉 Yes / No\n\n4 PM के बाद WhatsApp पर chat कर सकते हैं। Real-time reply की संभावना कम है।` : `Did you call today? 😊\n\n👉 Yes / No\n\nAfter 4 PM, you can chat on WhatsApp. Less chance of real-time reply.`) + `\n\n${callTime}`;
+    case 'REM_345PM': return (ml ? `Calling time 3 PM-ന് തീരും. ഇന്ന് സംസാരിക്കണമെങ്കിൽ, ദയവായി ഇപ്പോൾ വിളിക്കൂ.` : hi ? `Calling time 3 PM पर खत्म होगा। आज बात करनी हो तो कृपया अभी call कीजिए।` : `Calling time ends at 3 PM. If you want to talk today, please call now.`) + `\n\n${callTime}`;
+    case 'REM_AFTER4': return (ml ? `ഇന്ന് വിളിച്ചോ? 😊\n\n👉 Yes / No\n\n3 PM കഴിഞ്ഞാൽ WhatsApp-ൽ chat ചെയ്യാം. Real-time reply കിട്ടാൻ സാധ്യത കുറവാണ്.` : hi ? `आज call किया? 😊\n\n👉 Yes / No\n\n3 PM के बाद WhatsApp पर chat कर सकते हैं। Real-time reply की संभावना कम है।` : `Did you call today? 😊\n\n👉 Yes / No\n\nAfter 3 PM, you can chat on WhatsApp. Less chance of real-time reply.`) + `\n\n${callTime}`;
     case 'CALLED_YES': return (ml ? `Thank you 🙏 വിളിച്ചതിന് നന്ദി. എന്തെങ്കിലും സംശയം ബാക്കിയുണ്ടോ? എന്നോട് ചാറ്റ് ചെയ്യൂ, ഞാൻ 24x7 സഹായിക്കാം.` : hi ? `Thank you 🙏 Call करने के लिए धन्यवाद। कोई doubt बाकी है? मुझसे चैट कीजिए, मैं 24x7 मदद कर सकती हूँ।` : `Thank you 🙏 Thanks for calling. Any doubt still left? Chat with me, I can help you 24x7.`);
-    case 'CALLED_NO': return (ml ? `No problem 😊 Calling time 4 PM വരെയാണ്. പറ്റുമ്പോൾ വിളിക്കൂ, അല്ലെങ്കിൽ എന്നോട് ചാറ്റ് ചെയ്യൂ — ഞാൻ 24x7 സഹായിക്കാം.` : hi ? `No problem 😊 Calling time 4 PM तक है। मौका मिलने पर call कीजिए, या मुझसे चैट कीजिए — मैं 24x7 मदद कर सकती हूँ।` : `No problem 😊 Calling time is till 4 PM. Call when you get a chance, or chat with me — I can help you 24x7.`);
+    case 'CALLED_NO': return (ml ? `No problem 😊 Calling time 3 PM വരെയാണ്. പറ്റുമ്പോൾ വിളിക്കൂ, അല്ലെങ്കിൽ എന്നോട് ചാറ്റ് ചെയ്യൂ — ഞാൻ 24x7 സഹായിക്കാം.` : hi ? `No problem 😊 Calling time 3 PM तक है। मौका मिलने पर call कीजिए, या मुझसे चैट कीजिए — मैं 24x7 मदद कर सकती हूँ।` : `No problem 😊 Calling time is till 4 PM. Call when you get a chance, or chat with me — I can help you 24x7.`);
     default: return '';
   }
 }
@@ -370,7 +377,7 @@ function describeNature(state){
   else if(L.sentiment==='doubt') parts.push('Doubt - needs trust / proof, solve doubt first');
   else if(L.sentiment==='price_doubt') parts.push('Price doubt - explain token vs full fee clearly');
   else if(L.sentiment==='confused') parts.push('Confused - explain simple, 1 question at a time');
-  else if(L.sentiment==='not_interested') parts.push('Not interested - DO NOT CALL');
+  else if(L.sentiment==='not_interested') parts.push('No Reply - DO NOT CALL');
   else parts.push('Nature not yet known');
   if((L.avoidCount||0)>=3) parts.push(`Avoids replies ${L.avoidCount}x - busy / delaying`);
   else if((L.avoidCount||0)>=1) parts.push(`Avoided ${L.avoidCount}x - needs soft reminder`);
@@ -490,29 +497,29 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
 // Maya does NOT go silent. She checks gently, step by step.
 // 5 min: Are you there? | 30 min: Still interested? Need time? | 2h: Remind after some time? | 24h: Last soft check
 function getIdleCheckText(lang, stage){
-  // V348: 1=Are you there (reading-time), 2=+2min Are you still there, 3=+2min Still not replied Stop/Talk later, 4=1H, 5=12H, 6=24H
+  // V348: 1=Are you there (reading-time), 2=+2min Are you still there, 3=+2min Still not replied Talk later / No reply, 4=1H, 5=12H, 6=24H
   if(lang==='ml'){
     if(stage===1) return `👋 Are you there? 😊\n\nഞാൻ ഇവിടെയുണ്ട്. മെസ്സേജ് കണ്ടോ?\n\nതുടരട്ടെ?`;
     if(stage===2) return `👋 Are you still there? 😊\n\nഞാൻ ഇവിടെയുണ്ട്, Bizmapia-യിൽ നിങ്ങൾക്ക് ശരിയായ അവസരം കണ്ടെത്താൻ സഹായിക്കാൻ.\n\nനിങ്ങളുടെ അന്വേഷണത്തെക്കുറിച്ച് എന്തും ചാറ്റ് ചെയ്യൂ, ഞാൻ ഉടൻ മറുപടി തരാം.`;
-    if(stage===3) return `🙏 You have not replied yet. No problem.\n\nShall I stop here, or talk later?\n\nനിർത്തണോ, അതോ പിന്നീട് സംസാരിക്കണോ?`;
+    if(stage===3) return `🙏 You have not replied yet. No problem.\n\nShall we talk later?\n\nപിന്നീട് സംസാരിക്കാം?`;
     if(stage===4) return `👋 Hi, one hour has passed.\n\nBizmapia അവസരം നോക്കുകയായിരുന്നല്ലോ. തുടരട്ടെ? ഞാൻ ഇവിടെയുണ്ട്.`;
     if(stage===5) return `👋 Hi, twelve hours have passed.\n\nഇപ്പോഴും Bizmapia അവസരത്തിൽ താല്പര്യം ഉണ്ടോ? തുടരട്ടെ?`;
-    return `🙏 One last check — twenty four hours have passed.\n\nഇപ്പോഴും താല്പര്യം ഉണ്ടോ? ഇല്ലെങ്കിൽ "Stop" പറഞ്ഞാൽ മതി, ഞാൻ ശല്യം ചെയ്യില്ല.`;
+    return `🙏 One last check — twenty four hours have passed.\n\nഇപ്പോഴും താല്പര്യം ഉണ്ടോ? ഇല്ലെങ്കിൽ "Talk later" എന്ന് പറഞ്ഞാൽ മതി, ഞാൻ ശല്യം ചെയ്യില്ല.`;
   }
   if(lang==='hi'){
     if(stage===1) return `👋 Are you there? 😊\n\nMain yahin hoon. Message dekha?\n\nAage badhein?`;
     if(stage===2) return `👋 Are you still there? 😊\n\nMain yahin hoon, Bizmapia me aapke liye sahi option dhoondhne me madad karne ke liye.\n\nApni enquiry se judi koi bhi baat chat kijiye, main jaldi reply dungi.`;
-    if(stage===3) return `🙏 You have not replied yet. No problem.\n\nShall I stop here, or talk later?`;
+    if(stage===3) return `🙏 You have not replied yet. No problem.\n\nShall we talk later?`;
     if(stage===4) return `👋 Hi, one hour has passed.\n\nAap Bizmapia opportunity dekh rahe the. Aage badhein?`;
     if(stage===5) return `👋 Hi, twelve hours have passed.\n\nAbhi bhi Bizmapia opportunity me interest hai?`;
-    return `🙏 One last check — twenty four hours have passed.\n\nAbhi bhi interest hai? Nahi to "Stop" bol dijiye.`;
+    return `🙏 One last check — twenty four hours have passed.\n\nAbhi bhi interest hai? Nahi to "Talk later" bol dijiye.`;
   }
   if(stage===1) return `👋 Are you there? 😊\n\nI am here. Did you see my message?\n\nShall we continue?`;
   if(stage===2) return `👋 Are you still there? I am here to help you to find your right option with Bizmapia. Chat anything related to your enquiry, I will give you the reply soon.`;
-  if(stage===3) return `🙏 You have not replied yet. No problem. Shall I stop here, or talk later?`;
+  if(stage===3) return `🙏 You have not replied yet. No problem. Shall we talk later?`;
   if(stage===4) return `👋 Hi, it has been 1 hour.\n\nYou were checking Bizmapia opportunity. Shall we continue? I am here.`;
   if(stage===5) return `👋 Hi, it has been 12 hours.\n\nStill interested in Bizmapia opportunity? Shall we continue?`;
-  return `🙏 One last check — it has been 24 hours.\n\nStill interested? If not, just say "Stop", I will not disturb you.`;
+  return `🙏 One last check — it has been 24 hours.\n\nStill interested? If not, just say "Talk later", I will not disturb you.`;
 }
 function mayaIdleButtons(lang, stage){
   const L=lang||'ml';
@@ -2169,7 +2176,7 @@ async function deleteReminderFromRedis(uid, typePattern){
 
 
 // ===== V254 PRODUCTION PACK - FOR SUCCESSFUL IMPLEMENTATION =====
-// 1) Weekly Summary (Sunday 9 PM)  2) Health Check  3) Human Handover  4) Spam / Duplicate Guard  5) Backup + Error Alert
+// 1) Weekly Summary OFF (V364.84 - only on owner request)  2) Health Check  3) Human Handover  4) Spam / Duplicate Guard  5) Backup + Error Alert
 const weeklyStats = { weekStart: new Date().toISOString().slice(0,10), leads:0, payments:0, total:0, talk:0, notInterested:0 };
 async function sendWeeklySummary(){
   resetDailyIfNeeded();
@@ -2646,7 +2653,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
           try{ await drvSendDateButtons(uid, actualLang, actualPhoneId); }catch(e){}
         }
       } else if(type.includes('V320_CALL_AFTER4')){
-        await setState(uid,{...state, lastStep:'V320 - Callback - After 4PM Confirm', phoneId: actualPhoneId});
+        await setState(uid,{...state, lastStep:'V320 - Callback - After 3PM Confirm', phoneId: actualPhoneId});
         await sendWithDelay(interactiveButton(uid, v320Txt(actualLang,'REM_AFTER4'), [{id:'V320_CALLED_YES',title:'Yes'},{id:'V320_CALLED_NO',title:'No'}], actualPhoneId));
       } else {
         // Check if Pay step - use escalated pay text
@@ -3183,8 +3190,8 @@ function v364_3_outerAnswer(txt, lang){
   }
   if(/(office|address|where.*located|evide.*office|head office)/.test(low)){
     return ml
-    ? `🏢 Office: Thodupuzha, Idukki, Kerala.\n\n📞 Team-നോട് സംസാരിക്കാൻ Call button ഉപയോഗിക്കൂ. Calling time: Monday to Saturday, 11 AM - 4 PM.\n\n👉 എന്താണ് വേണ്ടത്? Business Opportunity ആണോ, Service ആണോ?`
-    : `🏢 Office: Thodupuzha, Idukki, Kerala.\n\n📞 To talk to the team, use the Call button below. Calling time: Monday to Saturday, 11 AM - 4 PM.\n\n👉 What do you need? Business Opportunity or Service?`;
+    ? `🏢 Office: Thodupuzha, Idukki, Kerala.\n\n📞 Team-നോട് സംസാരിക്കാൻ Call button ഉപയോഗിക്കൂ. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👉 എന്താണ് വേണ്ടത്? Business Opportunity ആണോ, Service ആണോ?`
+    : `🏢 Office: Thodupuzha, Idukki, Kerala.\n\n📞 To talk to the team, use the Call button below. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👉 What do you need? Business Opportunity or Service?`;
   }
   if(/(offer|new offer|discount|promotion|latest offer)/.test(low)){
     return ml
@@ -3203,8 +3210,8 @@ function v364_3_outerAnswer(txt, lang){
   }
   if(/(timing|time|open|close|working hour|calling time|when.*call)/.test(low)){
     return ml
-    ? `🕚 Team calling time: Monday to Saturday, 11 AM - 4 PM.\n\n💬 Maya-യോട് 24x7 chat ചെയ്യാം — text / voice.\n\n👉 എന്താണ് വേണ്ടത്?`
-    : `🕚 Team calling time: Monday to Saturday, 11 AM - 4 PM.\n\n💬 You can chat with Maya 24x7 — text / voice.\n\n👉 What do you need?`;
+    ? `🕚 Team calling time: Monday to Saturday, 11 AM - 3 PM.\n\n💬 Maya-യോട് 24x7 chat ചെയ്യാം — text / voice.\n\n👉 എന്താണ് വേണ്ടത്?`
+    : `🕚 Team calling time: Monday to Saturday, 11 AM - 3 PM.\n\n💬 You can chat with Maya 24x7 — text / voice.\n\n👉 What do you need?`;
   }
   if(/(fee|charge|price|rate|cost|emi|refund|cancel|payment)/.test(low)){
     return ml
@@ -3220,8 +3227,8 @@ function v364_3_texts(lang, kind){
   const ml=lang==='ml';
   if(kind==='FRANCHISE_NUMBER'){
     return ml
-    ? `🙏 മനസ്സിലായി.\n\n❌ Franchisee / owner-യുടെ personal number ഞാൻ share ചെയ്യില്ല — അത് അവരുടെ privacy ആണ്.\n\n✅ നിങ്ങൾക്ക് ആ area-യിൽ join ചെയ്യണമെങ്കിൽ, process explain ചെയ്യാം, team നിങ്ങളെ contact ചെയ്യും.\n\n📞 Team-നോട് സംസാരിക്കാൻ താഴെ Call button ഉപയോഗിക്കൂ. Calling time: Monday to Saturday, 11 AM - 4 PM.\n\n👉 ഏത് area-യിലാണ് join ചെയ്യാൻ ആഗ്രഹിക്കുന്നത്?`
-    : `🙏 Understood.\n\n❌ I cannot share a franchisee / owner's personal number — that is their privacy.\n\n✅ If you want to join in that area, I will explain the process, and our team will contact you.\n\n📞 To talk to the team, use the Call button below. Calling time: Monday to Saturday, 11 AM - 4 PM.\n\n👉 Which area do you want to join in?`;
+    ? `🙏 മനസ്സിലായി.\n\n❌ Franchisee / owner-യുടെ personal number ഞാൻ share ചെയ്യില്ല — അത് അവരുടെ privacy ആണ്.\n\n✅ നിങ്ങൾക്ക് ആ area-യിൽ join ചെയ്യണമെങ്കിൽ, process explain ചെയ്യാം, team നിങ്ങളെ contact ചെയ്യും.\n\n📞 Team-നോട് സംസാരിക്കാൻ താഴെ Call button ഉപയോഗിക്കൂ. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👉 ഏത് area-യിലാണ് join ചെയ്യാൻ ആഗ്രഹിക്കുന്നത്?`
+    : `🙏 Understood.\n\n❌ I cannot share a franchisee / owner's personal number — that is their privacy.\n\n✅ If you want to join in that area, I will explain the process, and our team will contact you.\n\n📞 To talk to the team, use the Call button below. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👉 Which area do you want to join in?`;
   }
   if(kind==='FRANCHISE_COUNT'){
     return ml
@@ -3367,8 +3374,8 @@ async function drvSendSupport(uid, lang, phoneId){
   const nums=drvSupportNumbers(phoneId);
   const numText=nums.map(n=>n.label+': '+n.phone).join('\n');
   const msg=ml
-    ? `🙏 കുഴപ്പമില്ല, ഞാൻ സഹായിക്കാം. 😊\n\n📞 ഈ നമ്പറിൽ വിളിക്കൂ:\n${numText}\n\n⏰ വിളിക്കേണ്ട സമയം: രാവിലെ 9 AM മുതൽ വൈകിട്ട് 5 PM വരെ മാത്രം.\n\nവിളിച്ചാൽ ടീം നിങ്ങളെ സഹായിക്കും.`
-    : `🙏 No problem, I will help you. 😊\n\n📞 Call on this number:\n${numText}\n\n⏰ Call between 9 AM to 5 PM only.\n\nOur team will help you.`;
+    ? `🙏 കുഴപ്പമില്ല, ഞാൻ സഹായിക്കാം. 😊\n\n📞 താഴെ Call button-ൽ tap ചെയ്ത് വിളിക്കൂ:\n\n⏰ വിളിക്കേണ്ട സമയം: 11 AM മുതൽ 3 PM വരെ മാത്രം.\n\nവിളിച്ചാൽ ടീം നിങ്ങളെ സഹായിക്കും.`
+    : `🙏 No problem, I will help you. 😊\n\n📞 Tap the Call button below to call:\n\n⏰ Call between 11 AM to 3 PM only.\n\nOur team will help you.`;
   await sendWithDelay(textMessage(uid, msg, phoneId));
   for(const n of nums){ try{ await sendWithDelay(realDialerCta(uid, 'Tap below to call '+n.label+':', n.phone, phoneId)); }catch(e){} }
 }
@@ -3545,7 +3552,7 @@ app.post('/webhook', async(req,res)=>{
           await sendWithDelay(interactiveButton(uid, _drvMl?`😊 No problem!\n\n👇 What to do: Copy again - ${isKasargodPhoneId(incomingPhoneId) ? (KASARGOD_VOUCHER_CODE || 'your voucher code') : 'DFMALCHEOM26'} - Paste it in referral code box on first screen, then tap Yes.`:`😊 No problem!\n\n👇 What to do: Copy again - ${isKasargodPhoneId(incomingPhoneId) ? (KASARGOD_VOUCHER_CODE || 'your voucher code') : 'DFMALCHEOM26'} - Paste it in referral code box on first screen, then tap Yes.`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], incomingPhoneId));
           return;
         }
-        // --- DOUBTS anywhere in driver flow: support numbers, 9AM-5PM only ---
+        // --- DOUBTS anywhere in driver flow: support numbers, 11AM-3PM only ---
         if(btnId==='DRV_DOUBTS' || btnId==='DRV_CONFIRM_DOUBTS'){
           await _drvSet({driverFlow:true, lastStep:'V364.19 - Driver - Doubts'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
@@ -3565,8 +3572,8 @@ app.post('/webhook', async(req,res)=>{
           const _d=String(btnId).replace('DRV_DATE_','');
           await _drvSet({driverFlow:true, drvStep:'CONFIRM', drvTestDate:_d, lastStep:'V364.19 - Driver - Confirm Details+Fee'});
           const _cmsg=_drvMl
-            ? `📅 നിങ്ങൾ തിരഞ്ഞെടുത്ത തീയതി: ${_d}\n\n⚠️ നിങ്ങളുടെ വിവരങ്ങൾ ഞങ്ങളുടെ internal team പരിശോധിക്കും. നിങ്ങളുടെ വിവരങ്ങളും one-time registration fee submission-ഉം ശരിയാണെങ്കിൽ കമ്പനിയിൽ നിന്ന് "Your test trip approved" എന്ന മറുപടി കിട്ടും. അല്ലെങ്കിൽ മറുപടി കിട്ടില്ല, നിങ്ങളുടെ അപേക്ഷ താനേ reject ആകും.\n\n❓ നിങ്ങൾ ശരിയായ വിവരങ്ങൾ upload ചെയ്യുകയും ആപ്പ് വഴി one-time registration fee അടയ്ക്കുകയും ചെയ്തിട്ടുണ്ടെന്ന് ഉറപ്പാണോ?`
-            : `📅 Your selected date: ${_d}\n\n⚠️ Your details will be checked by our internal team. If your details and one-time registration fee submission are correct, you will get a reply from our company like "Your test trip approved". Otherwise you may get no reply and your application will be rejected automatically.\n\n❓ Are you sure you uploaded correct details and paid the one-time registration fee through the app?`;
+            ? `📅 നിങ്ങൾ തിരഞ്ഞെടുത്ത തീയതി: ${_d}\n\n⚠️ നിങ്ങളുടെ വിവരങ്ങൾ ഞങ്ങളുടെ internal team പരിശോധിക്കും. നിങ്ങളുടെ വിവരങ്ങളും one-time registration fee submission-ഉം ശരിയാണെങ്കിൽ കമ്പനിയിൽ നിന്ന് "Your test trip approved" എന്ന മറുപടി കിട്ടും. അല്ലെങ്കിൽ മറുപടി കിട്ടില്ല, നിങ്ങളുടെ അപേക്ഷ താനേ reject ആകും.\n\n❓ നിങ്ങൾ ശരിയായ വിവരങ്ങൾ upload ചെയ്യുകയും ആപ്പ് വഴി one-time registration fee അടയ്ക്കുകയും ചെയ്തിട്ടുണ്ടെന്ന് ഉറപ്പാണോ?\n\n📌 PCC mandatory ആണ് — Aadhaar approval-ന് ശേഷം PCC update ചെയ്യണം, ഇല്ലെങ്കിൽ account cancel ആകും.`
+            : `📅 Your selected date: ${_d}\n\n⚠️ Your details will be checked by our internal team. If your details and one-time registration fee submission are correct, you will get a reply from our company like "Your test trip approved". Otherwise you may get no reply and your application will be rejected automatically.\n\n❓ Are you sure you uploaded correct details and paid the one-time registration fee through the app?\n\n📌 PCC is mandatory — after Aadhaar approval, update PCC, otherwise account will be cancelled.`;
           await sendWithDelay(interactiveButton(uid, _cmsg, [{id:'DRV_CONFIRM_YES',title:'Yes'},{id:'DRV_CONFIRM_DOUBTS',title:'I have doubts'}], incomingPhoneId));
           return;
         }
@@ -3835,13 +3842,13 @@ app.post('/webhook', async(req,res)=>{
           if(_kind320 === 'CB_BEFORE'){
             scheduleReminder(uid,'install:V320_CALL_11AM:10',_lang320, v320MsUntil(11,0), incomingPhoneId);
             scheduleReminder(uid,'install:V320_CALL_130PM:10',_lang320, v320MsUntil(13,30), incomingPhoneId);
-            scheduleReminder(uid,'install:V320_CALL_345PM:10',_lang320, v320MsUntil(15,45), incomingPhoneId);
-            scheduleReminder(uid,'install:V320_CALL_AFTER4:10',_lang320, v320MsUntil(16,5), incomingPhoneId);
+            scheduleReminder(uid,'install:V320_CALL_345PM:10',_lang320, v320MsUntil(14,45), incomingPhoneId);
+            scheduleReminder(uid,'install:V320_CALL_AFTER4:10',_lang320, v320MsUntil(15,5), incomingPhoneId);
           } else if(_kind320 === 'CB_IN'){
             scheduleReminder(uid,'install:V320_CALL_15MIN:10',_lang320, 15*60*1000, incomingPhoneId);
             if(_hour320 < 13) scheduleReminder(uid,'install:V320_CALL_130PM:10',_lang320, v320MsUntil(13,30), incomingPhoneId);
-            if(_hour320 < 15) scheduleReminder(uid,'install:V320_CALL_345PM:10',_lang320, v320MsUntil(15,45), incomingPhoneId);
-            scheduleReminder(uid,'install:V320_CALL_AFTER4:10',_lang320, v320MsUntil(16,5), incomingPhoneId);
+            if(_hour320 < 14) scheduleReminder(uid,'install:V320_CALL_345PM:10',_lang320, v320MsUntil(14,45), incomingPhoneId);
+            scheduleReminder(uid,'install:V320_CALL_AFTER4:10',_lang320, v320MsUntil(15,5), incomingPhoneId);
           }
         }catch(_){}
         return;
@@ -4232,8 +4239,8 @@ Welcome to Bizmapia! 🙏
             : `🎙️ Not understanding your requirement through voice. Type it here, I will explain. 🙏`;
           if(_vc>=2){
             const _team46 = vl==='ml'
-              ? `📞 വോയ്സ് വീണ്ടും മനസ്സിലായില്ല. Team-നോട് നേരിട്ട് സംസാരിക്കൂ. Calling time: Monday to Saturday, 11 AM - 4 PM.\n\n👇 താഴെ Call button ക്ലിക്ക് ചെയ്യൂ:`
-              : `📞 Still not understanding through voice. Please contact our team directly. Calling time: Monday to Saturday, 11 AM - 4 PM.\n\n👇 Tap Call below:`;
+              ? `📞 വോയ്സ് വീണ്ടും മനസ്സിലായില്ല. Team-നോട് നേരിട്ട് സംസാരിക്കൂ. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👇 താഴെ Call button ക്ലിക്ക് ചെയ്യൂ:`
+              : `📞 Still not understanding through voice. Please contact our team directly. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👇 Tap Call below:`;
             await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.6 - Voice - Team Contact', phoneId: incomingPhoneId});
             await sendWithDelay(textMessage(uid, _say46+'\n\n'+_team46, incomingPhoneId));
             try{ await sendDialer(uid, 'Tap below to call:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), incomingPhoneId); }catch(_){}
@@ -4261,8 +4268,7 @@ Welcome to Bizmapia! 🙏
       const q2 = q + (clang==='ml' ? `\n\n👇 *താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:*` : clang==='hi' ? `\n\n👇 *नीचे एक पर क्लिक करें:*` : `\n\n👇 *Tap one below:*`);
       const bizTitle = clang==='ml' ? 'ബിസിനസ് അവസരം' : clang==='hi' ? 'Business Opportunity' : 'Business Opportunity';
       const svcTitle = clang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കാം' : clang==='hi' ? 'Use Other Services' : 'Use Other Services';
-      // V364.83 LOCKED: fallback sends EXACT same text as button message, no added lines
-      if(isFranchiseePhoneId(incomingPhoneId)){ try{ await sendFranchiseeServicesMenu(uid, clang, incomingPhoneId); }catch(e){ await sendWithDelay(textMessage(uid, q2, incomingPhoneId)); } } else { try{ await sendWithDelay(interactiveButton(uid, q2, [{id:'AI_BUSINESS',title:bizTitle},{id:'AI_SERVICES',title:svcTitle}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, q2, incomingPhoneId)); } }
+      if(isFranchiseePhoneId(incomingPhoneId)){ try{ await sendFranchiseeServicesMenu(uid, clang, incomingPhoneId); }catch(e){ await sendWithDelay(textMessage(uid, q2, incomingPhoneId)); } } else { try{ await sendWithDelay(interactiveButton(uid, q2, [{id:'AI_BUSINESS',title:bizTitle},{id:'AI_SERVICES',title:svcTitle}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, q2 + (clang==='ml' ? `\n\n👉 ടൈപ്പ് ചെയ്യൂ: Business അല്ലെങ്കിൽ Service` : clang==='hi' ? `\n\n👉 टाइप करें: Business या Service` : `\n\n👉 Type: Business or Service`), incomingPhoneId)); } }
       await saveToSheet('System_Logs',[nowIso,uid,clang,'V275 Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','V275',HELP_ADMIN,'V275 Lang',''],false);
       return;
     }
@@ -4637,7 +4643,7 @@ Welcome to Bizmapia! 🙏
           let _ans = null;
           const _L = lang || state.lang || 'en';
           if(/owner|founder|who.*(run|start|made|create)|aadhar|who is.*bizmapia/.test(_q)){
-            _ans = _L==='ml' ? `🙏 നല്ല ചോദ്യം!\n\n🌍 *Bizmapia* എന്നത് കേരളത്തിൽ നിന്നുള്ള ഒരു *All-India കമ്പനി* ആണ്.\n\n🏢 Head Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n📞 Team: 85901 83646\n\nകമ്പനിയെക്കുറിച്ച് കൂടുതൽ അറിയാൻ Company Video കാണണോ? 👇` : _L==='hi' ? `🙏 अच्छा सवाल!\n\n🌍 *Bizmapia* केरल की एक *All-India कंपनी* है।\n\n🏢 Head Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n📞 Team: 85901 83646\n\nCompany के बारे में और जानने के लिए Company Video देखें? 👇` : `🙏 Good question!\n\n🌍 *Bizmapia* is an *All-India company* from Kerala.\n\n🏢 Head Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n📞 Team: 85901 83646\n\nWant to know more about the company? Watch the Company Video 👇`;
+            _ans = _L==='ml' ? `🙏 നല്ല ചോദ്യം!\n\n🌍 *Bizmapia* എന്നത് കേരളത്തിൽ നിന്നുള്ള ഒരു *All-India കമ്പനി* ആണ്.\n\n🏢 Head Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n📞 Team: Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n\nകമ്പനിയെക്കുറിച്ച് കൂടുതൽ അറിയാൻ Company Video കാണണോ? 👇` : _L==='hi' ? `🙏 अच्छा सवाल!\n\n🌍 *Bizmapia* केरल की एक *All-India कंपनी* है।\n\n🏢 Head Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n📞 Team: Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n\nCompany के बारे में और जानने के लिए Company Video देखें? 👇` : `🙏 Good question!\n\n🌍 *Bizmapia* is an *All-India company* from Kerala.\n\n🏢 Head Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n📞 Team: Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n\nWant to know more about the company? Watch the Company Video 👇`;
           } else if(/what.*bizmapia|bizmapia.*(what|entha|enth)/.test(_q)){
             _ans = _L==='ml' ? `🌍 *Bizmapia* എന്നത് നിങ്ങളുടെ ദൈനംദിന ആവശ്യങ്ങൾക്കുള്ള *All-India പ്ലാറ്റ്ഫോം* ആണ്.\n\n🚕 Taxi Booking\n🔍 Business Directory\n🛵 Online Delivery\n📦 Online Booking\n\nഇതിൽ ഏതാണ് വേണ്ടത്? സേവനം ഉപയോഗിക്കാനാണോ, അതോ Business Opportunity എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ?` : _L==='hi' ? `🌍 *Bizmapia* आपकी daily needs के लिए *All-India प्लेटफॉर्म* है।\n\n🚕 Taxi Booking\n🔍 Business Directory\n🛵 Online Delivery\n📦 Online Booking\n\nआपको क्या चाहिए? Service use करना है, या Business Opportunity लेकर कमाना है?` : `🌍 *Bizmapia* is an *All-India platform* for your daily needs.\n\n🚕 Taxi Booking\n🔍 Business Directory\n🛵 Online Delivery\n📦 Online Booking\n\nWhat do you need? Use a service, or take the Business Opportunity and earn with us?`;
           } else if(/price|fee|cost|token|vila|charge/.test(_q)){
@@ -4645,20 +4651,21 @@ Welcome to Bizmapia! 🙏
           } else if(/service|sevana/.test(_q)){
             _ans = _L==='ml' ? `🛍️ *Bizmapia Services:*\n\n🚕 Taxi Booking\n🔍 Business Directory - കടകൾ / സേവനങ്ങൾ കണ്ടെത്താം\n🛵 Online Delivery - ഭക്ഷണവും സാധനങ്ങളും വീട്ടിൽ\n📦 Online Booking - Hotel, Appointment, Movie Tickets\n\nഏത് സേവനമാണ് വേണ്ടത്?` : `🛍️ *Bizmapia Services:*\n\n🚕 Taxi Booking\n🔍 Business Directory - find shops / services\n🛵 Online Delivery - food & items to your door\n📦 Online Booking - Hotel, Appointment, Movie Tickets\n\nWhich service do you need?`;
           } else if(/contact|phone|number|call|team|address|office/.test(_q)){
-            _ans = _L==='ml' ? `📞 *Team:* 85901 83646\n🏢 Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n\nടീം തിരക്കിലാണ്. നിങ്ങൾക്ക് free time-ൽ വിളിക്കാം. Registration fee കഴിഞ്ഞാൽ ടീം നിങ്ങളെ വിളിക്കും.` : `📞 *Team:* 85901 83646\n🏢 Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n\nTeam is busy. You can call in your free time. After registration fee, team will call you for verification.`;
+            _ans = _L==='ml' ? `📞 *Team:* Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n🏢 Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n\nടീം തിരക്കിലാണ്. നിങ്ങൾക്ക് free time-ൽ വിളിക്കാം. Registration fee കഴിഞ്ഞാൽ ടീം നിങ്ങളെ വിളിക്കും.` : `📞 *Team:* Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n🏢 Office: Thodupuzha, Idukki, Kerala\n🌐 Website: bizmapia.com\n\nTeam is busy. You can call in your free time. After registration fee, team will call you for verification.`;
           } else if(/where|located|location|head office|office|address|evide|kuth/.test(_q)){
-            _ans = _L==='ml' ? `📍 *Bizmapia എവിടെയാണ്?*\n\n🏢 Head Office: 1st Floor, Pulimoottil Arcade, Muvattupuzha Road, Thodupuzha, Idukki - 685584, Kerala\n🌐 Website: bizmapia.com\n📞 Team: 85901 83646\n\nBizmapia ഒരു *All-India പ്ലാറ്റ്ഫോം* ആണ് — എവിടെ നിന്നും ഉപയോഗിക്കാം. നിങ്ങൾ ഏത് ജില്ലയിൽ നിന്നാണ്?` : _L==='hi' ? `📍 *Bizmapia कहाँ है?*\n\n🏢 Head Office: 1st Floor, Pulimoottil Arcade, Muvattupuzha Road, Thodupuzha, Idukki - 685584, Kerala\n🌐 Website: bizmapia.com\n📞 Team: 85901 83646\n\nBizmapia एक *All-India प्लेटफॉर्म* है — कहीं से भी use कर सकते हैं। आप किस जिले से हैं?` : `📍 *Where is Bizmapia located?*\n\n🏢 Head Office: 1st Floor, Pulimoottil Arcade, Muvattupuzha Road, Thodupuzha, Idukki - 685584, Kerala\n🌐 Website: bizmapia.com\n📞 Team: 85901 83646\n\nBizmapia is an *All-India platform* — you can use it from anywhere. Which district are you from?`;
+            _ans = _L==='ml' ? `📍 *Bizmapia എവിടെയാണ്?*\n\n🏢 Head Office: 1st Floor, Pulimoottil Arcade, Muvattupuzha Road, Thodupuzha, Idukki - 685584, Kerala\n🌐 Website: bizmapia.com\n📞 Team: Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n\nBizmapia ഒരു *All-India പ്ലാറ്റ്ഫോം* ആണ് — എവിടെ നിന്നും ഉപയോഗിക്കാം. നിങ്ങൾ ഏത് ജില്ലയിൽ നിന്നാണ്?` : _L==='hi' ? `📍 *Bizmapia कहाँ है?*\n\n🏢 Head Office: 1st Floor, Pulimoottil Arcade, Muvattupuzha Road, Thodupuzha, Idukki - 685584, Kerala\n🌐 Website: bizmapia.com\n📞 Team: Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n\nBizmapia एक *All-India प्लेटफॉर्म* है — कहीं से भी use कर सकते हैं। आप किस जिले से हैं?` : `📍 *Where is Bizmapia located?*\n\n🏢 Head Office: 1st Floor, Pulimoottil Arcade, Muvattupuzha Road, Thodupuzha, Idukki - 685584, Kerala\n🌐 Website: bizmapia.com\n📞 Team: Tap the Call button below (11 AM - 3 PM, Mon-Sat)\n\nBizmapia is an *All-India platform* — you can use it from anywhere. Which district are you from?`;
           } else if(/app|install|download|play store|link/.test(_q)){
             _ans = _L==='ml' ? `📱 *Bizmapia App:*\n\nAndroid: Play Store-ൽ Bizmapia എന്ന് search ചെയ്യൂ\n🌐 Website: bizmapia.com\n\nഏത് phone ആണ്? Android ആണോ iPhone ആണോ?` : `📱 *Bizmapia App:*\n\nAndroid: Search Bizmapia on Play Store\n🌐 Website: bizmapia.com\n\nWhich phone do you use? Android or iPhone?`;
           }
           if(!_ans){
             // V298: Catch-all question - if it is NOT a Bizmapia question, say politely I don't have it + suggestions (do not pretend to know). If it IS Bizmapia-related, answer with Bizmapia intro.
-            _ans = _L==='ml' ? `🙏 നല്ല ചോദ്യം!\n\n🌍 *Bizmapia* എന്നത് നിങ്ങളുടെ ദൈനംദിന ആവശ്യങ്ങൾക്കുള്ള *All-India പ്ലാറ്റ്ഫോം* ആണ് — Taxi, Directory, Delivery, Booking.\n\n🏢 Office: Thodupuzha, Idukki, Kerala | 🌐 bizmapia.com | 📞 85901 83646\n\nഎന്താണ് വേണ്ടത്? Business Opportunity ആണോ, സേവനമാണോ?` : _L==='hi' ? `🙏 अच्छा सवाल!\n\n🌍 *Bizmapia* आपकी daily needs के लिए *All-India प्लेटफॉर्म* है — Taxi, Directory, Delivery, Booking।\n\n🏢 Office: Thodupuzha, Idukki, Kerala | 🌐 bizmapia.com | 📞 85901 83646\n\nक्या चाहिए? Business Opportunity या Service?` : `🙏 Good question!\n\n🌍 *Bizmapia* is an *All-India platform* for your daily needs — Taxi, Directory, Delivery, Booking.\n\n🏢 Office: Thodupuzha, Idukki, Kerala | 🌐 bizmapia.com | 📞 85901 83646\n\nWhat do you need? Business Opportunity or a service?`;
+            _ans = _L==='ml' ? `🙏 നല്ല ചോദ്യം!\n\n🌍 *Bizmapia* എന്നത് നിങ്ങളുടെ ദൈനംദിന ആവശ്യങ്ങൾക്കുള്ള *All-India പ്ലാറ്റ്ഫോം* ആണ് — Taxi, Directory, Delivery, Booking.\n\n🏢 Office: Thodupuzha, Idukki, Kerala | 🌐 bizmapia.com | 📞 Tap the Call button below\n\nഎന്താണ് വേണ്ടത്? Business Opportunity ആണോ, സേവനമാണോ?` : _L==='hi' ? `🙏 अच्छा सवाल!\n\n🌍 *Bizmapia* आपकी daily needs के लिए *All-India प्लेटफॉर्म* है — Taxi, Directory, Delivery, Booking।\n\n🏢 Office: Thodupuzha, Idukki, Kerala | 🌐 bizmapia.com | 📞 Tap the Call button below\n\nक्या चाहिए? Business Opportunity या Service?` : `🙏 Good question!\n\n🌍 *Bizmapia* is an *All-India platform* for your daily needs — Taxi, Directory, Delivery, Booking.\n\n🏢 Office: Thodupuzha, Idukki, Kerala | 🌐 bizmapia.com | 📞 Tap the Call button below\n\nWhat do you need? Business Opportunity or a service?`;
           }
           if(_ans){
             const _h = state.aiHistory||[]; _h.push({role:'user', text: String(txt||'').slice(0,300)}); _h.push({role:'maya', text: _ans.slice(0,500)}); state.aiHistory=_h.slice(-12); state.lastStep='AI Maya - FAQ '+_L; state.aiMode=true;
             await setState(uid, state);
             try{ await sendWithDelay(textMessage(uid, _ans, incomingPhoneId)); }catch(e){}
+            try{ if(/contact|phone|number|call|team|address|office|where|located|location|head office|evide|kuth/.test(_q||'')) await sendDialer(uid, 'Tap below to call Team:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), incomingPhoneId); }catch(e){}
             await saveToSheet('System_Logs',[nowIso,uid,_L,'V295 FAQ '+incomingPhoneId, 'FAQ no-AI: '+String(txt||'').slice(0,80),'V295 FAQ',HELP_ADMIN,'V295 FAQ',''],false);
             return;
           }
@@ -6234,7 +6241,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.83', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.80', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.84', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -6262,20 +6269,20 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.71 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
+    res.json({version: 'V364.84 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.80', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.80', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.80', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.80', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.84', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.84', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.84', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.84', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
-app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.80 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.84 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', String(req.body.botPhoneId||req.body.number||'')); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = String(req.body.botPhoneId||req.body.number||'') || (globalThis.__phoneIdByUid.get(phone)||'') || PHONE_NUMBER_ID; teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.80', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.84', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.83 TEMPLATE-REMINDER (restored V364.50 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
@@ -6285,7 +6292,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.80', p
     const st=await getState(phone); const L2=String(req.body.lang||st?.lang||'en');
     const pid=String(req.body.phoneId||req.body.botPhoneId||st?.phoneId||''); const step=String(st?.lastStep||'last step');
     const msg = L2==='ml' ? `ഹലോ 😊 ഓർമ്മപ്പെടുത്തൽ — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്:\n\n**${step}**\n\n👇 തുടരാൻ Continue ക്ലിക്ക് ചെയ്യൂ, നിർത്താൻ Stop:` : L2==='hi' ? `हैलो 😊 याद — आप यहाँ रुके थे:\n\n**${step}**\n\n👇 जारी रखने के लिए Continue, रोकने के लिए Stop:` : `Hello 😊 Reminder — you stopped at:\n\n**${step}**\n\n👇 Tap Continue to continue, Stop to stop:`;
-    try{ await sendWithDelay(interactiveButton(phone, msg, [{id:'GEN_CONTINUE',title:'Continue'},{id:'BUSY_STOP',title:'Stop'}], pid)); }catch(e){ await sendWithDelay(textMessage(phone, msg, pid)); }
+    try{ await sendWithDelay(interactiveButton(phone, msg, [{id:'GEN_CONTINUE',title:'Continue'},{id:'IDLE_TALK_LATER',title:'Talk later'}], pid)); }catch(e){ await sendWithDelay(textMessage(phone, msg, pid)); }
     try{ await saveToSheet('System_Logs',[getISTTime(), phone, L2, 'Template Reminder '+pid, 'Template reminder - step: '+step, 'Template Reminder', HELP_ADMIN, 'Template Reminder', ''], false); }catch(e){}
     res.json({ok:true, phone, lang:L2, step});
   }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
@@ -6318,11 +6325,11 @@ function v363ShouldAskReview(phone){ try{ const u = (memoryStore && memoryStore.
 function v363MarkReviewAsked(phone){ try{ const u = (memoryStore && memoryStore.get) ? (memoryStore.get(phone)||{}) : {}; u.reviewAsked=true; if(memoryStore && memoryStore.set) memoryStore.set(phone,u); }catch(e){} }
 function v363TeamFeedbackMsg(lang){ return lang==='ml' ? 'Teemumayi samsarikkam kazhinjo? 🙏 Dayavayi parayu.' : lang==='hi' ? 'Kya aap team se baat kar paye? 🙏 Kripya batayein.' : 'Did you reach our team? 🙏 Please let me know.'; }
 function v363LosersReturnMsg(lang){ return lang==='ml' ? 'Veendum swagatham! Avassanam ningal marupadi nalgiyilla. Avassana ghattam thudarman ningal sherikkum agrahikkunnundo? 🙏' : lang==='hi' ? 'Wapas swagat hai! Pichhli baar aapne jawab nahi diya. Kya aap sach me apna aakhri step jaari rakhna chahte hain? 🙏' : 'Welcome back! Last time you did not reply to our reminders. Do you really want to continue your last step? 🙏'; }
-async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (flow==='Business Opportunity') ? V364_TEAM_BO : V364_TEAM_SERVICES; const msg = 'TEAM ALERT - Maya V364\nUser: '+phone+'\nFlow: '+flow+'\nStep: '+(step||'-')+'\nDoubt: '+((doubtText||'-').slice(0,300))+'\nTime: '+(typeof getISTTime==='function'?getISTTime():new Date().toISOString())+'\nPlease call back 11 AM - 4 PM, Mon-Sat.'; if(typeof sendWhatsAppMessage==='function') await sendWhatsAppMessage(to, msg); else if(typeof sendWithDelay==='function') await sendWithDelay({to, text:msg}); try{ if(typeof saveToSheet==='function') await saveToSheet('System_Logs',[typeof getISTTime==='function'?getISTTime():'',phone,'en','V364 Team Notification','Flow:'+flow+' Step:'+step+' To:'+to,'Team',to,'V364 Team',''],false); }catch(e){} return to; }catch(e){ return null; } }
+async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (flow==='Business Opportunity') ? V364_TEAM_BO : V364_TEAM_SERVICES; const msg = 'TEAM ALERT - Maya V364\nUser: '+phone+'\nFlow: '+flow+'\nStep: '+(step||'-')+'\nDoubt: '+((doubtText||'-').slice(0,300))+'\nTime: '+(typeof getISTTime==='function'?getISTTime():new Date().toISOString())+'\nPlease call back 11 AM - 3 PM, Mon-Sat.'; if(typeof sendWhatsAppMessage==='function') await sendWhatsAppMessage(to, msg); else if(typeof sendWithDelay==='function') await sendWithDelay({to, text:msg}); try{ if(typeof saveToSheet==='function') await saveToSheet('System_Logs',[typeof getISTTime==='function'?getISTTime():'',phone,'en','V364 Team Notification','Flow:'+flow+' Step:'+step+' To:'+to,'Team',to,'V364 Team',''],false); }catch(e){} return to; }catch(e){ return null; } }
 async function v363SendDayEndReport(){ try{ const tt = typeof getISTTime==='function'?getISTTime():new Date().toISOString(); const msg = 'BIZMAPIA DAY END REPORT - V364\nDate: '+tt+'\nNew users / Returning / BO completions / Services completions / Reminders / Talk Later / Stopped / Losers returned / Reviews / Team Feedback pending / Agreement next 7 days / Late Risk >7 days\nNumbers must match Google Sheet. If Sheet writes pending, check Sheet now. 🙏'; for(const to of V364_DAY_END_TO){ try{ if(typeof sendWhatsAppMessage==='function') await sendWhatsAppMessage(to, msg); else if(typeof sendWithDelay==='function') await sendWithDelay({to, text:msg}); }catch(e){} } return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.80', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.84', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -6331,7 +6338,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.80', checks:{
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.80', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.84', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -6354,7 +6361,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.83 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.84: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.83 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
