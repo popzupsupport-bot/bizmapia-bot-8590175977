@@ -1488,18 +1488,18 @@ function getPayText(lang, fee, sub){
     let oppMl = 'ബിസിനസ് സെന്റർ അവസരം';
     if(sub==='OPP_DISTRICT') oppMl = 'ജില്ലാ ഫ്രാഞ്ചൈസി അവസരം';
     else if(sub==='OPP_CORP') oppMl = 'കോർപ്പറേഷൻ / മുനിസിപ്പൽ ഫ്രാഞ്ചൈസി അവസരം';
-    return `📍 Step 5 of 6 — 1 സ്റ്റെപ്പ് ബാക്കി\n\n🙏 ${oppMl} തിരഞ്ഞെടുത്തതിന് നന്ദി.\n\n👏 അഭിനന്ദനങ്ങൾ! നിങ്ങളുടെ അവസരം ബുക്ക് ചെയ്യാൻ പോകുന്നു!\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത് : 📄 നിങ്ങളുടെ കരാർ, വരുമാന രേഖകൾ ഡൗൺലോഡ് ചെയ്യാൻ, രജിസ്ട്രേഷൻ ഫീ അടയ്ക്കുക, "Pay now" ക്ലിക്ക് ചെയ്യുക:\n\n💳 രജിസ്ട്രേഷൻ ഫീ Rs.${token} ഇപ്പോൾ അടയ്ക്കുക.`;
+    return `📍 Step 5 of 6 — 1 സ്റ്റെപ്പ് ബാക്കി\n\n🙏 ${oppMl} തിരഞ്ഞെടുത്തതിന് നന്ദി.\n\n👏 അഭിനന്ദനങ്ങൾ! നിങ്ങളുടെ അവസരം ബുക്ക് ചെയ്യാൻ പോകുന്നു!\n\n💳 രജിസ്ട്രേഷൻ ഫീ നിർബന്ധമാണ്.\nഇതുവരെ അടച്ചിട്ടില്ലെങ്കിൽ, ഇപ്പോൾ "Pay now" ക്ലിക്ക് ചെയ്ത് Rs.${token} അടയ്ക്കൂ. അടച്ച ശേഷം, കരാർ, വരുമാന രേഖകൾ ഇവിടെ നിന്ന് തന്നെ ഡൗൺലോഡ് ചെയ്യാം.\n\n🤔 എന്നെപ്പോലെ ഒരു ബോട്ടിനോട് ചാറ്റ് ചെയ്ത് പണം അടയ്ക്കുന്നത് സുരക്ഷിതമല്ലെന്ന് തോന്നുന്നുണ്ടെങ്കിൽ, കുഴപ്പമില്ല!\nഞങ്ങളുടെ കമ്പനി പ്രതിനിധിയെ 11 AM - 3 PM ന് ഇടയിൽ voice call ചെയ്ത് സംശയങ്ങൾ തീർക്കൂ. പിന്നീട് തിരികെ വന്ന് ഫീ അടച്ച് ഈ അവസരം ബുക്ക് ചെയ്യൂ.\n\n✅ പണം അടച്ച ശേഷം, രേഖകൾ ഇവിടെ നിന്ന് മാത്രമേ ലഭിക്കൂ.`;
   }
   if(lang==='hi'){
     let oppHi = 'बिजनेस सेंटर अवसर';
     if(sub==='OPP_DISTRICT') oppHi = 'जिला फ्रेंचाइजी अवसर';
     else if(sub==='OPP_CORP') oppHi = 'कॉर्पोरेशन / म्युनिसिपल फ्रेंचाइजी अवसर';
-    return `📍 Step 5 of 6 — 1 स्टेप बाकी\n\n🙏 ${oppHi} चुनने के लिए धन्यवाद।\n\n👏 बधाई हो! आपका अवसर बुक होने जा रहा है!\n\n👉 अब क्या करें : 📄 अपने समझौता और आय दस्तावेज़ डाउनलोड करने के लिए, रजिस्ट्रेशन फी भरें, "Pay now" क्लिक करें:\n\n💳 रजिस्ट्रेशन फी Rs.${token} अभी भुगतान करें।`;
+    return `📍 Step 5 of 6 — 1 स्टेप बाकी\n\n🙏 ${oppHi} चुनने के लिए धन्यवाद।\n\n👏 बधाई हो! आपका अवसर बुक होने जा रहा है!\n\n💳 रजिस्ट्रेशन फी अनिवार्य है।\nअभी तक नहीं भरी है तो, अभी "Pay now" पर क्लिक करके Rs.${token} भरें। भरने के बाद, समझौता और आय दस्तावेज़ यहीं से डाउनलोड कर सकते हैं।\n\n🤔 मुझ जैसे bot से चैट करके भुगतान करना असुरक्षित लग रहा है तो, कोई बात नहीं!\nहमारे कंपनी प्रतिनिधि को 11 AM - 3 PM के बीच voice call करके अपनी doubts दूर करें। फिर वापस आकर फी भरकर यह अवसर बुक करें।\n\n✅ भुगतान के बाद, दस्तावेज़ यहीं से ही मिलेंगे।`;
   }
   let oppName = 'Business Center opportunity';
   if(sub==='OPP_DISTRICT') oppName = 'District Business Opportunity';
   else if(sub==='OPP_CORP') oppName = 'Corporation / Municipal Business Opportunity';
-  return `📍 Step 5 of 6 — 1 step left\n\n🙏 Thanks for choosing ${oppName}.\n\n👏 Congratulations! Your opportunity is about to be booked!\n\n👉 What to do now : 📄 To download your Agreement and Income documents, pay the Registration Fee, click "Pay now":\n\n💳 Pay Registration Fee Rs.${token} now.`;
+  return `📍 Step 5 of 6 — 1 step left\n\n🙏 Thanks for choosing ${oppName}.\n\n👏 Congratulations! Your opportunity is about to be booked!\n\n💳 Registration fee is mandatory.\nIf you have not paid yet, click "Pay now" and pay Rs.${token} now. After payment, you can download your Agreement and Income documents right here.\n\n🤔 If you feel unsafe paying by chatting with a bot like me, no problem!\nCall our company representative on a voice call between 11 AM - 3 PM and clear your doubts. Then come back, pay the fee, and book this opportunity.\n\n✅ After payment, you will get the documents from here only.`;
 }
 function getPayNowTitle(lang){
   if(lang==='ml') return 'ഇപ്പോൾ അടയ്ക്കുക';
@@ -1522,10 +1522,10 @@ async function sendPayNowStep(uid,lang,fee,sub,phoneId,body,schedule5=true){
       : lang==='hi' ? 'कोई doubt हो तो 👇 Call Now क्लिक करें - डायलर खुलेगा'
       : 'Any doubt? 👇 Tap Call Now - dialer will open';
     await sendWithDelay(textMessage(uid,String(body||''),phoneId));
-    await delay(400);
+    await delay(60*1000); // V364.107: Pay now CTA fires 1 min AFTER Step 5 body
     await sendWithDelay(singleCta(uid, payLine, {title:'Pay now', url:link}, phoneId));
-    await delay(400);
-    await sendWithDelay(realDialerCta(uid, callLine, HELP_MARKETING_FULL, phoneId));
+    await delay(60*1000); // V364.107: Call Now CTA fires 1 min AFTER Pay now CTA
+    await sendWithDelay(realDialerCta(uid, callLine, getCallNowNumber(phoneId), phoneId));
     if(schedule5){ try{scheduleReminder(uid,'install:PAY5MIN:5',lang,5*60*1000,phoneId);}catch(e){} }
   }catch(e){ console.log('sendPayNowStep fail',e.message); }
 }
@@ -1545,18 +1545,18 @@ function getPayReminderExact(lang,fee,sub){
     let oppMl='ബിസിനസ് സെന്റർ അവസരം';
     if(sub==='OPP_DISTRICT') oppMl='ജില്ലാ ഫ്രാഞ്ചൈസി അവസരം';
     else if(sub==='OPP_CORP') oppMl='കോർപ്പറേഷൻ / മുനിസിപ്പൽ ഫ്രാഞ്ചൈസി അവസരം';
-    return `📍 Step 5 of 6 — 1 സ്റ്റെപ്പ് ബാക്കി\n\n🙏 നിങ്ങളുടെ ${oppMl} ഇതുവരെ ബുക്ക് ആയിട്ടില്ല.\n\n🔍 ഞാൻ ഇപ്പോൾ തന്നെ payment system-ൽ പരിശോധിച്ചു — നിങ്ങളുടെ ഫീ ഇതുവരെ പ്രതിഫലിച്ചിട്ടില്ല.\n\n💳 രജിസ്ട്രേഷൻ ഫീ Rs.${token} അടച്ചാൽ, നിങ്ങളുടെ കരാർ, വരുമാന രേഖകൾ ലഭിക്കും.\n\n⚠️ ഫീ അടച്ചില്ലെങ്കിൽ നിങ്ങൾക്ക് ലഭിക്കില്ല:\n• Booking of your opportunity\n• 📄 Tender + Annexure-B documents\n• 📅 Agreement date booking`;
+    return `📍 Step 5 of 6 — 1 സ്റ്റെപ്പ് ബാക്കി\n\n🙏 നിങ്ങളുടെ ${oppMl} ഇതുവരെ ബുക്ക് ആയിട്ടില്ല.\n\n🔍 ഞാൻ ഇപ്പോൾ തന്നെ payment system-ൽ പരിശോധിച്ചു — നിങ്ങളുടെ ഫീ ഇതുവരെ പ്രതിഫലിച്ചിട്ടില്ല.\n\n💳 രജിസ്ട്രേഷൻ ഫീ നിർബന്ധമാണ്.\nഇതുവരെ അടച്ചിട്ടില്ലെങ്കിൽ, ഇപ്പോൾ "Pay now" ക്ലിക്ക് ചെയ്ത് Rs.${token} അടയ്ക്കൂ. അടച്ച ശേഷം, കരാർ, വരുമാന രേഖകൾ ഇവിടെ നിന്ന് തന്നെ ഡൗൺലോഡ് ചെയ്യാം.\n\n🤔 എന്നെപ്പോലെ ഒരു ബോട്ടിനോട് ചാറ്റ് ചെയ്ത് പണം അടയ്ക്കുന്നത് സുരക്ഷിതമല്ലെന്ന് തോന്നുന്നുണ്ടെങ്കിൽ, കുഴപ്പമില്ല!\nഞങ്ങളുടെ കമ്പനി പ്രതിനിധിയെ 11 AM - 3 PM ന് ഇടയിൽ voice call ചെയ്ത് സംശയങ്ങൾ തീർക്കൂ. പിന്നീട് തിരികെ വന്ന് ഫീ അടച്ച് ഈ അവസരം ബുക്ക് ചെയ്യൂ.\n\n✅ പണം അടച്ച ശേഷം, രേഖകൾ ഇവിടെ നിന്ന് മാത്രമേ ലഭിക്കൂ.\n\n⚠️ ഫീ അടച്ചില്ലെങ്കിൽ നിങ്ങൾക്ക് ലഭിക്കില്ല:\n• Booking of your opportunity\n• 📄 Tender + Annexure-B documents\n• 📅 Agreement date booking`;
   }
   if(lang==='hi'){
     let oppHi='बिजनेस सेंटर अवसर';
     if(sub==='OPP_DISTRICT') oppHi='जिला फ्रेंचाइजी अवसर';
     else if(sub==='OPP_CORP') oppHi='कॉर्पोरेशन / म्युनिसिपल फ्रेंचाइजी अवसर';
-    return `📍 Step 5 of 6 — 1 स्टेप बाकी\n\n🙏 आपका ${oppHi} अभी बुक नहीं हुआ है।\n\n🔍 मैंने अभी payment system में चेक किया — आपकी फी अभी तक नहीं दिखी है।\n\n💳 रजिस्ट्रेशन फी Rs.${token} भरने पर, आपके समझौता और आय दस्तावेज़ मिलेंगे।\n\n⚠️ फी नहीं भरी तो आपको नहीं मिलेगा:\n• Booking of your opportunity\n• 📄 Tender + Annexure-B documents\n• 📅 Agreement date booking`;
+    return `📍 Step 5 of 6 — 1 स्टेप बाकी\n\n🙏 आपका ${oppHi} अभी बुक नहीं हुआ है।\n\n🔍 मैंने अभी payment system में चेक किया — आपकी फी अभी तक नहीं दिखी है।\n\n💳 रजिस्ट्रेशन फी अनिवार्य है।\nअभी तक नहीं भरी है तो, अभी "Pay now" पर क्लिक करके Rs.${token} भरें। भरने के बाद, समझौता और आय दस्तावेज़ यहीं से डाउनलोड कर सकते हैं।\n\n🤔 मुझ जैसे bot से चैट करके भुगतान करना असुरक्षित लग रहा है तो, कोई बात नहीं!\nहमारे कंपनी प्रतिनिधि को 11 AM - 3 PM के बीच voice call करके अपनी doubts दूर करें। फिर वापस आकर फी भरकर यह अवसर बुक करें।\n\n✅ भुगतान के बाद, दस्तावेज़ यहीं से ही मिलेंगे।\n\n⚠️ फी नहीं भरी तो आपको नहीं मिलेगा:\n• Booking of your opportunity\n• 📄 Tender + Annexure-B documents\n• 📅 Agreement date booking`;
   }
   let oppName='Business Center opportunity';
   if(sub==='OPP_DISTRICT') oppName='District Business Opportunity';
   else if(sub==='OPP_CORP') oppName='Corporation / Municipal Business Opportunity';
-  return `📍 Step 5 of 6 — 1 step left\n\n🙏 Your ${oppName} is not booked yet.\n\n🔍 I just checked our payment system — your fee is not yet reflected.\n\n💳 Pay Registration Fee Rs.${token} to receive your Agreement and Income documents.\n\n⚠️ If fee is not paid, you will NOT get:\n• Booking of your opportunity\n• 📄 Tender + Annexure-B documents\n• 📅 Agreement date booking`;
+  return `📍 Step 5 of 6 — 1 step left\n\n🙏 Your ${oppName} is not booked yet.\n\n🔍 I just checked our payment system — your fee is not yet reflected.\n\n💳 Registration fee is mandatory.\nIf you have not paid yet, click "Pay now" and pay Rs.${token} now. After payment, you can download your Agreement and Income documents right here.\n\n🤔 If you feel unsafe paying by chatting with a bot like me, no problem!\nCall our company representative on a voice call between 11 AM - 3 PM and clear your doubts. Then come back, pay the fee, and book this opportunity.\n\n✅ After payment, you will get the documents from here only.\n\n⚠️ If fee is not paid, you will NOT get:\n• Booking of your opportunity\n• 📄 Tender + Annexure-B documents\n• 📅 Agreement date booking`;
 }
 function getPay5MinChaseText(lang,fee,sub){ return getPayReminderExact(lang,fee,sub); }
 
@@ -1568,34 +1568,34 @@ function getCallFollowupReminderExact(lang, fee, sub){
     let oppMl='ബിസിനസ് സെന്റർ അവസരം';
     if(sub==='OPP_DISTRICT') oppMl='ജില്ലാ ഫ്രാഞ്ചൈസി അവസരം';
     else if(sub==='OPP_CORP') oppMl='കോർപ്പറേഷൻ / മുനിസിപ്പൽ ഫ്രാഞ്ചൈസി അവസരം';
-    return `📍 Step 5 of 6 — 1 സ്റ്റെപ്പ് ബാക്കി\n\n🙏 നിങ്ങൾ ഞങ്ങളുടെ ടീമിനെ വിളിച്ചിരുന്നോ?\n\nമറുപടി കിട്ടിയോ? സംശയങ്ങൾ മാറിയോ? ഇപ്പോൾ Pay ചെയ്യാൻ തയ്യാറാണോ?\n\n💳 രജിസ്ട്രേഷൻ ഫീ Rs.${token} അടച്ചാൽ, നിങ്ങളുടെ കരാർ, വരുമാന രേഖകൾ ലഭിക്കും.`;
+    return `📍 Step 5 of 6 — 1 സ്റ്റെപ്പ് ബാക്കി\n\n🙏 നിങ്ങൾ ഞങ്ങളുടെ ടീമിനെ വിളിച്ചിരുന്നോ?\n\nമറുപടി കിട്ടിയോ? സംശയങ്ങൾ മാറിയോ? ഇപ്പോൾ Pay ചെയ്യാൻ തയ്യാറാണോ?\n\n💳 രജിസ്ട്രേഷൻ ഫീ നിർബന്ധമാണ്.\nഇതുവരെ അടച്ചിട്ടില്ലെങ്കിൽ, ഇപ്പോൾ "Pay now" ക്ലിക്ക് ചെയ്ത് Rs.${token} അടയ്ക്കൂ. അടച്ച ശേഷം, കരാർ, വരുമാന രേഖകൾ ഇവിടെ നിന്ന് തന്നെ ഡൗൺലോഡ് ചെയ്യാം.\n\n🤔 ഇനിയും സംശയമുണ്ടെങ്കിൽ, ഞങ്ങളുടെ കമ്പനി പ്രതിനിധിയെ 11 AM - 3 PM ന് ഇടയിൽ voice call ചെയ്ത് സംശയങ്ങൾ തീർക്കൂ. പിന്നീട് തിരികെ വന്ന് ഫീ അടച്ച് ഈ അവസരം ബുക്ക് ചെയ്യൂ.\n\n✅ പണം അടച്ച ശേഷം, രേഖകൾ ഇവിടെ നിന്ന് മാത്രമേ ലഭിക്കൂ.`;
   }
   if(lang==='hi'){
     let oppHi='बिजनेस सेंटर अवसर';
     if(sub==='OPP_DISTRICT') oppHi='जिला फ्रेंचाइजी अवसर';
     else if(sub==='OPP_CORP') oppHi='कॉर्पोरेशन / म्युनिसिपल फ्रेंचाइजी अवसर';
-    return `📍 Step 5 of 6 — 1 स्टेप बाकी\n\n🙏 क्या आपने हमारी टीम को कॉल किया था?\n\nजवाब मिला? doubts clear हुए? अब Pay करने के लिए तैयार हैं?\n\n💳 रजिस्ट्रेशन फी Rs.${token} भरने पर, आपके समझौता और आय दस्तावेज़ मिलेंगे।`;
+    return `📍 Step 5 of 6 — 1 स्टेप बाकी\n\n🙏 क्या आपने हमारी टीम को कॉल किया था?\n\nजवाब मिला? doubts clear हुए? अब Pay करने के लिए तैयार हैं?\n\n💳 रजिस्ट्रेशन फी अनिवार्य है।\nअभी तक नहीं भरी है तो, अभी "Pay now" पर क्लिक करके Rs.${token} भरें। भरने के बाद, समझौता और आय दस्तावेज़ यहीं से डाउनलोड कर सकते हैं।\n\n🤔 अभी भी doubt हो तो, हमारे कंपनी प्रतिनिधि को 11 AM - 3 PM के बीच voice call करके अपनी doubts दूर करें। फिर वापस आकर फी भरकर यह अवसर बुक करें।\n\n✅ भुगतान के बाद, दस्तावेज़ यहीं से ही मिलेंगे।`;
   }
   let oppName='Business Center opportunity';
   if(sub==='OPP_DISTRICT') oppName='District Business Opportunity';
   else if(sub==='OPP_CORP') oppName='Corporation / Municipal Business Opportunity';
-  return `📍 Step 5 of 6 — 1 step left\n\n🙏 Did you call our team?\n\nDid you get a response? Doubts cleared? Ready to pay now?\n\n💳 Pay Registration Fee Rs.${token} to receive your Agreement and Income documents.`;
+  return `📍 Step 5 of 6 — 1 step left\n\n🙏 Did you call our team?\n\nDid you get a response? Doubts cleared? Ready to pay now?\n\n💳 Registration fee is mandatory.\nIf you have not paid yet, click "Pay now" and pay Rs.${token} now. After payment, you can download your Agreement and Income documents right here.\n\n🤔 Still have doubts? Call our company representative on a voice call between 11 AM - 3 PM and clear your doubts. Then come back, pay the fee, and book this opportunity.\n\n✅ After payment, you will get the documents from here only.`;
 }
 async function sendCallFollowupStep(uid, lang, fee, sub, phoneId){
   try{
     const body = getCallFollowupReminderExact(lang, fee, sub);
     await sendWithDelay(textMessage(uid, String(body||''), phoneId));
-    await delay(400);
+    await delay(60*1000); // V364.107: Pay now CTA fires 1 min AFTER follow-up body
     const link = getRazorpayLinkForSub(sub);
     const payLine = lang==='ml' ? '👇 താഴെ Pay Now ക്ലിക്ക് ചെയ്യൂ - Razorpay തുറക്കും'
       : lang==='hi' ? '👇 नीचे Pay Now क्लिक करें - Razorpay खुलेगा'
       : '👇 Tap Pay Now below - Razorpay will open';
     await sendWithDelay(singleCta(uid, payLine, {title:'Pay now', url:link}, phoneId));
-    await delay(400);
+    await delay(60*1000); // V364.107: Call Again CTA fires 1 min AFTER Pay now CTA
     const callLine = lang==='ml' ? 'ഇനിയും സംശയമുണ്ടെങ്കിൽ 👇 Call Again ക്ലിക്ക് ചെയ്യൂ'
       : lang==='hi' ? 'अभी भी doubt हो तो 👇 Call Again क्लिक करें'
       : 'Still have doubt? 👇 Tap Call Again';
-    await sendWithDelay(realDialerCta(uid, callLine, HELP_MARKETING_FULL, phoneId));
+    await sendWithDelay(realDialerCta(uid, callLine, getCallNowNumber(phoneId), phoneId));
   }catch(e){ console.log('sendCallFollowupStep fail', e.message); }
 }
 
@@ -1932,6 +1932,17 @@ async function sendDialer(to, bodyText, phoneFull, phoneId){
     const clean = String(phoneFull).replace(/[^0-9]/g,''); const full = clean.startsWith('91') ? '+'+clean : '+91'+clean;
     try{ return await sendWithDelay({ messaging_product:'whatsapp', to, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:full, type:'WORK'}]}], _phoneId: phoneId }); }catch(e2){ return await sendWithDelay(textMessage(to, String(bodyText), phoneId)); }
   }
+}
+// V364.108 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
+function getCallNowNumber(phoneId){
+  if(isMalappuramPhoneId(phoneId)) return '+919995441970';
+  if(isKasargodPhoneId(phoneId)) return '+919292440924';
+  return HELP_MARKETING_FULL;
+}
+async function sendCallNowDialer(uid, phoneId, numOverride){
+  const full = String(numOverride || getCallNowNumber(phoneId)).replace(/[^0-9]/g,'');
+  const cName = isMalappuramPhoneId(phoneId) ? 'Bizmapia Malappuram' : isKasargodPhoneId(phoneId) ? 'Bizmapia Kasargod' : 'Bizmapia Team';
+  await sendWithDelay({ messaging_product:'whatsapp', to: uid, type:'contacts', contacts:[{name:{formatted_name:cName, first_name:cName}, phones:[{phone:'+'+full, type:'WORK'}]}], _phoneId: phoneId });
 }
 function getDialerText(lang, isOpp){
   if(lang==='ml') return isOpp ? `📞 ഫ്രാഞ്ചൈസി ടീമിനെ വിളിക്കൂ\n\n👇 താഴെയുള്ള Call Now ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ — ഡയലർ നേരിട്ട് തുറക്കും.\n\nനിങ്ങളുടെ Pay ലിങ്ക് ഇപ്പോഴും Active ആണ്.` : `📞 കസ്റ്റമർ കെയറിനെ വിളിക്കൂ\n\n👇 താഴെയുള്ള Call Now ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ — ഡയലർ നേരിട്ട് തുറക്കും.`;
@@ -4639,8 +4650,8 @@ Welcome to Bizmapia! 🙏
     // V310 FREE-TEXT PAID CLAIM: "yes i done payment" / "paid" / "payment done" typed after reminder -> same Confidence Check, do NOT trust blindly.
     try{
       const _low310 = String(txt||'').toLowerCase().trim();
-      const _isPayStep310 = /pay|step 5|registration fee|token|verify/i.test(String(state.lastStep||'')) || state.lastStep==='PAY CLAIMED - Confidence Check';
-      const _claimsPaid310 = /(yes.*(done|paid)|i.*paid|payment.*done|paid.*already|already.*paid|i done payment|payment done|paid bro|paid da|adachu|pay cheythu|payment cheythu)/i.test(String(txt||'')) && !/not.*paid|did.*not.*pay|haven.*paid/.test(_low310);
+      const _isPayStep310 = /pay|step 5|registration fee|token|verify|emi/i.test(String(state.lastStep||'')) || state.lastStep==='PAY CLAIMED - Confidence Check';
+      const _claimsPaid310 = /(yes.*(done|paid)|i.*paid|payment.*done|paid.*already|already.*paid|i done payment|payment done|paid bro|paid da|adachu|pay cheythu|payment cheythu)/i.test(String(txt||'')) && !/not.*paid|did.*not.*pay|haven.*paid/.test(_low310) || /^\s*(paid|adachu|adachittund|അടച്ചു|അടച്ചിട്ടുണ്ട്|bhar diya|de diya)\s*[.!]*$/i.test(String(txt||'')); // V364.106: bare 'Paid' alone = paid claim (was falling to 'did not understand')
       if(_isPayStep310 && _claimsPaid310 && txt && !btnId){
         state.lastStep=`PAY CLAIMED - Confidence Check ${state.fee||15}L`; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
         const _conf310 = lang==='ml' ? `🤔 Shall I check now?\n\n🔍 ഞാൻ ഇപ്പോൾ തന്നെ payment system-ൽ real-time-ൽ പരിശോധിക്കാൻ പോകുന്നു.\n\n⚠️ അടച്ചിട്ടില്ലെങ്കിൽ എന്റെ പരിശോധനയിൽ എനിക്ക് മനസ്സിലാകും.\n\n👉 നിങ്ങൾ ഉറപ്പാണോ?` : lang==='hi' ? `🤔 Shall I check now?\n\n🔍 मैं अभी payment system में real-time में चेक करने जा रहा हूँ।\n\n⚠️ अगर नहीं भरा तो मेरी checking में मुझे समझ आ जाएगा।\n\n👉 क्या आप sure हैं?` : `🤔 Shall I check now?\n\n🔍 I am going to check with our payment system now in real time.\n\n⚠️ If not paid, I can understand with my checking.\n\n👉 Are you sure?`;
@@ -5550,18 +5561,22 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
       return;
     }
     // V318 AUDIT FIX: CALL_DIALER_<num> / DIAL_<num> reply buttons (from call-button builders) had NO handler - tap fell through. Now = open dialer for that number.
+    // V364.108 CALL_NOW tap = dialer NOW. No re-sent button, no text. Contacts card -> tap contact -> Call -> dialer opens with the number.
+    if(btnId==='CALL_NOW'){
+      await sendCallNowDialer(uid, incomingPhoneId);
+      return;
+    }
     if(btnId.startsWith('CALL_DIALER_')||btnId.startsWith('DIAL_')){
       const _dialNum = btnId.replace('CALL_DIALER_','').replace('DIAL_','');
-      const _isMkt = _dialNum===HELP_MARKETING || _dialNum===HELP_MARKETING_FULL;
-      await sendWithDelay(realDialerCta(uid, getDialerText(lang, _isMkt), _dialNum, incomingPhoneId));
+      await sendCallNowDialer(uid, incomingPhoneId, _dialNum);
       return;
     }
     if(btnId==='CALL_ADMIN'||btnId==='HELP_ADMIN'||btnId.startsWith('CALL_'+HELP_ADMIN)){
-      await sendWithDelay(realDialerCta(uid, getDialerText(lang, false), HELP_ADMIN, incomingPhoneId));
+      await sendCallNowDialer(uid, incomingPhoneId, HELP_ADMIN);
       return;
     }
     if(btnId==='CALL_MARKETING'||btnId==='HELP_MARKETING'||btnId.startsWith('CALL_'+HELP_MARKETING)||btnId.startsWith('CALL_8590')||btnId.startsWith('CALL_91')){
-      await sendWithDelay(realDialerCta(uid, getDialerText(lang, true), HELP_MARKETING, incomingPhoneId));
+      await sendCallNowDialer(uid, incomingPhoneId, HELP_MARKETING);
       return;
     }
 
@@ -6482,7 +6497,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.105 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.108 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
