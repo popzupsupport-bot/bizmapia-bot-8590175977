@@ -4164,7 +4164,7 @@ Welcome to Bizmapia! 🙏
 👇 To start, please tap your language below:`;
       try{ await sendWithDelay(interactiveButton(uid, langConfirmText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, langConfirmText, incomingPhoneId)); } // V261: First = LANGUAGE CONFIRM, 3 buttons - exception to 2-tab rule
       await saveToSheet('System_Logs', [nowIso, uid, prevLang, '1988 Reset to AI '+incomingPhoneId, '1988 - Reset to AI Maya', 'Clicked', HELP_ADMIN, '1988 Reset AI', ''], false);
-      try{ scheduleIdleNudges(uid, prevLang, incomingPhoneId); }catch(e){} // V344: Welcome must also schedule Are you there
+      try{ scheduleIdleNudges(uid, prevLang, incomingPhoneId, readingWaitMs(langConfirmText)); }catch(e){} // V364.95: pass reading-time delay - default 2 min was clearing the wrapper's 1-min chain and delaying Stage 1 to 2 min
       return;
     // ===== V348 IDLE STOP / TALK LATER / TALK 1H / 2H / MANUAL =====
     if(btnId==='IDLE_STOP'){
@@ -4797,7 +4797,7 @@ Welcome to Bizmapia! 🙏
           if(state.lead.sentiment==='not_interested') dailyStats.notInterested++;
         }catch(e){ console.log('V252 alert fail', e.message); }
         // V250: User may go silent after this reply -> schedule idle checks
-        try{ scheduleIdleNudges(uid, effLang, incomingPhoneId); }catch(e){}
+        try{ scheduleIdleNudges(uid, effLang, incomingPhoneId, readingWaitMs(aiReply)); }catch(e){} // V364.95: reading-time delay, not default 2 min
         await saveToSheet('System_Logs', [nowIso, uid, effLang, 'AI Maya '+incomingPhoneId, `AI+Buttons(${intent}) Source:${state.lead.source} Intent:${state.lead.intent} Sent:${state.lead.sentiment} Token:${state.lead.tokenStatus}`, 'AI Reply', HELP_ADMIN, 'AI Maya', ''], false);
         return;
       }
@@ -4816,7 +4816,7 @@ Welcome to Bizmapia! 🙏
       const greetText = aiGreet && aiGreet.text ? aiGreet.text : (lang==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനമസ്കാരം! 🙏 ഞാൻ മായ ആണ്.\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത്? ബിസിനസ് അവസരമാണോ, സേവനം ഉപയോഗിക്കാനാണോ, അതോ മറ്റെന്തെങ്കിലുമാണോ?` : lang==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nनमस्कार! 🙏 मैं माया हूँ।\n\nबिज़मैपिया में आप क्या खोज रहे हैं? बिज़नेस अवसर, सेवा, या कुछ और?` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nHello! 🙏 I am Maya.\n\nWhat are you actually looking for in Bizmapia? Business opportunity, a service, or something else?`);
       try{ await sendWithDelay(textMessage(uid, greetText, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, greetText, incomingPhoneId)); } // V260: First msg = TEXT ONLY, ask intention
       await saveToSheet('System_Logs', [nowIso, uid, lang, 'Language Selected AI '+incomingPhoneId, lang, 'Clicked', HELP_ADMIN, 'Language AI '+lang, ''], false);
-      try{ scheduleIdleNudges(uid, lang, incomingPhoneId); }catch(e){}
+      try{ scheduleIdleNudges(uid, lang, incomingPhoneId, readingWaitMs(greetText)); }catch(e){} // V364.95: reading-time delay, not default 2 min
       return;
     }
 
@@ -6388,7 +6388,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.94 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.95 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
