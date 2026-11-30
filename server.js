@@ -1,4 +1,10 @@
-// V364.112 - Built from V364.111 - NEED TIME FIX ONLY ADDED, NOTHING ELSE.
+// V364.113 - Built from V364.113 - REPEAT-MESSAGE FIX ONLY, NOTHING ELSE.
+// FIX: (1) GEN ping-pong loop killed - GEN_ARE_YOU_THERE no longer arms GEN_BUSY_CHECK, and scheduleReminder refuses GEN_BUSY_CHECK entirely.
+// (2) Stop-Confirm arms nothing - scheduleIdleNudges returns early when lastStep contains 'Stop - Confirm'.
+// (3) ONE idle chain per incoming message - sendWithDelay auto-arm throttled: max 1 arm per 90 sec per user.
+// (4) Boot/checker stale-drop: ANY reminder >5 min overdue is deleted, never re-fired (was: re-fired, e.g. install:OPP_EMI:1).
+// (5) wamid dedupe is now Redis-backed 24h (was: memory-only, lost on restart) - duplicate webhook deliveries skipped.
+// NO step text, NO button, NO flow, NO timing changed. All other V364.113 logic unchanged.
 // FIX: typed 'സമയം വേണം' / 'need time' / 'talk later' now = tapping [Need Time] -> ask-time sender, then STOP. Before: typed Need Time fell to resume block -> Details push (screenshot bug).
 // The AI_NEED_TIME button handler itself is UNCHANGED (it already sent ask-time + returned). Only the typed-text mapper was missing.
 // V364.111 Opportunity Video fix (ACK only, Benefits after 3 min) carried as-is. No other logic changed.
@@ -561,6 +567,8 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
     for(let k of [...reminders.keys()]){ if(k.startsWith(uid+':maya_idle')){ clearTimeout(reminders.get(k)); reminders.delete(k); } }
     if(redisReady && redis){ try{ const _rk=await redis.keys(`reminder:${uid}:maya_idle*`); if(_rk.length) await redis.del(..._rk); }catch(e){} }
   }catch(e){}
+  // V364.113 EDIT 2: Stop-Confirm arms NOTHING. User pressed Stop -> Stop-Confirm message must not start a new idle chain.
+  try{ const _stStop = await getState(uid); const _lsStop = String(_stStop.lastStep||''); if(_lsStop.includes('Stop - Confirm')){ console.log(`V364.113 SKIP idle arm - Stop-Confirm uid=${uid} last=${_lsStop}`); return; } }catch(e){}
   try{
     const base = firstDelayMs||2*60*1000;
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
@@ -1944,7 +1952,7 @@ async function sendDialer(to, bodyText, phoneFull, phoneId){
     try{ return await sendWithDelay({ messaging_product:'whatsapp', to, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:full, type:'WORK'}]}], _phoneId: phoneId }); }catch(e2){ return await sendWithDelay(textMessage(to, String(bodyText), phoneId)); }
   }
 }
-// V364.112 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
+// V364.113 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
 function getCallNowNumber(phoneId){
   if(isMalappuramPhoneId(phoneId)) return '+919995441970';
   if(isKasargodPhoneId(phoneId)) return '+919292440924';
@@ -2007,7 +2015,10 @@ async function sendWithDelay(msg){
     console.log(`OUT to ${msg.to} via ${phoneIdToUse} - ${msg.type}`, res.data.messages?.[0]?.id||'ok');
     try{ const _st = await getState(msg.to); if(_st){ _st.lastBotMsgAt = Date.now(); await setState(msg.to, _st); } }catch(_){}
     // V345: Every Maya message schedules Are-you-there from its own reading time, in ALL steps. Skip team msgs and skip idle reminders themselves (avoid loop).
-    try{ if(!msg._fromTeam && !msg._isIdle && msg.to){ let _t=''; if(msg.type==='text') _t=msg.text?.body||''; else if(msg.type==='interactive') _t=msg.interactive?.body?.text||''; const _isIdle=/Are you there|Yahan hain|Still interested|Abhi bhi interest|Shall I remind|Thodi der baad|One last check|Aakhri baar|ഇവിടെ ഉണ്ടോ|ഇപ്പോഴും താല്പര്യം|ഓർമ്മിപ്പിക്കട്ടെ|അവസാനമായി|തുടരട്ടെ|Are you still there|Still you not replied|Do you really want to stop|Talk later|1 hour ho gaya|12 hours|24 hours|1 hour ആയി|12 hours ആയി|24 hours ആയി/i.test(_t); if(!_isIdle && _t){ let _lang='ml'; try{ const _s2=await getState(msg.to); if(_s2 && _s2.lang) _lang=_s2.lang; }catch(e){} scheduleIdleNudges(msg.to, _lang, msg._phoneId||PHONE_NUMBER_ID, readingWaitMs(_t)); } } }catch(e){}
+    try{ if(!msg._fromTeam && !msg._isIdle && msg.to){ let _t=''; if(msg.type==='text') _t=msg.text?.body||''; else if(msg.type==='interactive') _t=msg.interactive?.body?.text||''; const _isIdle=/Are you there|Yahan hain|Still interested|Abhi bhi interest|Shall I remind|Thodi der baad|One last check|Aakhri baar|ഇവിടെ ഉണ്ടോ|ഇപ്പോഴും താല്പര്യം|ഓർമ്മിപ്പിക്കട്ടെ|അവസാനമായി|തുടരട്ടെ|Are you still there|Still you not replied|Do you really want to stop|Talk later|1 hour ho gaya|12 hours|24 hours|1 hour ആയി|12 hours ആയി|24 hours ആയി/i.test(_t); if(!_isIdle && _t){ let _lang='ml'; try{ const _s2=await getState(msg.to); if(_s2 && _s2.lang) _lang=_s2.lang; }catch(e){}
+      // V364.113 EDIT 3: ONE chain per incoming message. Every bot reply used to re-arm a chain, so a burst of replies armed overlapping chains. Throttle: max 1 arm per 90s per user.
+      try{ globalThis.__v364_113_lastArm = globalThis.__v364_113_lastArm||{}; const _la = globalThis.__v364_113_lastArm[msg.to]||0; if(Date.now()-_la < 90*1000){ console.log(`V364.113 ARM-THROTTLE skip uid=${msg.to} lastArmAgo=${Date.now()-_la}ms`); } else { globalThis.__v364_113_lastArm[msg.to]=Date.now(); scheduleIdleNudges(msg.to, _lang, msg._phoneId||PHONE_NUMBER_ID, readingWaitMs(_t)); } }catch(e){ scheduleIdleNudges(msg.to, _lang, msg._phoneId||PHONE_NUMBER_ID, readingWaitMs(_t)); }
+    } } }catch(e){}
     return res.data;
   }catch(e){
     const err = e.response?.data?.error;
@@ -2329,6 +2340,8 @@ async function checkDueReminders(){
         if(!raw) continue;
         const d = JSON.parse(raw);
         if((d.due||0) > Date.now()) continue; // not due yet
+        // V364.113 EDIT 4: STALE-DROP - any reminder >5 min overdue is deleted, NEVER re-fired. Old code re-fired stale install: reminders (e.g. install:OPP_EMI:1 at 14:20 in the 919778728530 log).
+        if(Date.now() - (d.due||0) > 5*60*1000){ try{ await redis.del(k); }catch(e){} console.log(`V364.113 STALE-DROP checker ${d.type} for ${d.uid} overdue=${Math.round((Date.now()-(d.due||0))/1000)}s`); continue; }
         const memKey = `${d.uid}:${d.type}`;
         if(reminders.has(memKey)) continue; // in-memory timer will fire it, don't double-fire
         // Due + no in-memory timer = Render restarted while waiting -> re-fire now
@@ -2397,6 +2410,8 @@ async function v364_111_sendOppBenefits(uid, state, lang, phoneId){
 }
 
 function scheduleReminder(uid, type, lang, ms, phoneId){
+  // V364.113 EDIT 1b: CENTRAL KILL - GEN_BUSY_CHECK is never scheduled from any path. The GEN loop (ARE_YOU_THERE <-> BUSY_CHECK every 2 min) caused the 13:22/13:24 repeats in the 919778728530 log.
+  if(String(type||'').includes('GEN_BUSY_CHECK')){ console.log(`V364.113 BLOCKED GEN_BUSY_CHECK uid=${uid} - GEN loop killed`); return; }
   // V364.85 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
   try{ const _parts81 = String(type).split(':'); const _stage20 = (_parts81.length>=2 && _parts81[0]==='install') ? 'install:'+_parts81[1] : _parts81[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
 
@@ -2649,7 +2664,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         const areG = actualLang==='ml' ? `ഹലോ, അവിടെയുണ്ടോ? 😊\n\nനിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*\nവീഡിയോ / മെസേജ് കാണാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ?\n\n👉 തുടരാൻ *അതെ - തുടരാം* / *ഇപ്പോൾ കാണാം* — ഞാൻ ഇവിടെ തന്നെയുണ്ട്:` : actualLang==='hi' ? `हैलो, आप वहाँ हैं? 😊\n\nआप यहाँ रुके थे: *${stuckName}*\nवीडियो / मैसेज देखने का मौका मिला? कोई doubt है?\n\n👉 जारी रखने के लिए *हाँ - जारी रखें* / *अभी देखें* — मैं यहीं हूँ:` : `Hello, are you there? 😊\n\nYou stopped at: *${stuckName}*\nDid you get a chance to watch / read it? Any doubt?\n\n👉 To continue, tap Yes / Watch now — I'm right here:`;
         // Generic: offer Continue (BUSY_NO path reuses No logic via generic buttons) - use same Yes seen / Watch now ids for video, else generic continue uses BUSY_NO flow via Yes button
         await sendWithDelay(interactiveButton(uid, areG, [{id:'GEN_CONTINUE',title: actualLang==='ml' ? 'അതെ - തുടരാം' : actualLang==='hi' ? 'हाँ - जारी रखें' : 'Yes - Continue'},{id:'VIDEO_NOT_WATCHED',title: actualLang==='ml' ? 'ഇപ്പോൾ കാണാം' : actualLang==='hi' ? 'अभी देखें' : 'Watch now'}], actualPhoneId));
-        scheduleReminder(uid, 'install:GEN_BUSY_CHECK:10', actualLang, 2*60*1000, actualPhoneId);
+        // V364.113 EDIT 1: GEN ping-pong KILLED. GEN_ARE_YOU_THERE used to arm GEN_BUSY_CHECK, which re-armed GEN_ARE_YOU_THERE forever every 2 min. No re-arm now - single nudge only.
       } else if(type.includes('GEN_BUSY_CHECK')){
         // V284 GENERIC 2nd AI reminder: "Are you busy right now? Can I schedule a reminder after 1 Hour?" - Yes / No / Stop (same as video chain)
         const stuckName = (state.lastStep||'').replace(/^V\d+ - /,'') || 'last step';
@@ -2764,6 +2779,8 @@ setInterval(async()=>{
       if(!dataStr) continue;
       const data = JSON.parse(dataStr);
       if(Date.now() >= data.due){
+        // V364.113 EDIT 4: same stale-drop here - >5 min overdue = delete, never re-fire.
+        if(Date.now() - (data.due||0) > 5*60*1000){ await redis.del(key); console.log(`V364.113 STALE-DROP interval ${data.type} for ${data.uid} overdue=${Math.round((Date.now()-(data.due||0))/1000)}s`); continue; }
         dueCount++;
         await redis.del(key);
         scheduleReminder(data.uid, data.type, data.lang, 1000, data.phoneId);
@@ -3462,6 +3479,8 @@ app.post('/webhook', async(req,res)=>{
     const _e0 = req.body && req.body.entry && req.body.entry[0]; const _c0 = _e0 && _e0.changes && _e0.changes[0]; const _v0 = _c0 && _c0.value; const _m0 = _v0 && _v0.messages && _v0.messages[0];
     if(_m0 && _m0.id){
       if(globalThis.__v364_20_seenMsgs.has(_m0.id)){ console.log('V364.85 DUPLICATE webhook ignored', _m0.id); return; }
+      // V364.113 EDIT 5: Redis-backed dedupe (24h). Memory-only dedupe was lost on every restart, so Meta retries after a restart ran twice -> double reply + double chain.
+      try{ if(redisReady && redis){ const _seen = await redis.get(`seenmsg:${_m0.id}`); if(_seen){ console.log('V364.113 DUPLICATE webhook ignored (redis)', _m0.id); return; } await redis.set(`seenmsg:${_m0.id}`, '1', 'EX', 86400); } }catch(_){}
       globalThis.__v364_20_seenMsgs.set(_m0.id, Date.now());
       if(globalThis.__v364_20_seenMsgs.size>2000){ for(const [k,v] of globalThis.__v364_20_seenMsgs){ if(Date.now()-v>3600000) globalThis.__v364_20_seenMsgs.delete(k); } }
     }
@@ -3972,10 +3991,10 @@ app.post('/webhook', async(req,res)=>{
         else { btnId = 'VIDEO_WATCHED'; console.log('V287 free-text watched -> VIDEO_WATCHED (Opportunity Video stage)'); }
       }
     }catch(_){}
-    // V364.112: typed 'സമയം വേണം' / 'need time' / 'talk later' = tapping [Need Time]. (Tap arrived as text in user test -> fell to resume block -> Details push.)
+    // V364.113: typed 'സമയം വേണം' / 'need time' / 'talk later' = tapping [Need Time]. (Tap arrived as text in user test -> fell to resume block -> Details push.)
     try{
       const _tl = String(txt||'').toLowerCase().trim();
-      if(!btnId && !state.lead?.talkLaterPending && /സമയം വേണം|need time|talk later|samayam venam/.test(_tl)){ btnId='AI_NEED_TIME'; console.log('V364.112 typed need-time -> AI_NEED_TIME'); }
+      if(!btnId && !state.lead?.talkLaterPending && /സമയം വേണം|need time|talk later|samayam venam/.test(_tl)){ btnId='AI_NEED_TIME'; console.log('V364.113 typed need-time -> AI_NEED_TIME'); }
     }catch(_){}
     // ===== V292: HURRY-PROOF - EXPECT EVERY TYPE OF ACTION =====
     // Hurried users do: "hi", "k", "ok", "??", "price", "video", wrong tap, double tap, "back", 3 msgs at once, voice note.
@@ -5587,7 +5606,7 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
       return;
     }
     // V318 AUDIT FIX: CALL_DIALER_<num> / DIAL_<num> reply buttons (from call-button builders) had NO handler - tap fell through. Now = open dialer for that number.
-    // V364.112 CALL_NOW tap = dialer NOW. No re-sent button, no text. Contacts card -> tap contact -> Call -> dialer opens with the number.
+    // V364.113 CALL_NOW tap = dialer NOW. No re-sent button, no text. Contacts card -> tap contact -> Call -> dialer opens with the number.
     if(btnId==='CALL_NOW'){
       await sendCallNowDialer(uid, incomingPhoneId);
       return;
@@ -6523,7 +6542,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.112 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.113 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
