@@ -1,4 +1,8 @@
-// V364.81 IDLE-3X + FOLLOWUP-3X FIX - Built from V364.80 - ONLY 2 FIXES, NOTHING ELSE:
+// V364.82 - Built from V364.81 - ONLY 3 CHANGES, NOTHING ELSE:
+// (1) Q1 AFTER COMPANY VIDEO ONLY (ml/hi/en, line gaps + bold) - COMPANY_WATCHED / COMPANY_KNOW / VIDEO_WATCHED-company branch now send Q1, NOT Income Level. Q1_BIZ/Q1_NEW -> Income Level. Q1_JUST -> Services ONLY (Ride, Directory, Delivery, Booking - NO Business Opportunity button, NO business opportunity in body). Q2 NEVER asked / NEVER shown anywhere.
+// (2) PROFESSIONAL FINALIZING 1h/12h/24h messages - OPP_FOLLOWUP + GEN_FOLLOWUP: 1h = 24-hour finalizing cycle started, 12h = 12 hours remaining, 24h = final closing. Same last-step + Continue/Stop buttons. No other reminder text changed.
+// (3) RESTORED /team-inbox/template-reminder (from V364.50 pattern) - POST {phone, lang?, phoneId?} -> auto-language (state.lang) + last-step message + Continue/Stop buttons. Team clicks one number -> that user gets that step again. All other V364.81 logic unchanged.
+// V364.82 IDLE-3X + FOLLOWUP-3X FIX - Built from V364.80 - ONLY 2 FIXES, NOTHING ELSE:
 // FIX-1 IDLE: idle stage guard was stage==last+1 on state.lead.lastIdleStage, but full-state setState overwrites it back to 0, so Stage 2/3 always logged SKIP out-of-order last=0. Now idle stage is tracked in a separate map (memory + Redis key idleStage:uid) that full-state saves cannot clobber, and guard is stage>lastSent (allow next, block only duplicate/older). Stage 1,2,3 all send.
 // FIX-2 FOLLOWUP 1h/12h/24h: scheduleReminder deduped by type.split(':')[0] = 'install' for ALL install:* reminders, so scheduling GEN/OPP FOLLOWUP 12H deleted the 1H timer, and 24H deleted the 12H timer - only 24H ever survived. Now dedupe key is install:<FOLLOWUP-NAME> so 1H, 12H, 24H coexist. Also 1h FOLLOWUPs are exempt from the generic ':1 + active<30min' skip - they are intentional 1h reminders.
 // V364.80 SUMMARY-UNIQUE-COUNT - Built from V364.79 - Day-End + Weekly count UNIQUE numbers (1 number = 1 chat). Day-End no longer uses 24h-active scan. Weekly rolls daily into weekly once per day, so weekly = full week, not just today. Payments already gated to 100/150/250 only.
@@ -2427,11 +2431,11 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
-        // V364.81 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
+        // V364.82 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
         globalThis.__idleStageSent = globalThis.__idleStageSent || {};
         let _last = Number(globalThis.__idleStageSent[uid]||0);
         try{ if(redisReady && redis){ const _rs = await redis.get(`idleStage:${uid}`); if(_rs!=null) _last = Math.max(_last, Number(_rs)||0); } }catch(e){}
-        if(stage<=_last){ console.log(`V364.81 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
+        if(stage<=_last){ console.log(`V364.82 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
         globalThis.__idleStageSent[uid]=stage;
         try{ if(redisReady && redis){ await redis.set(`idleStage:${uid}`, String(stage)); } }catch(e){}
         state.lead = state.lead || {};
@@ -2559,13 +2563,13 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         await sendWithDelay(interactiveButton(uid, hMsg, [{id:'VIDEO_WATCHED',title:'Yes seen'},{id:'VIDEO_NOT_WATCHED',title:'Watch now'}], actualPhoneId));
       } else if(type.includes('OPP_FOLLOWUP_1H')){
         // V283: Stop-later followup - 1 hour - about last step
-        const f1 = actualLang==='ml' ? `ഹലോ 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു — നിങ്ങളുടെ അവസരം ഇവിടെയുണ്ട്.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *Yes seen* / *Watch now*:` : actualLang==='hi' ? `हैलो 😊 जैसा कहा था, याद दिला रही हूँ — आपका अवसर यहाँ है।\n\n🎬 *वीडियो देखा?* 👉 *Yes seen* / *Watch now*:` : `Hello 😊 reminding you as promised — your opportunity is here.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
+        const f1 = actualLang==='ml' ? `⏰ 24 മണിക്കൂർ finalizing cycle തുടങ്ങി. 😊\n\nഹലോ 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു — നിങ്ങളുടെ അവസരം ഇവിടെയുണ്ട്.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *Yes seen* / *Watch now*:` : actualLang==='hi' ? `⏰ 24 घंटे का finalizing cycle शुरू हुआ। 😊\n\nहैलो 😊 जैसा कहा था, याद दिला रही हूँ — आपका अवसर यहाँ है।\n\n🎬 *वीडियो देखा?* 👉 *Yes seen* / *Watch now*:` : `⏰ 24-hour finalizing cycle started. 😊\n\nHello 😊 reminding you as promised — your opportunity is here.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
         await sendWithDelay(interactiveButton(uid, f1, [{id:'VIDEO_WATCHED',title:'Yes seen'},{id:'VIDEO_NOT_WATCHED',title:'Watch now'}], actualPhoneId));
       } else if(type.includes('OPP_FOLLOWUP_12H')){
-        const f12 = actualLang==='ml' ? `ഹലോ 😊 12 മണിക്കൂർ കഴിഞ്ഞു — നിങ്ങളുടെ അവസരം കാത്തിരിക്കുന്നു.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *Yes seen* / *Watch now*:` : actualLang==='hi' ? `हैलो 😊 12 घंटे हो गए — आपका अवसर इंतज़ार कर रहा है।\n\n🎬 *वीडियो देखा?* 👉 *Yes seen* / *Watch now*:` : `Hello 😊 12 hours done — your opportunity is waiting.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
+        const f12 = actualLang==='ml' ? `⏰ 12 മണിക്കൂർ ബാക്കിയുണ്ട് — finalizing തുടരുന്നു. 😊\n\nഹലോ 😊 12 മണിക്കൂർ കഴിഞ്ഞു — നിങ്ങളുടെ അവസരം കാത്തിരിക്കുന്നു.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *Yes seen* / *Watch now*:` : actualLang==='hi' ? `⏰ 12 घंटे बाकी हैं — finalizing जारी है। 😊\n\nहैलो 😊 12 घंटे हो गए — आपका अवसर इंतज़ार कर रहा है।\n\n🎬 *वीडियो देखा?* 👉 *Yes seen* / *Watch now*:` : `⏰ 12 hours remaining — finalizing continues. 😊\n\nHello 😊 12 hours done — your opportunity is waiting.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
         await sendWithDelay(interactiveButton(uid, f12, [{id:'VIDEO_WATCHED',title:'Yes seen'},{id:'VIDEO_NOT_WATCHED',title:'Watch now'}], actualPhoneId));
       } else if(type.includes('OPP_FOLLOWUP_24H')){
-        const f24 = actualLang==='ml' ? `ഹലോ 😊 അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *Yes seen* / *Watch now*:` : actualLang==='hi' ? `हैलो 😊 आखिरी याद — 24 घंटे हो गए।\n\n🎬 *वीडियो देखा?* 👉 *Yes seen* / *Watch now*:` : `Hello 😊 last reminder — 24 hours done.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
+        const f24 = actualLang==='ml' ? `⏰ അവസാനം — 24 മണിക്കൂർ കഴിഞ്ഞു. Final closing. 😊\n\nഹലോ 😊 അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *Yes seen* / *Watch now*:` : actualLang==='hi' ? `⏰ अंतिम — 24 घंटे हो गए। Final closing. 😊\n\nहैलो 😊 आखिरी याद — 24 घंटे हो गए।\n\n🎬 *वीडियो देखा?* 👉 *Yes seen* / *Watch now*:` : `⏰ Final — 24 hours done. Final closing. 😊\n\nHello 😊 last reminder — 24 hours done.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
         await sendWithDelay(interactiveButton(uid, f24, [{id:'VIDEO_WATCHED',title:'Yes seen'},{id:'VIDEO_NOT_WATCHED',title:'Watch now'}], actualPhoneId));
         // V283: After 24h followup, if still no reply, move to fired list (autoFireLoser handles sheet + gate)
         try{ await autoFireLoser(uid, 'OPP - No Response After 1h/12h/24h Followups'); }catch(_){}
@@ -2589,17 +2593,17 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
       } else if(type.includes('GEN_FOLLOWUP_1H')){
         const stuckName = (state.lastStep||'').replace(/^V\d+ - /,'') || 'last step';
-        const f1 = actualLang==='ml' ? `ഹലോ 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `हैलो 😊 जैसा कहा था, याद दिला रही हूँ — आप यहाँ रुके थे: *${stuckName}*:` : `Hello 😊 reminding you as promised — you stopped at: *${stuckName}*:`;
+        const f1 = actualLang==='ml' ? `⏰ 24 മണിക്കൂർ finalizing cycle തുടങ്ങി. 😊\n\nഹലോ 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `⏰ 24 घंटे का finalizing cycle शुरू हुआ। 😊\n\nहैलो 😊 जैसा कहा था, याद दिला रही हूँ — आप यहाँ रुके थे: *${stuckName}*:` : `⏰ 24-hour finalizing cycle started. 😊\n\nHello 😊 reminding you as promised — you stopped at: *${stuckName}*:`;
         await sendWithDelay(textMessage(uid, f1, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
       } else if(type.includes('GEN_FOLLOWUP_12H')){
         const stuckName = (state.lastStep||'').replace(/^V\d+ - /,'') || 'last step';
-        const f12 = actualLang==='ml' ? `ഹലോ 😊 12 മണിക്കൂർ കഴിഞ്ഞു — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `हैलो 😊 12 घंटे हो गए — आप यहाँ रुके थे: *${stuckName}*:` : `Hello 😊 12 hours done — you stopped at: *${stuckName}*:`;
+        const f12 = actualLang==='ml' ? `⏰ 12 മണിക്കൂർ ബാക്കിയുണ്ട് — finalizing തുടരുന്നു. 😊\n\nഹലോ 😊 12 മണിക്കൂർ കഴിഞ്ഞു — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `⏰ 12 घंटे बाकी हैं — finalizing जारी है। 😊\n\nहैलो 😊 12 घंटे हो गए — आप यहाँ रुके थे: *${stuckName}*:` : `⏰ 12 hours remaining — finalizing continues. 😊\n\nHello 😊 12 hours done — you stopped at: *${stuckName}*:`;
         await sendWithDelay(textMessage(uid, f12, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
       } else if(type.includes('GEN_FOLLOWUP_24H')){
         const stuckName = (state.lastStep||'').replace(/^V\d+ - /,'') || 'last step';
-        const f24 = actualLang==='ml' ? `ഹലോ 😊 അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു. നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `हैलो 😊 आखिरी याद — 24 घंटे हो गए। आप यहाँ रुके थे: *${stuckName}*:` : `Hello 😊 last reminder — 24 hours done. You stopped at: *${stuckName}*:`;
+        const f24 = actualLang==='ml' ? `⏰ അവസാനം — 24 മണിക്കൂർ കഴിഞ്ഞു. Final closing. 😊\n\nഹലോ 😊 അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു. നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `⏰ अंतिम — 24 घंटे हो गए। Final closing. 😊\n\nहैलो 😊 आखिरी याद — 24 घंटे हो गए। आप यहाँ रुके थे: *${stuckName}*:` : `⏰ Final — 24 hours done. Final closing. 😊\n\nHello 😊 last reminder — 24 hours done. You stopped at: *${stuckName}*:`;
         await sendWithDelay(textMessage(uid, f24, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
         try{ await autoFireLoser(uid, 'GEN - No Response After 1h/12h/24h Followups'); }catch(_){}
@@ -4869,14 +4873,18 @@ Welcome to Bizmapia! 🙏
     if(btnId==='COMPANY_KNOW' || btnId==='COMPANY_SKIP'){
       state.lastStep='Company Video - Skipped - I Know Bizmapia'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const incomeMsg2 = lang==='ml' ? `✅ Bizmapia അറിയാമെന്ന് സ്ഥിരീകരിച്ചു!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ Bizmapia जानते हैं - कन्फर्म!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:` : `✅ Confirmed - You know Bizmapia!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 What to do now: Select investing capacity from below:`;
-      await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+incomeMsg2, L.oppButtons, incomingPhoneId));
+      state.lastStep='Q1 - After Company Video'; await setState(uid,state);
+      const q1Know = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\n👇 Select one:`;
+      await sendWithDelay(interactiveButton(uid, q1Know, lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
       return;
     }
     if(btnId==='COMPANY_WATCHED'){
       // V247: Company video watched -> now show Income Level (next step)
       state.lastStep='Income Level - After Company Video Watched'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const incomeMsg = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thanks for watching Company video!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
-      await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+incomeMsg, L.oppButtons, incomingPhoneId));
+      state.lastStep='Q1 - After Company Video'; await setState(uid,state);
+      const q1Msg = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\n👇 Select one:`;
+      await sendWithDelay(interactiveButton(uid, q1Msg, lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
       return;
     }
     if(btnId==='COMPANY_NOT_WATCHED'){
@@ -4885,6 +4893,22 @@ Welcome to Bizmapia! 🙏
       const companyVideo2 = lang==='ml' ? `👉 ദയവായി കമ്പനി വീഡിയോ പൂർണ്ണമായി കാണുക, തുടർന്ന് "കമ്പനി വീഡിയോ കണ്ടു" ക്ലിക്ക് ചെയ്യുക:` : lang==='hi' ? `👉 कृपया कंपनी वीडियो पूरा देखें, फिर "कंपनी वीडियो देखा" पर क्लिक करें:` : `👉 Please watch Company video fully, then click "Watched Company Video":`;
       await sendWithDelay(singleCta(uid, oppProgress(lang,1)+'\n\n'+oppCongrats(lang,1)+'\n\n'+companyVideo2, {title: lang==='ml' ? '🎥 See Video' : lang==='hi' ? '🎥 See Video' : '🎥 See Video', url: getCompanyVideoUrl(lang)}, incomingPhoneId)); await delay(400); await sendWithDelay(interactiveButton(uid, lang==='ml' ? 'വീഡിയോ കണ്ടു - താഴെ ക്ലിക്ക് ചെയ്യൂ:' : lang==='hi' ? 'वीडियो देखा - नीचे क्लिक करें:' : 'Watched - tap below:', [{id:'COMPANY_WATCHED',title: lang==='ml' ? 'കമ്പനി വീഡിയോ കണ്ടു' : lang==='hi' ? 'कंपनी वीडियो देखा' : 'Watched Company Video'}], incomingPhoneId)); // V247: NO raw link - link inside CTA
       scheduleReminder(uid, 'install:COMPANY_VIDEO_3MIN:3', lang, 3*60*1000, incomingPhoneId);
+      return;
+    }
+        if(btnId==='Q1_BIZ' || btnId==='Q1_NEW'){
+      // V364.82 Q1 - Running / New -> Income Level (Capacity). Q2 NEVER asked.
+      state.lastStep='Income Level - After Q1'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
+      const q1Income = lang==='ml' ? `✅ നന്ദി! 🙏\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ धन्यवाद! 🙏\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thank you! 🙏\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
+      await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+q1Income, L.oppButtons, incomingPhoneId));
+      return;
+    }
+    if(btnId==='Q1_JUST'){
+      // V364.82 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
+      state.lastStep='Services Only - Just Enquiry'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
+      const justHead = lang==='ml' ? `👍 നന്ദി! 😊\n\n**ഞങ്ങളുടെ സേവനങ്ങൾ**\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `👍 धन्यवाद! 😊\n\n**हमारी सेवाएँ**\n\n👇 एक चुनें:` : `👍 Thank you! 😊\n\n**Our Services**\n\n👇 Select one:`;
+      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Ride Hailing / Cab Booking'},{id:'SVC_BIZDIR',title:'Business Directory'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
+      const justHead2 = lang==='ml' ? `👇 അല്ലെങ്കിൽ ഇതിൽ ഒന്ന്:` : lang==='hi' ? `👇 या इनमें से एक:` : `👇 Or one of these:`;
+      await sendWithDelay(interactiveButton(uid, justHead2, [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId));
       return;
     }
     if(btnId==='OPP_DISTRICT'){
@@ -5104,7 +5128,9 @@ Let's check Business Center details.
         if(_isCompany2 && !_hasCap2){
           state.lastStep='Income Level - After Company Video Watched'; state.companyVideoWatched=true; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
           const incomeMsg2 = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thanks for watching Company video!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
-          await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+incomeMsg2, L.oppButtons, incomingPhoneId));
+          state.lastStep='Q1 - After Company Video'; await setState(uid,state);
+          const q1MsgV = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\n👇 Select one:`;
+          await sendWithDelay(interactiveButton(uid, q1MsgV, lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
           return;
         }
       }catch(_){}
@@ -6201,7 +6227,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.81', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.82', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
 app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.80', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
@@ -6246,6 +6272,19 @@ app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.n
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', String(req.body.botPhoneId||req.body.number||'')); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = String(req.body.botPhoneId||req.body.number||'') || (globalThis.__phoneIdByUid.get(phone)||'') || PHONE_NUMBER_ID; teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.80', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+
+  // ===== V364.82 TEMPLATE-REMINDER (restored V364.50 pattern) =====
+  // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
+  // POST /team-inbox/template-reminder {phone, lang?, phoneId?}
+  app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
+    const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'});
+    const st=await getState(phone); const L2=String(req.body.lang||st?.lang||'en');
+    const pid=String(req.body.phoneId||req.body.botPhoneId||st?.phoneId||''); const step=String(st?.lastStep||'last step');
+    const msg = L2==='ml' ? `ഹലോ 😊 ഓർമ്മപ്പെടുത്തൽ — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്:\n\n**${step}**\n\n👇 തുടരാൻ Continue ക്ലിക്ക് ചെയ്യൂ, നിർത്താൻ Stop:` : L2==='hi' ? `हैलो 😊 याद — आप यहाँ रुके थे:\n\n**${step}**\n\n👇 जारी रखने के लिए Continue, रोकने के लिए Stop:` : `Hello 😊 Reminder — you stopped at:\n\n**${step}**\n\n👇 Tap Continue to continue, Stop to stop:`;
+    try{ await sendWithDelay(interactiveButton(phone, msg, [{id:'GEN_CONTINUE',title:'Continue'},{id:'BUSY_STOP',title:'Stop'}], pid)); }catch(e){ await sendWithDelay(textMessage(phone, msg, pid)); }
+    try{ await saveToSheet('System_Logs',[getISTTime(), phone, L2, 'Template Reminder '+pid, 'Template reminder - step: '+step, 'Template Reminder', HELP_ADMIN, 'Template Reminder', ''], false); }catch(e){}
+    res.json({ok:true, phone, lang:L2, step});
+  }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 // ===== END V340 =====
 
 
@@ -6311,7 +6350,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.81 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ scheduleWeeklySummary(); setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.82 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
