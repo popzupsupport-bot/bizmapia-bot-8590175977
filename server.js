@@ -4299,10 +4299,13 @@ Welcome to Bizmapia! 🙏
         setTimeout(async()=>{ try{
           const cur = await getState(_capUid);
           if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; if(cur.lastReplyAt && cur.lastReplyAt > _capSentAt) return; /* V289 replied after video */
-          const capMsg = _capLang==='ml' ? `🎬 *വീഡിയോ കണ്ടോ?* 😊\n\n💰 *ഞങ്ങളുടെ ബിസിനസ് അവസരം തിരഞ്ഞെടുക്കാൻ, താങ്കൾക്ക് മുടക്കാൻ സാധിക്കുന്ന ഒരു വില പരിധി തിരഞ്ഞെടുത്താൽ ഞാൻ അതിന് പറ്റുന്ന അവസരത്തെക്കുറിച്ച് വിവരങ്ങൾ നൽകാം.*\n\n👇 *താഴെ നിന്ന് ശരിയായ ഒന്ന് തിരഞ്ഞെടുക്കൂ:*` : _capLang==='hi' ? `🎬 *वीडियो देखा?* 😊\n\n💰 *हमारी Business Opportunity चुनने के लिए, आप invest कर सकने वाली एक price range select करें, मैं उसके लिए सही अवसर के बारे में details दूँगा.*\n\n👇 *नीचे से सही एक चुनें:*` : `🎬 *Did you watch the video?* 😊\n\n💰 *To select our Business Opportunity, if you select a price range you can invest, I will give details about the opportunity that suits it.*\n\n👇 *Choose the right one from below:*`;
-          const bL2=(id,ml,en,hi)=>({id,title:(_capLang==='ml'?ml:_capLang==='hi'?hi:en).substring(0,20)});
-          try{ await sendWithDelay(interactiveButton(_capUid, capMsg, [bL2('OPP_CENTER','30K - 1L','30K - 1L','30K - 1L'), bL2('OPP_CORP','2L - 5L','2L - 5L','2L - 5L'), bL2('OPP_DISTRICT','5L - 15L','5L - 15L','5L - 15L')], _capPhone)); }catch(e){ await sendWithDelay(textMessage(_capUid, capMsg, _capPhone)); }
-          await setState(_capUid,{...(await getState(_capUid)), lastStep:'V270 - Capacity Reminder Sent'});
+          // V364.87 Q1 FIX: 3-min timer after Company Video must send Q1, NOT capacity.
+          // OLD BUG: timer sent 30K/2L/5L capacity directly -> Q1 (Running / New / Just Enquiry) never asked. Same issue in screenshot.
+          // LOCKED ORDER: Company Video -> Q1 -> Capacity. Q1_BIZ/Q1_NEW -> Capacity. Q1_JUST -> Services only.
+          const q1Msg = _capLang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : _capLang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\n👇 Select one:`;
+          const q1Btns = _capLang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : _capLang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}];
+          try{ await sendWithDelay(interactiveButton(_capUid, q1Msg, q1Btns, _capPhone)); }catch(e){ await sendWithDelay(textMessage(_capUid, q1Msg, _capPhone)); }
+          await setState(_capUid,{...(await getState(_capUid)), lastStep:'Q1 - After Company Video'});
         }catch(e){ console.log('V270 capacity reminder fail', e.message); } }, 180000);
         try{ await logLeadPerfect(uid, state, {lastMsg: txt, summary: 'V265 sorted: business_opportunity'}); }catch(e){}
         return;
@@ -4472,7 +4475,12 @@ Welcome to Bizmapia! 🙏
       await setState(uid,{...state, lastStep:'V270 - Business Video Sent', aiMode:true, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}});
       await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId));
       const _capUid2 = uid, _capPhone2 = incomingPhoneId, _capLang2 = sl, _capSentAt2 = Date.now();
-      setTimeout(async()=>{ try{ const cur = await getState(_capUid2); if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; if(cur.lastReplyAt && cur.lastReplyAt > _capSentAt2) return; /* V289 replied after video */ const capMsg = _capLang2==='ml' ? `🎬 *വീഡിയോ കണ്ടോ?* 😊\n\n💰 *ഞങ്ങളുടെ ബിസിനസ് അവസരം തിരഞ്ഞെടുക്കാൻ, താങ്കൾക്ക് മുടക്കാൻ സാധിക്കുന്ന ഒരു വില പരിധി തിരഞ്ഞെടുത്താൽ ഞാൻ അതിന് പറ്റുന്ന അവസരത്തെക്കുറിച്ച് വിവരങ്ങൾ നൽകാം.*\n\n👇 *താഴെ നിന്ന് ശരിയായ ഒന്ന് തിരഞ്ഞെടുക്കൂ:*` : _capLang2==='hi' ? `🎬 *वीडियो देखा?* 😊\n\n💰 *हमारी Business Opportunity चुनने के लिए, आप invest कर सकने वाली एक price range select करें, मैं उसके लिए सही अवसर के बारे में details दूँगा.*\n\n👇 *नीचे से सही एक चुनें:*` : `🎬 *Did you watch the video?* 😊\n\n💰 *To select our Business Opportunity, if you select a price range you can invest, I will give details about the opportunity that suits it.*\n\n👇 *Choose the right one below:*`; await sendWithDelay(interactiveButton(_capUid2, capMsg, [{id:'OPP_CENTER',title:'30K - 1L'},{id:'OPP_CORP',title:'2L - 5L'},{id:'OPP_DISTRICT',title:'5L - 15L'}], _capPhone2)); }catch(e){} }, 180000);
+      // V364.87 Q1 FIX: same fix as V270 timer - AI_BUSINESS path in screenshot. Send Q1, NOT capacity.
+      setTimeout(async()=>{ try{ const cur = await getState(_capUid2); if(!cur || cur.lastStep!=='V270 - Business Video Sent') return; if(cur.lastReplyAt && cur.lastReplyAt > _capSentAt2) return; /* V289 replied after video */
+      const q1Msg2 = _capLang2==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : _capLang2==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\n👇 Select one:`;
+      const q1Btns2 = _capLang2==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : _capLang2==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}];
+      try{ await sendWithDelay(interactiveButton(_capUid2, q1Msg2, q1Btns2, _capPhone2)); }catch(e){ await sendWithDelay(textMessage(_capUid2, q1Msg2, _capPhone2)); }
+      await setState(_capUid2,{...(await getState(_capUid2)), lastStep:'Q1 - After Company Video'}); }catch(e){} }, 180000);
       await saveToSheet('System_Logs',[nowIso,uid,sl,'V276 AI_BUSINESS '+incomingPhoneId,'AI_BUSINESS button -> direct Company Video + See Video button, no AI loop','V276',HELP_ADMIN,'V276 Business',''],false);
       // V343 FIX: Business Opportunity tap itself must also write to Franchise_Funnel, not only System_Logs - user found Nov 22 test missing
       try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,sl,'Business Opportunity '+incomingPhoneId,'Business Opportunity - Tapped','Clicked',HELP_MARKETING,'V343 Business Tapped',''],true); }catch(e){}
@@ -6374,7 +6382,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.86 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.87 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
