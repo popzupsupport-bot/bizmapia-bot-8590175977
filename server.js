@@ -1,4 +1,4 @@
-// V364.114 - Built from V364.114 - BOOT-RESTORE STALE-DROP ONLY, NOTHING ELSE.
+// V364.115 - Built from V364.114 - 1988 SKIP-ROUTER ONLY, NOTHING ELSE.
 // FIX: restoreRemindersFromRedis now skips any non-idle reminder >5 min overdue (delete, never re-fire). Before: overdue install: reminders fired 5 seconds after every boot (the 'restored 5 reminders' line). maya_idle was already never restored. All other V364.114 logic unchanged.
 // FIX: (1) GEN ping-pong loop killed - GEN_ARE_YOU_THERE no longer arms GEN_BUSY_CHECK, and scheduleReminder refuses GEN_BUSY_CHECK entirely.
 // (2) Stop-Confirm arms nothing - scheduleIdleNudges returns early when lastStep contains 'Stop - Confirm'.
@@ -3322,6 +3322,7 @@ function v364_3_texts(lang, kind){
 // ===== V364.85 FIRST-MESSAGE + NO-LEAK + STOP GUARDS =====
 function v364_4_shouldSkipRouter(txt, state){
   const s=String(txt||'').trim(); const low=s.toLowerCase(); const last=String(state?.lastStep||'');
+  if(s==='1988') return true; // V364.115: 1988 = reset - must reach the 1988 handler, never the AI router.
   if(!last || last==='' || last==='NEW') return true;
   if(/hello.*can i get more info|can i get more info|hello.*more info/.test(low)) return true;
   if(/^(hi+|hello+|hey+|hai+|namaskaram|vanakkam|namaste)[\s.!]*$/.test(low)) return true;
