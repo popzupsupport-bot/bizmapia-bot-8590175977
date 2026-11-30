@@ -3265,6 +3265,12 @@ function v364_4_friendlyStep(step){
   if(/Opportunity.*Detail|Capacity/.test(s)) return 'choosing the right opportunity';
   if(/Opportunity.*Ask/.test(s)) return 'choosing the right opportunity';
   if(/Outer|Platform KB/.test(s)) return 'learning about Bizmapia';
+  if(/Fresh Reset|AI Maya|First Message/.test(s)) return 'choosing what you need (Business Opportunity or a service)';
+  if(/Lang Confirmed|Language step|Language selection/.test(s)) return 'choosing your language';
+  if(/Stop - Confirm|Talk Later/.test(s)) return 'deciding when to talk';
+  if(/Resume - Ask Continue/.test(s)) return 'deciding to continue or start a new chat';
+  if(/Fired Warning/.test(s)) return 'coming back after a break';
+  if(/Not Interested/.test(s)) return 'deciding if interested';
   if(/V\d+/.test(s)) return 'learning about Bizmapia';
   if(!s) return 'learning about Bizmapia';
   return s.replace(/V\d+[\.\d]*[^\s,]*/g,'').replace(/[-_]+/g,' ').trim() || 'learning about Bizmapia';
@@ -5669,6 +5675,20 @@ function v350DoubtAnswer(low, L){
             await saveToSheet('System_Logs',[nowIso,uid,_L2,'V302 OffTopic Finalization '+incomingPhoneId,'Off-topic at '+_cur.key+': '+String(txt||'').slice(0,80),'V302',HELP_ADMIN,'V302 Final',''],false);
             // V308 REMINDER RE-ARM: free-text reply cleared old reminder (V290). Re-arm for THIS step, in locked language. Opp Video=5min, Company=3min, else GEN 2min.
             try{ const _rt = _cur.key==='Opportunity Video' ? 'install:OPP_CENTER_VIDEO_5MIN:5' : _cur.key==='Company Video' ? 'install:COMPANY_VIDEO_3MIN:3' : 'install:GEN_ARE_YOU_THERE:10'; const _rm = _cur.key==='Opportunity Video' ? 5*60*1000 : _cur.key==='Company Video' ? 3*60*1000 : 2*60*1000; scheduleReminder(uid,_rt,_L2,_rm,incomingPhoneId); }catch(_){}
+    // V364.98 TEXT-CONTINUE: user typed/quoted "ഉണ്ട്, തുടരാം" / "continue" as TEXT (not button tap). V303 above only advances Continue inside finalization. Outside finalization, Continue = resume EXACT stuck step via ONE shared pattern. Tight pattern only - bare yes/ok stay as step answers.
+    try{
+      if(isFreeText){
+        const _lowC = String(txt||'').toLowerCase().trim();
+        const _isTextContinue = /^(ഉണ്ട്[,.\s]*തുടരാം|തുടരാം|തുടരൂ|തുടരട്ടെ|yes[,.\s]*continue|continue|thudaram|thudarum|thudaratt[ea])[\s.,!]*$/.test(_lowC);
+        if(_isTextContinue){
+          clearReminders(uid);
+          const _slC = state.lang || 'ml';
+          await setState(uid,{...state, lastStep: state.lastStep, phoneId: incomingPhoneId});
+          await sendContinueResume(uid, state, _slC, incomingPhoneId);
+          return;
+        }
+      }
+    }catch(_){}
             return;
           }
         }
@@ -6412,7 +6432,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.97 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.98 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
