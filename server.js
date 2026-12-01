@@ -543,13 +543,33 @@ function getIdleCheckText(lang, stage){
   if(stage===5) return `👋 Hi, it has been 12 hours.\n\nStill interested in Bizmapia opportunity? Shall we continue?`;
   return `🙏 One last check — it has been 24 hours.\n\nStill interested? If not, just say "Talk later", I will not disturb you.`;
 }
+
+// V364.122 (15 answers Q15): Idle Stage 3+ shows the exact step where the user stopped - driver + opportunity both.
+function drvFriendlyStepName(lastStep, lang){
+  const s = String(lastStep||'').replace(/^V364\.\d+\s*-\s*/,'');
+  const L = lang||'ml';
+  const t = (ml,hi,en)=> L==='ml'?ml : L==='hi'?hi : en;
+  if(/Driver/i.test(s)) return t('ഡ്രൈവർ — വാഹനം ചേർക്കൽ','Driver — Vehicle jodna','Driver — Attach Cab');
+  if(/Company Video/i.test(s)) return t('കമ്പനി വീഡിയോ','Company Video','Company Video');
+  if(/Opportunity Video|Benefits|Support|Requirements/i.test(s)) return t('അവസരം മനസ്സിലാക്കൽ','Opportunity samajhna','Understanding Opportunity');
+  if(/Capacity/i.test(s)) return t('നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കൽ','Nivesh kshamata chunna','Choosing Investing Capacity');
+  if(/Pay|EMI|Reg/i.test(s)) return t('രജിസ്ട്രേഷൻ ഫീ','Registration Fee','Registration Fee');
+  if(/Q1/i.test(s)) return t('ആവശ്യം മനസ്സിലാക്കൽ','Zaroorat samajhna','Understanding Your Need');
+  return s || t('ചാറ്റ്','Chat','Chat');
+}
+function getIdleStepLine(lang, lastStep){
+  const name = drvFriendlyStepName(lastStep, lang);
+  if(lang==='ml') return `\n\n📍 നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: ${name}`;
+  if(lang==='hi') return `\n\n📍 आप यहाँ रुके थे: ${name}`;
+  return `\n\n📍 You stopped here: ${name}`;
+}
 function mayaIdleButtons(lang, stage){
   const L=lang||'ml';
   const b=(id,ml,en,hi)=>({id,title:(L==='ml'?ml:L==='hi'?hi:en).substring(0,20)});
   if(stage===1) return [b('AI_STILL_HERE','ഉണ്ട്, തുടരാം','Yes, Continue','Haan, Continue'), b('AI_NEED_TIME','സമയം വേണം','Need Time','Time Chahiye')];
   if(stage===2) return [b('AI_STILL_HERE','ഉണ്ട്, തുടരാം','Yes, Continue','Haan, Continue'), b('AI_NEED_TIME','സമയം വേണം','Need Time','Time Chahiye')];
-  // V348 Stage 3+ : ONLY Stop + Talk later (user spec)
-  return [b('IDLE_STOP','Stop','Stop','Stop'), b('IDLE_TALK_LATER','Talk later','Talk later','Talk later')];
+  // V364.122 (15 answers Q8): Stage 3+ = 3 buttons - Continue / Talk later / Stop
+  return [b('AI_STILL_HERE','ഉണ്ട്, തുടരാം','Continue','Jaari rakhein'), b('IDLE_TALK_LATER','പിന്നീട്','Talk later','Baad mein'), b('IDLE_STOP','നിർത്തുക','Stop','Rokein')];
 }
 // V345: Reading-time based Are-you-there. Wait = reading time + half of reading time.
 // Reading speed ~210 words/min (~3.5 words/sec). Clamped 60s - 300s so short msgs don't spam and long msgs get time.
@@ -2151,6 +2171,96 @@ function oppLearnQ(lang){
   return oppProgress(lang,3)+`\n\n`+oppCongrats(lang,3)+`\n\n🎥 See Video — Watch video and go directly to Corp Check.\n📄 Read 3 Clicks — Read Benefits + Support + Requirements.\n\n👇 Select one:`;
 }
 
+
+// ===== V364.122 DRIVER FLOW - LOCKED (15 answers + PDF D10) =====
+function drvVoucherCode(phoneId){ try{ if(isKasargodPhoneId(phoneId) && KASARGOD_VOUCHER_CODE) return KASARGOD_VOUCHER_CODE; }catch(e){} return MALAPPURAM_VOUCHER_CODE; }
+function drvCallNowNumber(phoneId){ try{ const nums = drvSupportNumbers(phoneId); const last = nums[nums.length-1]; return String(last.phone||HELP_ADMIN_FULL).replace(/[^0-9]/g,''); }catch(e){ return String(HELP_ADMIN_FULL).replace(/[^0-9]/g,''); } }
+async function drvSendStep(uid, lang, phoneId, step){
+  // 3B VIDEO / 3C VOUCHER / 3D APP / 3E FINISH / 3F TESTTRIP / 3G DATE / 3H SUBMITTED
+  try{
+    if(step==='VIDEO'){
+      const t = drvT(lang,
+        `👍 മനസ്സിലായി! ഡ്രൈവർ എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 താങ്കളുടെ വാഹനം ഞങ്ങളുടെ ആപ്പിൽ ബന്ധിപ്പിക്കുന്നതിനായി ആദ്യം വാഹന രജിസ്ട്രേഷനെക്കുറിച്ചും, നൽകേണ്ട രേഖകളെപ്പറ്റിയും, വാഹനത്തിന് ഓട്ടം ലഭിക്കേണ്ടതിന് പൂർത്തിയാക്കേണ്ട നടപടിക്രമങ്ങളെക്കുറിച്ചും മനസിലാക്കുന്നതിനായി ചുവടെയുള്ള "See video" എന്ന ബട്ടൺ അമർത്തുക.`,
+        `👍 समझ गया! आपने Driver चुना है। 🙏\n\n👇 अपनी गाड़ी हमारे ऐप से जोड़ने के लिए पहले वाहन रजिस्ट्रेशन, ज़रूरी दस्तावेज़ और गाड़ी को ट्रिप मिलने के लिए पूरी करनी वाली प्रक्रिया समझने के लिए नीचे दिया "See video" बटन दबाएँ।`,
+        `👍 Got it! You selected Driver. 🙏\n\n👇 To attach your vehicle to our app, first understand vehicle registration, the documents needed, and the steps to complete so your vehicle gets trips - tap the "See video" button below.`);
+      if(DRV_VIDEO_URL){ await sendWithDelay(singleCta(uid, t, {title:'See Video', url:DRV_VIDEO_URL}, phoneId)); } else { await sendWithDelay(textMessage(uid, t, phoneId)); }
+      return;
+    }
+    if(step==='VOUCHER'){
+      const t = drvT(lang,
+        `👍 വീഡിയോ കണ്ടുകാണുമെന്ന് കരുതുന്നു. 🙏\n\n👇 താങ്കളുടെ വാഹനം ഞങ്ങളുടെ ആപ്പിൽ ബന്ധിപ്പിക്കുന്നതിനൊപ്പം തുടക്ക കാല ആനുകൂല്യമായ 90 ദിവസം മുതൽ 365 ദിവസം വരെ സൗജന്യ ദിവസ റീച്ചാർജ്ജ് ലഭിക്കുന്ന അവസരത്തിനായി ചുവടെ കൊടുത്തിട്ടുള്ള വൗച്ചർ കോഡ് കോപ്പി ചെയ്ത് സൂക്ഷിക്കുക.`,
+        `👍 उम्मीद है आपने वीडियो देख लिया। 🙏\n\n👇 अपनी गाड़ी हमारे ऐप से जोड़ने के साथ शुरुआती लाभ के रूप में 90 दिन से 365 दिन तक फ्री डेली रिचार्ज पाने के मौके के लिए नीचे दिया वाउचर कोड कॉपी करके रख लें।`,
+        `👍 Hope you watched the video. 🙏\n\n👇 Along with attaching your vehicle to our app, copy and keep the voucher code below for the early-bird benefit of 90 days to 365 days free daily recharge.`);
+      await sendWithDelay(textMessage(uid, t, phoneId));
+      await drvSendVoucherExact(uid, lang, phoneId, drvVoucherCode(phoneId));
+      return;
+    }
+    if(step==='APP'){
+      const t = drvT(lang,
+        `👍 വൗച്ചർ കോഡ് കോപ്പി ചെയ്തെന്ന് കരുതുന്നു. 🙏\n\n👇 ചുവടെ നൽകിയിട്ടുള്ള "Download app" എന്ന ബട്ടണിൽ അമർത്തുക.`,
+        `👍 उम्मीद है आपने वाउचर कोड कॉपी कर लिया। 🙏\n\n👇 नीचे दिए "Download app" बटन को दबाएँ।`,
+        `👍 Hope you copied the voucher code. 🙏\n\n👇 Tap the "Download app" button below.`);
+      await sendWithDelay(singleCta(uid, t, {title:'Download app', url:PLAY_STORE}, phoneId));
+      return;
+    }
+    if(step==='FINISH'){
+      const t = drvT(lang,
+        `👍 ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്തെന്ന് കരുതുന്നു. 🙏\n\n👇 മുകളിൽ നൽകിയ വിഡിയോയിൽ പ്രതിപാദിക്കുന്നതുപോലെ രജിസ്ട്രേഷൻ പൂർത്തിയാക്കുക. വീണ്ടും വീഡിയോ കാണുന്നതിന് ചുവടെയുള്ള ബട്ടൺ ആർത്തുക. 10 മിനിറ്റുകൾക്ക് ശേഷം "Test trip" എന്ന താങ്കളുടെ ആപ്ലിക്കേഷന്റെ ആക്ടിവേഷനായി ഞാൻ അടുത്ത മെസ്സേജ് നൽകാം.\n\nആപ്ലിക്കേഷൻ ബന്ധിപ്പിക്കുന്നതുമായി ബന്ധപ്പെട്ട സംശയങ്ങൾക്ക് താങ്കൾക്ക് ഞങ്ങളുമായി ബന്ധപ്പെടുന്നതിനായി ചുവടെയുള്ള "Call now" എന്ന ബട്ടൺ തിരഞ്ഞെടുക്കാം.`,
+        `👍 उम्मीद है ऐप install हो गया। 🙏\n\n👇 ऊपर दिए वीडियो में बताए अनुसार रजिस्ट्रेशन पूरा करें। वीडियो फिर से देखने के लिए नीचे दिया बटन दबाएँ। 10 मिनट बाद "Test trip" के लिए, जो आपके application के activation के लिए है, मैं अगला मैसेज भेजूँगा।\n\nApplication जोड़ने से जुड़े doubts के लिए नीचे दिया "Call now" बटन चुन सकते हैं।`,
+        `👍 Hope the app is installed. 🙏\n\n👇 Complete registration as shown in the video above. To watch the video again, tap the button below. After 10 minutes I will send the next message for "Test trip", for activation of your application.\n\nFor doubts related to attaching the application, you can select the "Call now" button below.`);
+      await sendWithDelay(textMessage(uid, t, phoneId));
+      if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, lang==='ml'?`👇 വീഡിയോ വീണ്ടും കാണൂ:`:lang==='hi'?`👇 वीडियो फिर से देखें:`:`👇 Watch the video again:`, {title:'See Video', url:DRV_VIDEO_URL}, phoneId)); }catch(e){} }
+      try{ await sendDialer(uid, 'Tap below to call:', drvCallNowNumber(phoneId), phoneId); }catch(e){}
+      return;
+    }
+    if(step==='TESTTRIP'){
+      const t = drvT(lang,
+        `👍 താങ്കൾ ആപ്പ്ളിക്കേഷനിൽ മുഴുവൻ നടപടികളും ഇതിനകം പൂർത്തിയാക്കി എന്ന് കരുതുന്നു. 🙏\n\n👇 അടുത്തതായി താങ്കളുടെ ആപ്പ് activate ചെയ്യുന്നതിനായി "Test trip" എന്ന ബട്ടൺ അമർത്തുക.\n\nആപ്ലിക്കേഷൻ ബന്ധിപ്പിക്കുന്നതുമായി ബന്ധപ്പെട്ട സംശയങ്ങൾക്ക് താങ്കൾക്ക് ഞങ്ങളുമായി ബന്ധപ്പെടുന്നതിനായി ചുവടെയുള്ള "Call now" എന്ന ബട്ടൺ തിരഞ്ഞെടുക്കാം.`,
+        `👍 उम्मीद है आपने application में सारे steps पहले ही पूरे कर लिए। 🙏\n\n👇 आगे अपने ऐप को activate करने के लिए "Test trip" बटन दबाएँ।\n\nApplication जोड़ने से जुड़े doubts के लिए नीचे दिया "Call now" बटन चुन सकते हैं।`,
+        `👍 Hope you have already completed all steps in the application. 🙏\n\n👇 Next, to activate your app, tap the "Test trip" button.\n\nFor doubts related to attaching the application, you can select the "Call now" button below.`);
+      await sendWithDelay(interactiveButton(uid, t, [{id:'DRV_TEST_TRIP',title:'Test trip'}], phoneId));
+      try{ await sendDialer(uid, 'Tap below to call:', drvCallNowNumber(phoneId), phoneId); }catch(e){}
+      return;
+    }
+    if(step==='DATE'){
+      const t = drvT(lang,
+        `👍 താങ്കളുടെ അപ്ലിക്കേഷൻ activate ചെയ്യുന്നതിനായുള്ള "Test trip" ബുക്ക് ചെയ്യാൻ താഴെ നൽകിയിട്ടുള്ള മൂന്ന് ദിവസങ്ങളിൽ നിങ്ങൾക്ക് 24 മണിക്കൂർ ഓൺലൈനിൽ നിൽക്കാൻ സാധിക്കുന്ന ദിവസം തിരഞ്ഞെടുക്കുക. 🙏`,
+        `👍 अपने application को activate करने के लिए "Test trip" बुक करने हेतु नीचे दिए तीन दिनों में से वह दिन चुनें जिस दिन आप 24 घंटे ऑनलाइन रह सकते हैं। 🙏`,
+        `👍 To book the "Test trip" for activating your application, select a day from the three days below on which you can stay online for 24 hours. 🙏`);
+      await sendWithDelay(textMessage(uid, t, phoneId));
+      await drvSendDateButtons(uid, lang, phoneId);
+      return;
+    }
+    if(step==='SUBMITTED'){
+      const t = drvT(lang,
+        `👍 താങ്കളുടെ "Test trip" ബുക്കിംഗ് കമ്പനി പരിഗണയിലേക്ക് സമർപ്പിച്ചിരിക്കുന്നു. ദയവായി കമ്പനിയിൽ നിന്നും താങ്കളുടെ "Test trip" അനുവദിച്ചുകൊണ്ടുള്ള മെസ്സേജിനായി കാത്തിരിക്കൂ... 🙏\n\nദയവായി ഓർമ്മിക്കുക, താങ്കളുടെ അപേക്ഷ ഇനിപ്പറയുന്ന കാരണങ്ങളാൽ നിർത്തലാക്കപ്പെട്ടേക്കാം.\n\nമതിയായ രേഖകളുടെ അഭാവം\nഒറ്റത്തവണ ഫീസിന്റെ അഭാവം\n\nകമ്പനിയിൽ നിന്നുള്ള മറുപടിക്കായി ദയവായി കാത്തിരിക്കുക...`,
+        `👍 आपकी "Test trip" बुकिंग कंपनी के विचार के लिए जमा कर दी गई है। कृपया कंपनी से आपकी "Test trip" स्वीकृत होने वाले मैसेज की प्रतीक्षा करें... 🙏\n\nकृपया याद रखें, आपका आवेदन निम्न कारणों से रोका जा सकता है।\n\nपर्याप्त दस्तावेज़ों की कमी\nवन-टाइम फीस की कमी\n\nकंपनी के जवाब की कृपया प्रतीक्षा करें...`,
+        `👍 Your "Test trip" booking has been submitted for company consideration. Please wait for the message from the company approving your "Test trip"... 🙏\n\nPlease remember, your application may be stopped for the following reasons.\n\nLack of sufficient documents\nLack of one-time fee\n\nPlease wait for the reply from the company...`);
+      await sendWithDelay(textMessage(uid, t, phoneId));
+      return;
+    }
+  }catch(e){ console.log('drvSendStep fail', step, e.message); }
+}
+async function drvResendCurrentStep(uid, lang, phoneId, state){
+  const map = {VIDEO:'VIDEO', VOUCHER:'VOUCHER', APP:'APP', FINISH:'FINISH', TESTTRIP:'TESTTRIP', DATE:'DATE', WAIT_TEST:'SUBMITTED', DONE:'SUBMITTED'};
+  const step = map[state.drvStep] || 'VIDEO';
+  await drvSendStep(uid, lang, phoneId, step);
+}
+function drvScheduleTimedChain(uid, lang, phoneId, chainId){
+  // V364.122 (15 answers Q1+Q7): timed auto chain - voucher +3min, app +1min, finish +1min, test trip +10min. No Watched tap. Idle Stages 1-3 paused via drvTimedUntil.
+  const plan = [{at:3*60*1000, step:'VOUCHER'}, {at:4*60*1000, step:'APP'}, {at:5*60*1000, step:'FINISH'}, {at:15*60*1000, step:'TESTTRIP'}];
+  for(const p of plan){
+    setTimeout(async()=>{
+      try{
+        const st = await getState(uid); if(!st || !st.driverFlow) return;
+        if(st.drvChainId !== chainId) return;
+        if(st.drvStep==='DATE' || st.drvStep==='WAIT_TEST' || st.drvStep==='DONE' || st.finalDone) return;
+        st.drvStep = p.step; st.lastStep = 'V364.122 - Driver - ' + p.step; await setState(uid, st);
+        await drvSendStep(uid, st.lang||lang, phoneId, p.step);
+      }catch(e){}
+    }, p.at);
+  }
+}
 async function repeatLastStep(uid, state, lang, phoneId){
   const L = T[lang]||T.en;
   const last = state.lastStep||'';
@@ -2169,6 +2279,7 @@ async function repeatLastStep(uid, state, lang, phoneId){
     console.log(`REMINDER: Pay step level=${level} - sending EXACT Pay-Now reminder for ${uid}`);
     return await sendPayNowStep(uid,lang,fee,state.sub,phoneId, escalatedText, false);
   }
+  if((state.driverFlow || last.includes('Driver')) && (sub==='RIDE_ATTACH' || last.includes('Driver'))){ await drvResendCurrentStep(uid, lang, phoneId, state); return; }
   if(sub==='RIDE_BOOK' || last==='Book a Cab'){ const escalatedCab = getEscalatedGeneralText(lang, L.bookCab, level, 'Book a Cab'); return await sendCtaSequence(uid, escalatedCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], phoneId); }
   if((sub==='RIDE_ATTACH' || last==='Attach Cab') && !isFranchiseePhoneId(phoneId)){ const escalated = getEscalatedGeneralText(lang, L.attachCab, level, 'Attach Cab'); return await sendCtaSequence(uid, escalated, [{type:'url', title:'Android', url:PLAY_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], phoneId); }
   if(sub==='BIZ_REGISTER' || last==='Register Business'){ const escalated = getEscalatedGeneralText(lang, L.bizRegister, level, 'Register'); return await sendCtaSequence(uid, escalated, [{type:'url', title:'Register', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], phoneId); }
@@ -2435,7 +2546,7 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
     try{
       if(redisReady && redis){ await redis.del(`reminder:${uid}:${type}`); }
       const state = await getState(uid);
-      if(!state || state.flow==='DONE' || state.finalDone) return; // V364.121: process completed -> NO reminder of any kind (idle / video / pay / talk-later)
+      if(!state || state.flow==='DONE' || state.finalDone) return; // V364.122: process completed -> NO reminder of any kind (idle / video / pay / talk-later)
       // V364.92 REMINDER RULE: NEVER skip a reminder because the user typed something. Reminder is a required step after every message.
       // OLD: real-time reply < 2 min ago -> reminder skipped. That killed reminders in the screenshot (user typed a note, video reminder never came).
       // NEW: only step-based guards below (flow DONE / already Seen / moved to next step) can stop a reminder.
@@ -2528,7 +2639,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // If user already said NOT_INTERESTED, stop idle nudges
         if(state.lead.sentiment==='not_interested') return;
         await setState(uid, state);
-        try{ const _im=interactiveButton(uid, getIdleCheckText(actualLang, stage), mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
+        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.122 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleText=(stage>=3)?_idleBase+getIdleStepLine(actualLang, state.lastStep):_idleBase; const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
         await saveToSheet('System_Logs',[getISTTime(), uid, actualLang, 'Idle Check Stage '+stage+' '+actualPhoneId, `No reply - Idle Stage ${stage} - Lead:${state.lead.intent||''} Sent:${state.lead.sentiment||''}`, 'Idle Check', HELP_ADMIN, 'Idle Check', ''], false);
         await logLeadPerfect(uid, state, {lastMsg:'[IDLE] No reply stage '+stage, summary:'Idle check sent stage '+stage});
         return;
@@ -2723,7 +2834,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
           if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, '📹 Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, actualPhoneId)); }catch(e){} }
           await sendWithDelay(interactiveButton(uid, actualLang==='ml'?`👇 വീഡിയോ കണ്ടോ?`:`👇 Did you watch the video?`, [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], actualPhoneId));
         } else if(type.includes('DRV_STEP4')){
-          if(state.drvStep!=='APP') return; // V364.121 PDF D10: attaching check step is APP
+          if(state.drvStep!=='APP') return; // V364.122 PDF D10: attaching check step is APP
           await sendWithDelay(interactiveButton(uid, _when + (isFranchiseePhoneId(actualPhoneId) ? (actualLang==='ml' ? '\n\n❓ ആപ്പ് ഡൗൺലോഡ് ചെയ്ത് വൗച്ചർ കോഡ് ശരിയായ സ്ഥലത്ത് കൊടുത്തോ?\n\n👇 എന്ത് ചെയ്യണം: Yes അല്ലെങ്കിൽ No അമർത്തൂ.' : actualLang==='hi' ? '\n\n❓ क्या आपने ऐप डाउनलोड करके वाउचर कोड सही जगह दिया?\n\n👇 क्या करना है: Yes या No दबाएँ।' : '\n\n❓ Have you downloaded the app and maintained voucher code in the right place?\n\n👇 What to do: Tap Yes or No below.') : (actualLang==='ml' ? '\n\n❓ ആപ്പ് ഡൗൺലോഡ് ചെയ്ത് 3 steps പൂർത്തിയാക്കിയോ?\n\n👇 എന്ത് ചെയ്യണം: Yes അല്ലെങ്കിൽ No അമർത്തൂ.' : actualLang==='hi' ? '\n\n❓ क्या आपने ऐप डाउनलोड करके 3 steps पूरे किए?\n\n👇 क्या करना है: Yes या No दबाएँ।' : '\n\n❓ Have you downloaded the app and finished the 3 steps?\n\n👇 What to do: Tap Yes or No below.')), [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], actualPhoneId));
         } else if(type.includes('DRV_STEP5_DATE')){
           if(state.drvStep!=='DATE') return;
@@ -2870,8 +2981,8 @@ Experience our service — select any one 👇`,
     services:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'📖 Business Directory'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'},{id:'SVC_BOOKING',title:'📦 Book Anything'},{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
     noLang:`Sorry, You are not selected any Language.\n\nPlease select your preferred language from below:-`,
     noService:`You haven't selected any service yet.\n\nPlease click any one service from below:-`,
-    rideSelected:`Great you are selected "Ride Hailing"\nBizmapia is the one and only platform giving all India Ride Hailing service without any boarder.\nPlease select any one option from below:-`,
-    rideButtons:[{id:'RIDE_BOOK',title:'Book a Cab'},{id:'RIDE_ATTACH',title:'Attach Cab'}],
+    rideSelected:`👍 Got it! You selected Taxi. 🙏\n\nAre you a Driver or a Customer?\n\n👇 If you are a Driver, tap Driver - I will help you attach your vehicle to our app.\nIf you want to book a cab, tap Customer.`,
+    rideButtons:[{id:'RIDE_ATTACH',title:'Driver'},{id:'RIDE_BOOK',title:'Customer'}],
     bookCab:`Great choice, you are clicked our "Book a Cab" service.\nYou will get Two wheelers/Autorickshaws/Hatchback/Sedan/SUV/XUV/Ambulances from near by areas at affordable rates.\n\nClick below to install our app or call us:`,
     attachCab:`Great you selected "Attach Cab"\nAttach your Two wheeler/Auto/Car/SUV and start earning daily with Bizmapia all India rides.\n\nClick below to install driver app or call us:`,
     haveInstalled1:`Have you installed our app?\n\nHere you can activate your special offers on rides`,
@@ -2957,8 +3068,8 @@ ${LINKS_V92.tenderDistrict}
     services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'📖 बिजनेस डायरेक्टरी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 BO - हमारे साथ कमाएँ'}],
     noLang:`क्षमा करें, आपने कोई भाषा नहीं चुनी।\n\nकृपया नीचे से अपनी पसंदीदा भाषा चुनें:-`,
     noService:`आपने अभी तक कोई सेवा नहीं चुनी।\n\nकृपया नीचे से कोई एक सेवा चुनें:-`,
-    rideSelected:`बहुत बढ़िया आपने "राइड हेलिंग" चुना\nBizmapia पूरे भारत में बिना सीमा के राइड सेवा देने वाला एकमात्र प्लेटफॉर्म है।\nकृपया नीचे से कोई एक विकल्प चुनें:-`,
-    rideButtons:[{id:'RIDE_BOOK',title:'कैब बुक करें'},{id:'RIDE_ATTACH',title:'कैब जोड़ें'}],
+    rideSelected:`👍 समझ गया! आपने Taxi चुना। 🙏\n\nक्या आप Driver हैं या Customer?\n\n👇 Driver हैं तो Driver दबाएँ — मैं आपकी गाड़ी हमारे ऐप से जोड़ने में मदद करूँगा।\nकैब बुक करनी है तो Customer दबाएँ।`,
+    rideButtons:[{id:'RIDE_ATTACH',title:'Driver'},{id:'RIDE_BOOK',title:'Customer'}],
     bookCab:`बढ़िया विकल्प, आपने "कैब बुक करें" सेवा पर क्लिक किया।\nआपको आसपास से Two wheeler/Auto/Hatchback/Sedan/SUV/XUV/Ambulance किफायती दरों पर मिलेगा।\n\nनीचे क्लिक करके ऐप इंस्टॉल करें या हमें कॉल करें:`,
     attachCab:`बहुत बढ़िया आपने "कैब जोड़ें" चुना\nअपना Two wheeler/Auto/Car/SUV जोड़ें और Bizmapia के साथ रोज कमाना शुरू करें।\n\nनीचे क्लिक करें:`,
     haveInstalled1:`क्या आपने हमारा ऐप इंस्टॉल किया है?\n\nयहाँ आप राइड पर अपने विशेष ऑफर सक्रिय कर सकते हैं`,
@@ -3049,8 +3160,8 @@ ${LINKS_V92.tenderDistrict}
     services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'📖 ബിസിനസ് ഡയറക്ടറി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക് ചെയ്യൂ'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
     noLang:`ക്ഷമിക്കണം, നിങ്ങൾ ഒരു ഭാഷയും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഇഷ്ട ഭാഷ തിരഞ്ഞെടുക്കുക:-`,
     noService:`നിങ്ങൾ ഇതുവരെ ഒരു സേവനവും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഒരു സേവനം ക്ലിക്ക് ചെയ്യുക:-`,
-    rideSelected:`നിങ്ങൾ "റൈഡ് ഹെയ്ലിംഗ്" തിരഞ്ഞെടുത്തു, നന്നായി\nBizmapia അതിർത്തിയില്ലാതെ ഇന്ത്യ മുഴുവൻ റൈഡ് ഹെയ്ലിംഗ് സേവനം നൽകുന്ന ഒരേയൊരു പ്ലാറ്റ്ഫോമാണ്.\nതാഴെ നിന്ന് ഏതെങ്കിലും ഒരു ഓപ്ഷൻ തിരഞ്ഞെടുക്കുക:-`,
-    rideButtons:[{id:'RIDE_BOOK',title:'ക്യാബ് ബുക്കിംഗ്'},{id:'RIDE_ATTACH',title:'ക്യാബ് ചേർക്കൂ'}],
+    rideSelected:`👍 മനസ്സിലായി! നിങ്ങൾ ടാക്സി തിരഞ്ഞെടുത്തു. 🙏\n\nതാങ്കൾ ഡ്രൈവർ ആണോ അതോ കസ്റ്റമർ ആണോ?\n\n👇 ഡ്രൈവർ ആണെങ്കിൽ ഡ്രൈവർ അമർത്തൂ — താങ്കളുടെ വാഹനം ഞങ്ങളുടെ ആപ്പിൽ ചേർക്കാൻ ഞാൻ സഹായിക്കാം.\nക്യാബ് ബുക്ക് ചെയ്യാനാണ് എങ്കിൽ കസ്റ്റമർ അമർത്തൂ.`,
+    rideButtons:[{id:'RIDE_ATTACH',title:'ഡ്രൈവർ'},{id:'RIDE_BOOK',title:'കസ്റ്റമർ'}],
     bookCab:`മികച്ച തിരഞ്ഞെടുപ്പ്, നിങ്ങൾ "ക്യാബ് ബുക്കിംഗ്" സേവനം ക്ലിക്ക് ചെയ്തു.\nTwo wheeler/Autorickshaw/Hatchback/Sedan/SUV/XUV/Ambulance അടുത്ത പ്രദേശങ്ങളിൽ നിന്ന് മിതമായ നിരക്കിൽ ലഭിക്കും.\n\nതാഴെ ക്ലിക്ക് ചെയ്ത് ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക അല്ലെങ്കിൽ വിളിക്കുക:`,
     attachCab:`നിങ്ങൾ "ക്യാബ് ചേർക്കൂ" തിരഞ്ഞെടുത്തു\nനിങ്ങളുടെ Two wheeler/Auto/Car/SUV അറ്റാച്ച് ചെയ്ത് Bizmapia-യിലൂടെ ദിവസവും വരുമാനം നേടൂ.\n\nതാഴെ ക്ലിക്ക് ചെയ്യുക:`,
     haveInstalled1:`നിങ്ങൾ ഞങ്ങളുടെ ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്തോ?\n\nഇവിടെ നിങ്ങൾക്ക് റൈഡുകളിൽ പ്രത്യേക ഓഫറുകൾ സജീവമാക്കാം`,
@@ -3449,7 +3560,7 @@ function drvScheduleStepReminders(uid, lang, phoneId, stepTag){
 }
 // Driver video link: set in Render env DRIVER_VIDEO_URL later by user. Button created NOW, link added later. If empty, bot still sends Watched / See Video buttons.
 // LOCKED: Driver income withdraw = AFTER 24 HOURS ONLY (user correction, not 48h). Test-trip date rule (day+2) and reschedule 48h rule are separate.
-const DRV_VIDEO_URL = process.env.DRIVER_VIDEO_URL || '';
+const DRV_VIDEO_URL = process.env.DRIVER_VIDEO_URL || 'https://youtu.be/uwJfTDTa8hk?si=dZYI2Y-fa7o06y4n'; // V364.122 LOCKED driver video (15 answers Q9)
 function drvFmtDate(d){ const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return d.getDate()+' '+m[d.getMonth()]; }
 function drvDateISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function drvSupportNumbers(phoneId){
@@ -3470,10 +3581,10 @@ async function drvSendSupport(uid, lang, phoneId){
   const nums=drvSupportNumbers(phoneId);
   const numText=nums.map(n=>n.label+': '+n.phone).join('\n');
   const msg = lang==='ml'
-    ? `🙏 കുഴപ്പമില്ല, ഞാൻ സഹായിക്കാം. 😊\n\n📞 താഴെ Call button-ൽ tap ചെയ്ത് വിളിക്കൂ:\n\n⏰ വിളിക്കേണ്ട സമയം: 9 AM മുതൽ 5 PM വരെ മാത്രം.\n\nവിളിച്ചാൽ ടീം നിങ്ങളെ സഹായിക്കും.`
+    ? `🙏 കുഴപ്പമില്ല, ഞാൻ സഹായിക്കാം. 😊\n\n📞 താഴെ Call button-ൽ tap ചെയ്ത് വിളിക്കൂ:\n\n⏰ വിളിക്കേണ്ട സമയം: 11 AM മുതൽ 3 PM വരെ മാത്രം.\n\nവിളിച്ചാൽ ടീം നിങ്ങളെ സഹായിക്കും.`
     : lang==='hi'
-    ? `🙏 कोई बात नहीं, मैं मदद करता हूँ। 😊\n\n📞 नीचे Call button पर tap करके कॉल करें:\n\n⏰ कॉल का समय: सुबह 9 बजे से शाम 5 बजे तक ही।\n\nकॉल करेंगे तो टीम आपकी मदद करेगी।`
-    : `🙏 No problem, I will help you. 😊\n\n📞 Tap the Call button below to call:\n\n⏰ Call between 9 AM to 5 PM only.\n\nOur team will help you.`;
+    ? `🙏 कोई बात नहीं, मैं मदद करता हूँ। 😊\n\n📞 नीचे Call button पर tap करके कॉल करें:\n\n⏰ कॉल का समय: सुबह 11 बजे से दोपहर 3 बजे तक ही।\n\nकॉल करेंगे तो टीम आपकी मदद करेगी।`
+    : `🙏 No problem, I will help you. 😊\n\n📞 Tap the Call button below to call:\n\n⏰ Call between 11 AM to 3 PM only.\n\nOur team will help you.`;
   await sendWithDelay(textMessage(uid, msg, phoneId));
   for(const n of nums){ try{ await sendWithDelay(realDialerCta(uid, 'Tap below to call '+n.label+':', n.phone, phoneId)); }catch(e){} }
 }
@@ -3559,7 +3670,7 @@ app.post('/webhook', async(req,res)=>{
     
     // ===== V364.85 - DRIVER ATTACH FLOW - BEFORE ALL OTHER ROUTERS =====
     // Entry: RIDE_ATTACH (Attach Cab). Old generic attach message is replaced by this exact driver flow.
-    // V364.121 PDF D10: Video -> Watched -> Voucher (franchisee) + Driver app + 3 Steps -> 1h attaching check (Yes/No) -> Schedule date (day+2 onwards)
+    // V364.122: Video -> timed chain (voucher +3min, app +1min, finish +1min, test trip +10min) -> Date (day+2/3/4) -> Submitted -> 24h-after-date check. NO Watched / Voucher-Yes / Confirm / App-No steps.
     // -> Confirm details+fee (Yes/Doubts) -> Team checks manually -> 24h after date: Test trip got? (Yes/No) -> Welcome / Reschedule (48h rule).
     try{
       const _drvLang = state.lang || 'ml';
@@ -3573,148 +3684,52 @@ app.post('/webhook', async(req,res)=>{
         const _drvSet = async(patch)=>{ state={...state, ...patch, phoneId: incomingPhoneId}; await setState(uid, state); };
         // V364.85: Old next-message voucher hook REMOVED. Step 4 Yes/No IS the voucher check now.
         // --- RIDE_ATTACH: send driver video + Watched / See Video ---
+        // --- RIDE_ATTACH: locked driver flow V364.122 - video first, timed chain after ---
         if(btnId==='RIDE_ATTACH'){
-          // V364.121 PDF D10: Video FIRST. Voucher + app link come only AFTER Watched. Same for company + franchisee.
-          await _drvSet({driverFlow:true, drvStep:'VIDEO', sub:'RIDE_ATTACH', lastStep:'V364.121 - Driver - Video First'});
-          const _greet = drvT(_drvLang,
-            `🙏 വണക്കം! Bizmapia-യിലേക്ക് സ്വാഗതം! 😊\n\n👍 നല്ല തീരുമാനം! നിങ്ങൾ നിങ്ങളുടെ വാഹനം ഞങ്ങളോടൊപ്പം ചേർക്കാൻ പോകുകയാണ്.\n\n👇 ഇനി എന്ത് ചെയ്യണം: ആദ്യം ഡെമോ വീഡിയോ കാണൂ, പിന്നെ വൗച്ചർ കോഡ് + ആപ്പ് ലിങ്ക് തരാം. ഓരോ ഘട്ടവും ഞാൻ ഓർമ്മിപ്പിക്കാം.`,
-            `🙏 नमस्कार! Bizmapia में स्वागत है! 😊\n\n👍 अच्छा फैसला! आप अपना वाहन हमारे साथ जोड़ने जा रहे हैं।\n\n👇 अब क्या करना है: पहले डेमो वीडियो देखें, फिर मैं आपको वाउचर कोड + ऐप लिंक दूँगा। हर step पर मैं याद दिलाऊँगा।`,
-            `🙏 Welcome! Welcome to Bizmapia! 😊\n\n👍 Great decision! You are going to attach your vehicle with us.\n\n👇 What to do now: First watch the demo video, then I will give you your voucher code + app link. I will remind you at every step.`);
-          await sendWithDelay(textMessage(uid, _greet, incomingPhoneId));
-          const _vmsg = drvT(_drvLang,
-            `📹 നന്നായി! ഇനി ഈ ഡെമോ വീഡിയോ കാണൂ 😊\n\n👍 നിങ്ങളുടെ വാഹനം എങ്ങനെ ചേർക്കാം എന്ന് ഈ വീഡിയോയിൽ മുഴുവൻ കാണിക്കും.\n\n👇 എന്ത് ചെയ്യണം: വീഡിയോ മുഴുവൻ കാണൂ, പിന്നെ താഴെ Watched അമർത്തൂ.`,
-            `📹 बढ़िया! अब यह डेमो वीडियो देखें 😊\n\n👍 अपना वाहन कैसे जोड़ें, यह पूरा इस वीडियो में दिखाया गया है।\n\n👇 क्या करना है: वीडियो पूरा देखें, फिर नीचे Watched दबाएँ।`,
-            `📹 Good! Now watch this demo video 😊\n\n👍 This video shows fully how to attach your vehicle.\n\n👇 What to do: Watch the video fully, then tap Watched below.`);
-          await sendWithDelay(textMessage(uid, _vmsg, incomingPhoneId));
-          if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, '📹 Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){} }
-          await sendWithDelay(interactiveButton(uid, drvT(_drvLang, `👇 വീഡിയോ കണ്ടോ?`, `👇 वीडियो देखा?`, `👇 Did you watch the video?`), [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], incomingPhoneId));
-          drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP3'); // video-watch nudge only; voucher+app come AFTER Watched
+          const _chainId = Date.now();
+          await _drvSet({driverFlow:true, drvStep:'VIDEO', drvChainId:_chainId, drvTimedUntil:Date.now()+15*60*1000, sub:'RIDE_ATTACH', lastStep:'V364.122 - Driver - Video First'});
+          await drvSendStep(uid, _drvLang, incomingPhoneId, 'VIDEO');
+          drvScheduleTimedChain(uid, _drvLang, incomingPhoneId, _chainId);
           return;
         }
-        if(btnId==='DRV_SEE_VIDEO'){
-          if(DRV_VIDEO_URL){ try{ await sendWithDelay(singleCta(uid, '📹 Tap below to watch:', {title:'See Video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){} }
-          await sendWithDelay(interactiveButton(uid, drvT(_drvLang, `👇 വീഡിയോ കണ്ട ശേഷം Watched അമർത്തൂ:`, `👇 वीडियो देखने के बाद Watched दबाएँ:`, `👇 After watching, tap Watched:`), [{id:'DRV_WATCHED',title:'Watched'},{id:'DRV_SEE_VIDEO',title:'See Video'}], incomingPhoneId));
-          return;
-        }
-        // --- WATCHED: ask referral code FIRST, then app link ---
-        // App login asks referral code. Bot must capture it BEFORE app link, otherwise fee/recharge/incentives cannot be attributed.
-        if(btnId==='DRV_WATCHED'){
-          // V364.121 PDF D10: Watched -> voucher message (franchisee only) + Driver app button + 3-step registration. Company = no voucher step (10A).
-          await _drvSet({driverFlow:true, drvStep:'APP', lastStep:'V364.121 - Driver - Voucher + App + 3 Steps'});
-          if(isFranchiseePhoneId(incomingPhoneId)){
-            await drvSendFranchiseeVoucher(uid, _drvLang, incomingPhoneId);
-          } else {
-            await sendWithDelay(textMessage(uid, drvT(_drvLang,
-              `✅ ശരി - Direct Company registration. 😊`,
-              `✅ ठीक है - Direct Company registration. 😊`,
-              `✅ OK - Direct Company registration. 😊`), incomingPhoneId));
-          }
-          try{ await sendWithDelay(singleCta(uid, '📲 Tap below to install:', {title:'Driver app', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
-          await sendWithDelay(textMessage(uid, drvDriver3Steps(_drvLang), incomingPhoneId));
-          drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP4'); // 1h/12h/24h attaching check (PDF: check after 1 hour)
-          return;
-        }
-        // --- REFERRAL: No code = Direct Company -> app link ---
-        if(btnId==='DRV_REF_NO' || btnId==='DRV_REF_SKIP'){
-          await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:'', drvFranchisee:'Direct Company', lastStep:'V364.85 - Driver - App Link - Direct Company'});
-          // V364.85: voucher already sent in WATCHED - do NOT resend here. Reminder above already fired on this message.
-          const _amsg0=_drvMl?`✅ ശരി - Direct Company registration.\n\n📱 ഇനി താഴെയുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്ത് ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യൂ. ആപ്പിൽ login-ന്റെ ആദ്യ സ്ക്രീനിൽ referral code ചോദിച്ചാൽ ഒഴിവാക്കൂ / കാലിയായി വിടൂ.`:`✅ OK - Direct Company registration.\n\n📱 Now click the button below and install our app. On the first screen of app login, if it asks for a referral code, skip / leave it blank.`;
-          await sendWithDelay(textMessage(uid, _amsg0, incomingPhoneId));
-          try{ await sendWithDelay(singleCta(uid, '📲 Tap below to install:', {title:'Install App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
-          try{ setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='APP') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 നൽകിയ ആപ്ലിക്കേഷൻ ലിങ്ക് വഴി വാഹനം ബന്ധിപ്പിച്ചോ?`:`🙏 Have you completed attaching your vehicle by the given application link?`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_DOUBTS',title:'I have doubts'}], _st.phoneId||incomingPhoneId)); }catch(e){} }, 60*60*1000); }catch(e){}
-          return;
-        }
-        // --- REFERRAL: Yes -> ask to type code ---
-        if(btnId==='DRV_REF_YES' || btnId==='DRV_REF_RETRY'){
-          await _drvSet({driverFlow:true, drvStep:'REF_CODE', lastStep:'V364.85 - Driver - Referral Code Entry'});
-          await sendWithDelay(textMessage(uid, _drvMl?`📝 നിങ്ങളുടെ referral code ഇവിടെ ടൈപ്പ് ചെയ്യൂ.\n\nഉദാഹരണം: MLP001 പോലെ - കിട്ടിയ code അതേപോലെ ടൈപ്പ് ചെയ്യൂ.\n\n⚠️ ആപ്പിൽ login ചെയ്യുമ്പോൾ ആദ്യ സ്ക്രീനിൽ തന്നെ ഇതേ code കൊടുക്കണം - അപ്പോഴാണ് FREE recharge opportunity assurance activate ആകുന്നത്.\n\n📌 Note: നൽകിയിരിക്കുന്ന ഏരിയയിൽ referral code maintain ചെയ്യൂ - നിങ്ങൾക്ക് best free recharge offer കിട്ടാൻ.`:`📝 Type your referral code here.\n\nExample: like MLP001 - type the code exactly as you got it.\n\n⚠️ On the very first screen of app login, enter this same code - that activates your FREE recharge opportunity assurance.\n\n📌 Note: Maintain referral code in the given area to avail best free recharge offer for you.`, incomingPhoneId));
-          return;
-        }
-        // --- REFERRAL: free-text code typed while drvStep REF_CODE ---
-        if(state.drvStep==='REF_CODE' && txt && !String(btnId||'').startsWith('DRV_')){
-          const _found=drvLookupReferral(txt);
-          if(_found){
-            await _drvSet({driverFlow:true, drvStep:'APP', drvReferralCode:_found.code, drvFranchisee:_found.franchisee, lastStep:'V364.85 - Driver - App Link - Referral '+_found.code});
-            await sendWithDelay(textMessage(uid, _drvMl?`✅ Referral code ശരിയാണ്!\n\n👉 നിങ്ങൾ ${_found.franchisee} franchisee-യുടെ കീഴിലാണ്.\n\n💰 നിങ്ങളുടെ registration fee contribution + daily recharge + transaction incentives ഈ franchisee-ക്ക് പോകും.\n\n🎁 ഈ code ആണ് നിങ്ങളുടെ FREE recharge opportunity assurance activate ചെയ്യുന്നത്.\n\n📱 ആപ്പിൽ login ചെയ്യുമ്പോൾ ഏറ്റവും ആദ്യത്തെ സ്ക്രീനിൽ തന്നെ ഇതേ referral code നൽകണം: *${_found.code}*\n\nആദ്യ സ്ക്രീനിൽ code കൊടുക്കാൻ മറക്കരുത് - ഇല്ലെങ്കിൽ FREE recharge assurance കിട്ടില്ല.\n\n📌 Note: നൽകിയിരിക്കുന്ന ഏരിയയിൽ referral code maintain ചെയ്യൂ - നിങ്ങൾക്ക് best free recharge offer കിട്ടാൻ.\n\nഇനി താഴെയുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്ത് ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യൂ.`:`✅ Referral code is correct!\n\n👉 You belong to ${_found.franchisee} franchisee.\n\n💰 Your registration fee contribution + daily recharge + transaction incentives will go to this franchisee.\n\n🎁 This code activates your FREE recharge opportunity assurance.\n\n📱 On the VERY FIRST SCREEN of app login, enter this same referral code: *${_found.code}*\n\nDo not forget to enter the code on the first screen - otherwise FREE recharge assurance will not activate.\n\n📌 Note: Maintain referral code in the given area to avail best free recharge offer for you.\n\nNow click the button below and install the app.`, incomingPhoneId));
-            try{ await sendWithDelay(singleCta(uid, '📲 Tap below to install:', {title:'Install App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
-            try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Attach - Referral '+_found.code,'Franchisee: '+_found.franchisee,'Team',state.lastStep,''],true); }catch(e){}
-            try{ setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='APP') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 നൽകിയ ആപ്ലിക്കേഷൻ ലിങ്ക് വഴി വാഹനം ബന്ധിപ്പിച്ചോ?`:`🙏 Have you completed attaching your vehicle by the given application link?`, [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_DOUBTS',title:'I have doubts'}], _st.phoneId||incomingPhoneId)); }catch(e){} }, 60*60*1000); }catch(e){}
-            return;
-          } else {
-            await _drvSet({driverFlow:true, drvStep:'REF_CODE', lastStep:'V364.85 - Driver - Referral Code Invalid'});
-            await sendWithDelay(interactiveButton(uid, _drvMl?`⚠️ ഈ referral code കണ്ടെത്താനായില്ല: *${String(txt).toUpperCase()}*\n\nCode ഒന്നുകൂടി നോക്കി ടൈപ്പ് ചെയ്യൂ, അല്ലെങ്കിൽ Direct Company ആയി തുടരാം.`:`⚠️ This referral code was not found: *${String(txt).toUpperCase()}*\n\nCheck the code and type again, or continue as Direct Company.`, [{id:'DRV_REF_RETRY',title:'Type again'},{id:'DRV_REF_SKIP',title:'Direct Company'}], incomingPhoneId));
-            return;
-          }
-        }
-        // --- V364.85 Step 4 NO: resend voucher + app once, ask Step 4 again ---
-        if(btnId==='DRV_APP_NO'){
-          const _vc = isKasargodPhoneId(incomingPhoneId) ? KASARGOD_VOUCHER_CODE : 'DFMALCHEOM26';
-          if(isFranchiseePhoneId(incomingPhoneId)) await drvSendFranchiseeVoucher(uid, _drvLang, incomingPhoneId);
-          try{ await sendWithDelay(singleCta(uid, '📲 Tap below to install:', {title:'Driver app', url:PLAY_STORE}, incomingPhoneId)); }catch(e){}
-          await _drvSet({driverFlow:true, drvStep:'APP', lastStep:'V364.121 - Driver - App No - Voucher Resent'});
-          await sendWithDelay(interactiveButton(uid, isFranchiseePhoneId(incomingPhoneId) ? drvT(_drvLang,
-            `😊 കുഴപ്പമില്ല!\n\n👇 എന്ത് ചെയ്യണം: വീണ്ടും കോപ്പി ചെയ്യൂ — ${_vc} — ആദ്യ സ്ക്രീനിലെ റഫറൽ കോഡ് ബോക്സിൽ ഒട്ടിക്കൂ, എന്നിട്ട് Yes അമർത്തൂ.`,
-            `😊 कोई बात नहीं!\n\n👇 क्या करना है: फिर से copy करें — ${_vc} — पहली screen के referral code box में paste करें, फिर Yes दबाएँ।`,
-            `😊 No problem!\n\n👇 What to do: Copy again — ${_vc} — paste it in the referral code box on the first screen, then tap Yes.`)
-            : drvT(_drvLang,
-            `😊 കുഴപ്പമില്ല!\n\n👇 എന്ത് ചെയ്യണം: ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്ത് 3 steps പൂർത്തിയാക്കൂ, എന്നിട്ട് Yes അമർത്തൂ.`,
-            `😊 कोई बात नहीं!\n\n👇 क्या करना है: ऐप install करके 3 steps पूरे करें, फिर Yes दबाएँ।`,
-            `😊 No problem!\n\n👇 What to do: Install the app and finish the 3 steps, then tap Yes.`), [{id:'DRV_YES_ATTACHED',title:'Yes'},{id:'DRV_APP_NO',title:'No'}], incomingPhoneId));
+        // --- DRV_SEE_VIDEO / DRV_WATCHED (legacy old buttons): resend video, no Watched step ---
+        if(btnId==='DRV_SEE_VIDEO' || btnId==='DRV_WATCHED'){
+          await _drvSet({driverFlow:true, drvStep:'VIDEO', lastStep:'V364.122 - Driver - Video First'});
+          await drvSendStep(uid, _drvLang, incomingPhoneId, 'VIDEO');
           return;
         }
         // --- DOUBTS anywhere in driver flow: support numbers, 11AM-3PM only ---
-        if(btnId==='DRV_DOUBTS' || btnId==='DRV_CONFIRM_DOUBTS'){
-          await _drvSet({driverFlow:true, lastStep:'V364.85 - Driver - Doubts'});
+        if(btnId==='DRV_DOUBTS'){
+          await _drvSet({driverFlow:true, lastStep:'V364.122 - Driver - Doubts'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
           return;
         }
-        // --- YES attached / Test Trip text: schedule date (day+2 onwards) ---
-        if(btnId==='DRV_YES_ATTACHED' || _isTestTripText){
-          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.121 - Driver - Schedule Test Trip'});
-          drvScheduleStepReminders(uid, _drvLang, incomingPhoneId, 'STEP5_DATE');
-          const _smsg = drvT(_drvLang,
-            `👍 നന്നായി! ഇനി ടെസ്റ്റ് ട്രിപ്പ് ഷെഡ്യൂൾ ചെയ്യാം. 📅`,
-            `👍 बहुत बढ़िया! अब test trip schedule करते हैं। 📅`,
-            `👍 Great! Now let us schedule your test trip. 📅`);
-          await sendWithDelay(textMessage(uid, _smsg, incomingPhoneId));
-          await drvSendDateButtons(uid, _drvLang, incomingPhoneId);
+        // --- TEST TRIP button / YES attached / typed test trip: date step (day+2/3/4) ---
+        if(btnId==='DRV_TEST_TRIP' || btnId==='DRV_YES_ATTACHED' || _isTestTripText){
+          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.122 - Driver - Schedule Test Trip'});
+          await drvSendStep(uid, _drvLang, incomingPhoneId, 'DATE');
           return;
         }
-        // --- DATE picked: confirm details + fee ---
+        // --- DATE picked: NO Confirm step - straight to Submitted ---
         if(String(btnId||'').startsWith('DRV_DATE_')){
-          const _d=String(btnId).replace('DRV_DATE_','');
-          await _drvSet({driverFlow:true, drvStep:'CONFIRM', drvTestDate:_d, lastStep:'V364.121 - Driver - Confirm Details+Fee'});
-          const _cmsg = drvT(_drvLang,
-            `📅 നിങ്ങൾ തിരഞ്ഞെടുത്ത തീയതി: ${_d}\n\n❓ നിങ്ങളുടെ വിവരങ്ങൾ ശരിയായി upload ചെയ്തോ, one-time registration fee അടച്ചോ എന്ന് ഉറപ്പാണോ?\n\n⚠️ നിങ്ങളുടെ വിവരങ്ങൾ ഞങ്ങളുടെ internal team പരിശോധിക്കും. നിങ്ങളുടെ വിവരങ്ങളും one-time registration fee submission-ഉം ശരിയാണെങ്കിൽ കമ്പനിയിൽ നിന്ന് "Your test trip approved" എന്ന മറുപടി കിട്ടും. അല്ലെങ്കിൽ മറുപടി കിട്ടില്ല, നിങ്ങളുടെ അപേക്ഷ താനേ reject ആകും.`,
-            `📅 आपने चुनी हुई तारीख: ${_d}\n\n❓ क्या आप sure हैं कि आपने सही details upload किए हैं और one-time registration fee भरा है?\n\n⚠️ आपकी जानकारी हमारी internal team जांचेगी। आपकी जानकारी और one-time registration fee submission सही है तो कंपनी से "Your test trip approved" जवाब मिलेगा। नहीं तो जवाब नहीं मिलेगा, आपका application अपने आप reject हो जाएगा।`,
-            `📅 Your selected date: ${_d}\n\n❓ Are you sure you uploaded correct details and paid one-time fee?\n\n⚠️ Your details will be checked by our internal team. If your details and one-time registration fee submission are correct, you will get a reply from our company like "Your test trip approved". Otherwise you may get no reply and your application will be rejected automatically.`);
-          await sendWithDelay(interactiveButton(uid, _cmsg, [{id:'DRV_CONFIRM_YES',title:'Yes'},{id:'DRV_CONFIRM_DOUBTS',title:'I have doubts'}], incomingPhoneId));
-          return;
-        }
-        // --- CONFIRM YES: team checks manually + 24h-after-date reminder ---
-        if(btnId==='DRV_CONFIRM_YES'){
-          const _d=state.drvTestDate||'';
-          await _drvSet({driverFlow:true, drvStep:'WAIT_TEST', finalDone:true, lastStep:'V364.121 - Driver - Team Checking Fee - DONE No Reminders'});
-          clearReminders(uid); // V364.121: final step - kill every pending reminder
-          const _tmsg = drvT(_drvLang,
-            `✅ ശരി, നന്ദി! 🙏\n\nഞങ്ങളുടെ ടീം നിങ്ങളുടെ registration fee paid ആയിട്ടുണ്ടോ എന്ന് പരിശോധിക്കും. Confirm ആയാൽ കമ്പനിയിൽ നിന്ന് മറുപടി കിട്ടും.`,
-            `✅ ठीक है, धन्यवाद! 🙏\n\nहमारी टीम जांचेगी कि आपका registration fee paid है या नहीं। Confirm होते ही कंपनी से जवाब मिलेगा।`,
-            `✅ OK, thank you! 🙏\n\nOur team will check whether your registration fee is paid. Once confirmed, you will get a reply from our company.`);
-          await sendWithDelay(textMessage(uid, _tmsg, incomingPhoneId));
+          const _d = String(btnId).replace('DRV_DATE_','');
+          await _drvSet({driverFlow:true, drvStep:'WAIT_TEST', drvTestDate:_d, finalDone:true, lastStep:'V364.122 - Driver - Team Checking Fee - DONE No Reminders'});
+          clearReminders(uid);
+          await drvSendStep(uid, _drvLang, incomingPhoneId, 'SUBMITTED');
           try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Attach - Test Trip '+_d,'Team check: fee + details','Team',state.lastStep,''],true); }catch(e){}
-          // 24h AFTER the test-trip date: "Do you get test trip from company today?" (PDF D10 - designed check, not a reminder)
+          // 24h AFTER the test-trip date: check + re-book button (PDF D10 - designed check, not a reminder)
           try{
-            const _target=new Date(_d+'T00:00:00'); const _ms=(_target.getTime()+24*60*60*1000)-Date.now();
+            const _target = new Date(_d+'T00:00:00'); const _ms = (_target.getTime()+24*60*60*1000)-Date.now();
             if(_ms>0 && _ms<30*24*60*60*1000){
-              setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='WAIT_TEST') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 ഇന്ന് കമ്പനിയിൽ നിന്ന് ടെസ്റ്റ് ട്രിപ്പ് കിട്ടിയോ?`:_st.lang==='hi'?`🙏 आज कंपनी से test trip मिला?`:`🙏 Do you get test trip from company today?`, [{id:'DRV_TEST_YES',title:'Yes'},{id:'DRV_TEST_NO',title:'No'}], incomingPhoneId)); }catch(e){} }, _ms);
+              setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='WAIT_TEST') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 ഇന്ന് കമ്പനിയിൽ നിന്ന് ടെസ്റ്റ് ട്രിപ്പ് കിട്ടിയോ?`:_st.lang==='hi'?`🙏 आज कंपनी से test trip मिला?`:`🙏 Did you get test trip from company today?`, [{id:'DRV_24H_YES',title:'Yes'},{id:'DRV_REBOOK',title:'No - Rebook'}], incomingPhoneId)); }catch(e){} }, _ms);
             }
           }catch(e){}
           return;
         }
-        // --- TEST TRIP YES: warm welcome ---
-        if(btnId==='DRV_TEST_YES'){
-          await _drvSet({driverFlow:false, drvStep:'DONE', finalDone:true, lastStep:'V364.121 - Driver - Welcomed - DONE No Reminders'});
-          clearReminders(uid); // V364.121
+        // --- 24H CHECK YES / TEST TRIP YES: warm welcome ---
+        if(btnId==='DRV_24H_YES' || btnId==='DRV_TEST_YES'){
+          await _drvSet({driverFlow:false, drvStep:'DONE', finalDone:true, lastStep:'V364.122 - Driver - Welcomed - DONE No Reminders'});
+          clearReminders(uid);
           await sendWithDelay(textMessage(uid, drvT(_drvLang,
             `🎉 ബിസ്മാപ്പിയയിലേക്ക് സ്വാഗതം! 🙏\n\nനിങ്ങളുടെ ഓരോ യാത്രയും ഇനി വരുമാനമാക്കൂ. 💛\n\nആപ്പിൽ ഓൺലൈനിൽ തുടരൂ, ട്രിപ്പുകൾ വരും. വാഹനം വൃത്തിയായും പെരുമാറ്റം മാന്യമായും സൂക്ഷിക്കൂ.`,
             `🎉 Bizmapia में स्वागत है! 🙏\n\nआपकी हर यात्रा अब कमाई बने। 💛\n\nऐप में ऑनलाइन रहें, trips आएँगी। वाहन साफ़ रखें और व्यवहार अच्छा रखें।`,
@@ -3722,24 +3737,22 @@ app.post('/webhook', async(req,res)=>{
           await sendWithDelay(interactiveButton(uid, drvT(_drvLang, `👇 എന്തെങ്കിലും സംശയമുണ്ടോ?`, `👇 कोई doubt है?`, `👇 Any doubts?`), [{id:'DRV_NO_TRIPS',title:'Not getting trips'},{id:'DRV_DOUBTS',title:'I have doubts'}], incomingPhoneId));
           return;
         }
-        // --- V364.85 AFTER WELCOME: "Not getting trips" doubt ---
-        if(btnId==='DRV_NO_TRIPS' || _isNoTripsText){
-          await _drvSet({driverFlow:true, drvStep:'DONE', lastStep:'V364.121 - Driver - Not Getting Trips'});
-          const _ntmsg = drvT(_drvLang,
-            `🙏 കുഴപ്പമില്ല, മനസ്സിലായി.\n\n📱 Just keep online - ആപ്പിൽ ഓൺലൈനിൽ തുടരൂ.\n\n🔍 നിങ്ങളുടെ ഏരിയയിൽ നിന്ന് കൂടുതൽ customer searches ഉം trip requests ഉം വരുന്നുണ്ട്.\n\n👀 Customers നിങ്ങളുടെ ഏരിയയിൽ വാഹനം ലഭ്യമാണോ എന്ന് നോക്കുന്നതും, rate compare ചെയ്യുന്നതും ആണ് - അതാണ് ഇപ്പോൾ നടക്കുന്നത്.\n\n⏳ നിങ്ങളുടെ ആദ്യ ട്രിപ്പ് കിട്ടുന്നത് വരെ കാത്തിരിക്കൂ.\n\n⚠️ No advance recharge may not result in ready trip - ഇത് request base-ൽ മാത്രമാണ്. Advance recharge ചെയ്തിട്ടില്ലെങ്കിൽ ready trip കിട്ടണമെന്നില്ല.\n\n💛 ഓൺലൈനിൽ തുടർന്നാൽ ആദ്യ ട്രിപ്പ് വരും.`,
-            `🙏 कोई बात नहीं, समझ गया।\n\n📱 Just keep online - ऐप में ऑनलाइन रहें।\n\n🔍 आपके एरिया से ज़्यादा customer searches और trip requests आ रहे हैं।\n\n👀 Customers आपके एरिया में वाहन उपलब्ध है या नहीं, यह देख रहे हैं और rate compare कर रहे हैं - यही अभी हो रहा है।\n\n⏳ अपनी पहली trip मिलने तक इंतज़ार करें।\n\n⚠️ No advance recharge may not result in ready trip - यह सिर्फ request base पर है। Advance recharge नहीं किया है तो ready trip नहीं भी मिल सकती।\n\n💛 ऑनलाइन रहेंगे तो पहली trip आएगी।`,
-            `🙏 No problem, I understand.\n\n📱 Just keep online - stay online in the app.\n\n🔍 We are getting more customer searches and trip requests from your area.\n\n👀 Customers are checking availability of vehicle in their area and rate comparison - that is what is happening now.\n\n⏳ Just wait till you get your first trip.\n\n⚠️ No advance recharge may not result in ready trip - it is on request base only.\n\n💛 Stay online, your first trip will come.`);
-          await sendWithDelay(textMessage(uid, _ntmsg, incomingPhoneId));
-          await sendWithDelay(interactiveButton(uid, drvT(_drvLang, `👇 ഇനിയും സംശയമുണ്ടോ?`, `👇 अभी भी doubt है?`, `👇 Still have doubts?`), [{id:'DRV_DOUBTS',title:'I have doubts'},{id:'DRV_NO_TRIPS',title:'Not getting trips'}], incomingPhoneId));
+        // --- REBOOK (incl. legacy DRV_TEST_NO): back to date step ---
+        if(btnId==='DRV_REBOOK' || btnId==='DRV_TEST_NO'){
+          await _drvSet({driverFlow:true, drvStep:'DATE', finalDone:false, drvTestDate:'', lastStep:'V364.122 - Driver - Rebook Test Trip'});
+          await drvSendStep(uid, _drvLang, incomingPhoneId, 'DATE');
+          return;
         }
-        // --- TEST TRIP NO: reschedule, 48h rule from today ---
-        if(btnId==='DRV_TEST_NO'){
-          await _drvSet({driverFlow:true, drvStep:'DATE', lastStep:'V364.121 - Driver - Reschedule Test Trip'});
-          await sendWithDelay(textMessage(uid, drvT(_drvLang,
-            `🙏 കുഴപ്പമില്ല. വീണ്ടും ഒരു തീയതി തിരഞ്ഞെടുക്കൂ.\n\n👉 ഈ മെസ്സേജ് തീയതിയിൽ നിന്ന് 48 മണിക്കൂറിന് ശേഷം മുതൽ മാത്രമേ തിരഞ്ഞെടുക്കാൻ പറ്റൂ.`,
-            `🙏 कोई बात नहीं। फिर से एक तारीख चुनें।\n\n👇 इस मैसेज की तारीख से 48 घंटे बाद से ही चुन सकते हैं।`,
-            `🙏 No problem. Please select another date.\n\n👇 You can select only from 48 hours after today onwards.`), incomingPhoneId));
-          await drvSendDateButtons(uid, _drvLang, incomingPhoneId);
+        // --- DRV_APP_NO (legacy stale timer button): app not finished yet - resend Download app step ---
+        if(btnId==='DRV_APP_NO'){
+          await _drvSet({driverFlow:true, drvStep:'APP', lastStep:'V364.122 - Driver - App'});
+          await drvSendStep(uid, _drvLang, incomingPhoneId, 'APP');
+          return;
+        }
+        // --- NOT GETTING TRIPS: support ---
+        if(btnId==='DRV_NO_TRIPS' || _isNoTripsText){
+          await _drvSet({driverFlow:true, lastStep:'V364.122 - Driver - Not Getting Trips'});
+          await drvSendSupport(uid, _drvLang, incomingPhoneId);
           return;
         }
       }
@@ -5009,7 +5022,6 @@ Welcome to Bizmapia! 🙏
     }
 
     if(btnId==='RIDE_BOOK'){ state.sub='RIDE_BOOK'; state.lastStep='Book a Cab'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bookCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Ride_Hailing', [nowIso, uid, lang, 'Ride Hailing '+incomingPhoneId, 'Book a Cab', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:RIDE_BOOK:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_BOOK:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_BOOK:24', lang, 24*60*60*1000, incomingPhoneId); return; }
-    if(btnId==='RIDE_ATTACH'){ state.sub='RIDE_ATTACH'; state.lastStep='Attach Cab'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.attachCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Ride_Hailing', [nowIso, uid, lang, 'Ride Hailing '+incomingPhoneId, 'Attach Cab', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:RIDE_ATTACH:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_ATTACH:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_ATTACH:24', lang, 24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='BIZ_REGISTER'){ state.sub='BIZ_REGISTER'; state.lastStep='Register Business'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizRegister, [{type:'url', title:'Register', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Register Business', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:BIZ_REGISTER:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_REGISTER:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_REGISTER:24', lang, 24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='BIZ_ADS'){ state.sub='BIZ_ADS'; state.lastStep='Start Advertising'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizAds, [{type:'url', title:'Advertise Now', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Start Advertising', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:BIZ_ADS:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_ADS:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_ADS:24', lang, 24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='DEL_ORDER'){ state.sub='DEL_ORDER'; state.lastStep='Order Stores'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.delOrder, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Delivery', [nowIso, uid, lang, 'Online Delivery '+incomingPhoneId, 'Order from Stores', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:DEL_ORDER:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:DEL_ORDER:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:DEL_ORDER:24', lang, 24*60*60*1000, incomingPhoneId); return; }
@@ -6425,10 +6437,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.121', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.122', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.121', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.122', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -6456,20 +6468,20 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.121 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
+    res.json({version: 'V364.122 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.121', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.121', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.121', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.121', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.122', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.122', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.122', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.122', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
-app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.121 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.122 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', String(req.body.botPhoneId||req.body.number||'')); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = String(req.body.botPhoneId||req.body.number||'') || (globalThis.__phoneIdByUid.get(phone)||'') || PHONE_NUMBER_ID; teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.121', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.122', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
@@ -6494,7 +6506,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.121', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.121';
+const V364_VERSION = 'V364.122';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -6516,7 +6528,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.121', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.122', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -6525,7 +6537,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.121', checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.121', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.122', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -6548,7 +6560,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.121 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.122 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
