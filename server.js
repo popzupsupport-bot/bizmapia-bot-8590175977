@@ -2491,6 +2491,7 @@ async function checkDueReminders(){
         if((d.due||0) > Date.now()) continue; // not due yet
         // V364.114 EDIT 4: STALE-DROP - any reminder >5 min overdue is deleted, NEVER re-fired. Old code re-fired stale install: reminders (e.g. install:OPP_EMI:1 at 14:20 in the 919778728530 log).
         if(Date.now() - (d.due||0) > 5*60*1000){ try{ await redis.del(k); }catch(e){} console.log(`V364.114 STALE-DROP checker ${d.type} for ${d.uid} overdue=${Math.round((Date.now()-(d.due||0))/1000)}s`); continue; }
+        if(globalThis.__templatePaused && globalThis.__templatePaused.has(String(d.uid))){ try{ await redis.del(k); }catch(e){} continue; } // V364.138: Template Reminder pause - drop due reminder, do not re-fire
         const memKey = `${d.uid}:${d.type}`;
         if(reminders.has(memKey)) continue; // in-memory timer will fire it, don't double-fire
         // Due + no in-memory timer = Render restarted while waiting -> re-fire now
@@ -2585,6 +2586,7 @@ function remLongReset(uid){
 function scheduleReminder(uid, type, lang, ms, phoneId){
   // V364.114 EDIT 1b: CENTRAL KILL - GEN_BUSY_CHECK is never scheduled from any path. The GEN loop (ARE_YOU_THERE <-> BUSY_CHECK every 2 min) caused the 13:22/13:24 repeats in the 919778728530 log.
   if(String(type||'').includes('GEN_BUSY_CHECK')){ console.log(`V364.114 BLOCKED GEN_BUSY_CHECK uid=${uid} - GEN loop killed`); return; }
+  if(globalThis.__templatePaused && globalThis.__templatePaused.has(String(uid))){ console.log(`V364.138 BLOCK reminder ${type} uid=${uid} - Template Reminder pause until user replies`); return; }
   // V364.85 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
   try{ const _parts81 = String(type).split(':'); const _stage20 = (_parts81.length>=2 && _parts81[0]==='install') ? 'install:'+_parts81[1] : _parts81[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
 
@@ -3350,6 +3352,7 @@ app.get('/webhook',(req,res)=>{ if(req.query['hub.verify_token']===VERIFY_TOKEN)
 // ===== V341 TEAM INBOX LIVE - ADDED ONLY, NO LOCKED LOGIC CHANGED =====
 globalThis.__teamInboxLog = globalThis.__teamInboxLog || [];
 globalThis.__teamPaused = globalThis.__teamPaused || new Set();
+globalThis.__templatePaused = globalThis.__templatePaused || new Set(); // V364.138: Template Reminder pause
 // V362: Inbox persistence - every entry also saved to Redis list team_inbox_log (kept 2000). Memory alone was wiped on every deploy - cause of "old chats will NOT show".
 function teamInboxSaveRedis(entry){ try{ if(redisReady && redis){ redis.rpush('team_inbox_log', JSON.stringify(entry)).then(()=>redis.ltrim('team_inbox_log', -20000, -1).catch(()=>{})).catch(()=>{}); } }catch(e){} }
 function teamInboxPush(phone, who, text, step, botPhoneId){ try{ const _e={time:getISTTime(), phone:String(phone), who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: String(botPhoneId||'')}; if(botPhoneId){ try{ globalThis.__phoneIdByUid.set(String(phone), String(botPhoneId)); }catch(e){} } globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
@@ -3733,6 +3736,7 @@ app.post('/webhook', async(req,res)=>{
     if(!msg) return;
     const uid = msg.from;
     try{ remLongReset(uid); }catch(e){} // REMLIMIT-1: customer wrote -> long-reminder count starts again
+    try{ globalThis.__templatePaused && globalThis.__templatePaused.delete(String(uid)); if(redisReady && redis) redis.srem('template_reminder_paused', String(uid)).catch(()=>{}); }catch(e){} // V364.138: user replied -> Template Reminder pause ends
     // V364.134 FIX: customer push moved AFTER incomingPhoneId (was TDZ error here, customer msgs never saved)
     // V340: If team took over, Maya stays silent - team replies from Inbox
     if(globalThis.__teamPaused && globalThis.__teamPaused.has(String(uid))){ try{ await saveToSheet('System_Logs',[getISTTime(),String(uid),'ml','V340 Team Paused','Maya paused - team handling','Paused',HELP_ADMIN,'V340 Paused',''],false); }catch(e){} return; }
@@ -6676,6 +6680,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.132', 
   // POST /team-inbox/template-reminder {phone, lang?, phoneId?}
   app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
     const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'});
+    try{ clearReminders(phone); globalThis.__templatePaused = globalThis.__templatePaused || new Set(); globalThis.__templatePaused.add(String(phone)); if(redisReady && redis) redis.sadd('template_reminder_paused', String(phone)).catch(()=>{}); }catch(e){} // V364.138: Template Reminder -> clear pending + pause all reminders until user replies
     const st=await getState(phone); const L2=String(req.body.lang||st?.lang||'en');
     const pid=String(req.body.phoneId||req.body.botPhoneId||st?.phoneId||''); const step=String(st?.lastStep||'last step');
     const msg = L2==='ml' ? `ഹലോ 😊 ഓർമ്മപ്പെടുത്തൽ — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്:\n\n**${step}**\n\n👇 തുടരാൻ Continue ക്ലിക്ക് ചെയ്യൂ, നിർത്താൻ Stop:` : L2==='hi' ? `हैलो 😊 याद — आप यहाँ रुके थे:\n\n**${step}**\n\n👇 जारी रखने के लिए Continue, रोकने के लिए Stop:` : `Hello 😊 Reminder — you stopped at:\n\n**${step}**\n\n👇 Tap Continue to continue, Stop to stop:`;
