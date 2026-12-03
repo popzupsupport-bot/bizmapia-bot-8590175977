@@ -875,6 +875,7 @@ async function callMayaAI(lang, userText, history){
 
 
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.panditprogrammer.bizmapia&pcampaignid=web_share';
+const DRIVER_PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.panditprogrammer.bizmapia_driver&pcampaignid=web_share';
 const APP_STORE = 'https://apps.apple.com/in/app/bizmapia/id6761577245';
 const crypto = require('crypto');
 const WEBSITE = 'https://bizmapia.com/';
@@ -2220,7 +2221,7 @@ async function drvSendStep(uid, lang, phoneId, step){
         `👍 വൗച്ചർ കോഡ് കോപ്പി ചെയ്തെന്ന് കരുതുന്നു. 🙏\n\n👇 ചുവടെ നൽകിയിട്ടുള്ള "Download app" എന്ന ബട്ടണിൽ അമർത്തുക.`,
         `👍 उम्मीद है आपने वाउचर कोड कॉपी कर लिया होगा। 🙏\n\n👇 नीचे दिए गए "Download app" बटन को दबाएँ।`,
         `👍 I think you must have copied the voucher code. 🙏\n\n👇 Press the "Download app" button given below.`);
-      await sendWithDelay(singleCta(uid, t, {title:'Download app', url:PLAY_STORE}, phoneId));
+      await sendWithDelay(singleCta(uid, t, {title:'Download app', url:DRIVER_PLAY_STORE}, phoneId));
       return;
     }
     if(step==='FINISH'){
