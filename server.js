@@ -802,7 +802,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
 - If user already typed in Malayalam script -> still confirm once in ENGLISH: "Hello! I am Maya from Bizmapia. Which language shall we speak in?" and wait for tap. Do NOT reply in Malayalam before they tap.
 - If user already typed in English -> still confirm once in ENGLISH: "Shall we continue in English?" and wait for yes.
 - ONLY AFTER language confirmed, then ask intention (V260 rule). Intention question must be in the CONFIRMED language only, pure script.
-- V364.136 ONE RULE: Content words NEVER switch language. EXPLICIT switch request ALWAYS switches - 'need malayalam', 'malayalam please', 'change to malayalam', 'Details malayalam', 'in malayalam', 'need english', 'need hindi'. After switch, reply in the NEW language and continue the same step in the new language. Never say language is frozen.
+- V307 FIXED TERMS: NEVER switch language mid-chat. Once language is selected, it is FROZEN for the whole chat. Even if user says "English-il parayu" / "need english" after Malayalam selected, DO NOT switch. Reply in the LOCKED language that language is fixed as per terms, and continue the step in locked language.
 
 FIRST CHAT RULE - MOST IMPORTANT (V260 - AI MAYA, NOT BUTTON BOT):
 - When chat starts / after 1988 / after language select, DO NOT give Business / Services buttons immediately.
@@ -1833,9 +1833,9 @@ async function sendFiredWarning(uid, phoneId){
 
 // ===== V364 LANGUAGE LOCK + AI MEMORY + FREE-TEXT - LOCKED PDF =====
 function v364_lockedLang(state, incomingLang){
-  // V364.136 ONE RULE: explicit incoming language wins (switch). Content words must never be passed here as incomingLang - caller must only pass explicit switch requests. (Dead code: function is defined but never called - kept for safety, aligned to one rule.)
-  if(incomingLang) return incomingLang; // explicit switch wins
-  return state?.lang || 'ml';
+  // If lang already locked, NEVER switch, even if user types other language.
+  if(state && state.lang) return state.lang;
+  return incomingLang || state?.lang || 'ml';
 }
 function v364_saveMemory(state, patch){
   // AI MEMORY: catch out-of-order info, never ask again. patch = {name, district, town, capacity, contact, level, service, agreementDate}
@@ -2491,7 +2491,6 @@ async function checkDueReminders(){
         if((d.due||0) > Date.now()) continue; // not due yet
         // V364.114 EDIT 4: STALE-DROP - any reminder >5 min overdue is deleted, NEVER re-fired. Old code re-fired stale install: reminders (e.g. install:OPP_EMI:1 at 14:20 in the 919778728530 log).
         if(Date.now() - (d.due||0) > 5*60*1000){ try{ await redis.del(k); }catch(e){} console.log(`V364.114 STALE-DROP checker ${d.type} for ${d.uid} overdue=${Math.round((Date.now()-(d.due||0))/1000)}s`); continue; }
-        if(globalThis.__templatePaused && globalThis.__templatePaused.has(String(d.uid))){ try{ await redis.del(k); }catch(e){} continue; } // V364.138: Template Reminder pause - drop due reminder, do not re-fire
         const memKey = `${d.uid}:${d.type}`;
         if(reminders.has(memKey)) continue; // in-memory timer will fire it, don't double-fire
         // Due + no in-memory timer = Render restarted while waiting -> re-fire now
@@ -2586,7 +2585,6 @@ function remLongReset(uid){
 function scheduleReminder(uid, type, lang, ms, phoneId){
   // V364.114 EDIT 1b: CENTRAL KILL - GEN_BUSY_CHECK is never scheduled from any path. The GEN loop (ARE_YOU_THERE <-> BUSY_CHECK every 2 min) caused the 13:22/13:24 repeats in the 919778728530 log.
   if(String(type||'').includes('GEN_BUSY_CHECK')){ console.log(`V364.114 BLOCKED GEN_BUSY_CHECK uid=${uid} - GEN loop killed`); return; }
-  if(globalThis.__templatePaused && globalThis.__templatePaused.has(String(uid))){ console.log(`V364.138 BLOCK reminder ${type} uid=${uid} - Template Reminder pause until user replies`); return; }
   // V364.85 CANONICAL SCHEDULER: one live timer per uid+stage. Old code kept old timer + Redis copy + checker copy.
   try{ const _parts81 = String(type).split(':'); const _stage20 = (_parts81.length>=2 && _parts81[0]==='install') ? 'install:'+_parts81[1] : _parts81[0]; for(const _k of [...reminders.keys()]){ if(_k.startsWith(uid+':'+_stage20+':') && _k!==uid+':'+type){ try{ clearTimeout(reminders.get(_k)); }catch(_){} reminders.delete(_k); } } }catch(_){}
 
@@ -3352,7 +3350,6 @@ app.get('/webhook',(req,res)=>{ if(req.query['hub.verify_token']===VERIFY_TOKEN)
 // ===== V341 TEAM INBOX LIVE - ADDED ONLY, NO LOCKED LOGIC CHANGED =====
 globalThis.__teamInboxLog = globalThis.__teamInboxLog || [];
 globalThis.__teamPaused = globalThis.__teamPaused || new Set();
-globalThis.__templatePaused = globalThis.__templatePaused || new Set(); // V364.138: Template Reminder pause
 // V362: Inbox persistence - every entry also saved to Redis list team_inbox_log (kept 2000). Memory alone was wiped on every deploy - cause of "old chats will NOT show".
 function teamInboxSaveRedis(entry){ try{ if(redisReady && redis){ redis.rpush('team_inbox_log', JSON.stringify(entry)).then(()=>redis.ltrim('team_inbox_log', -20000, -1).catch(()=>{})).catch(()=>{}); } }catch(e){} }
 function teamInboxPush(phone, who, text, step, botPhoneId){ try{ const _e={time:getISTTime(), phone:String(phone), who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: String(botPhoneId||'')}; if(botPhoneId){ try{ globalThis.__phoneIdByUid.set(String(phone), String(botPhoneId)); }catch(e){} } globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
@@ -3370,10 +3367,6 @@ function v364_2_detectLang(txt, state){
   const s = String(txt||'');
   if(/[\u0D00-\u0D7F]/.test(s)) return 'ml';
   const low = s.toLowerCase();
-  // V364.135 LANG-REQUEST: 'Details malayalam' / 'in malayalam' / 'malayalam please' = user asking FOR Malayalam, not speaking English. Language word wins.
-  if(/\bmalayalam\b|malayalathil|malayalam\s*il|malayalathil\s*paray/.test(low)) return 'ml';
-  if(/\bhindi\b|hindiyil|hindi\s*me/.test(low)) return 'hi';
-  if(/\benglish\b|english\s*il|angrezi/.test(low)) return 'en';
   // Manglish markers -> Malayalam
   if(/\b(enth|entha|eppo|evide|engane|cheyy|venam|venda|illa|undu|aanu|alle|alle|nokk|paray|kitt|cheyyum|aano|alle)\b/.test(low)) return 'ml';
   // Pure English / Hindi roman -> en (Hindi handled by existing flow, keep en for router answers unless state is hi)
@@ -3449,10 +3442,6 @@ function v364_3_detectLang(txt, state){
   const s=String(txt||'');
   if(/[\u0D00-\u0D7F]/.test(s)) return 'ml';
   const low=s.toLowerCase();
-  // V364.135 LANG-REQUEST: same as v364_2 - language word wins.
-  if(/\bmalayalam\b|malayalathil|malayalam\s*il/.test(low)) return 'ml';
-  if(/\bhindi\b|hindiyil|hindi\s*me/.test(low)) return 'hi';
-  if(/\benglish\b/.test(low)) return 'en';
   if(/\b(enth|entha|eppo|evide|engane|cheyy|venam|venda|illa|undu|aanu|alle|paray|kitt|aano)\b/.test(low)) return 'ml';
   return 'en';
 }
@@ -3699,6 +3688,16 @@ async function drvSendDateButtons(uid, lang, phoneId, headText){
   await sendWithDelay(interactiveButton(uid, head, btns, phoneId));
 }
 
+
+// ===== V364.136 A-DOUBT STEP - LOCKED RULES =====
+globalThis.__aDoubts = globalThis.__aDoubts || new Map();
+function aDoubtClassify(t){ const s=String(t||'').toLowerCase(); if(/not interested|no thanks|not intrested/.test(s)) return 'STOP'; if(/call|vilikk|vilik|phone|tomorrow morning|morning call/.test(s)) return 'CALL'; if(/payout|income|earning|profit|salary|varumanam|varumaanam|paisa|paise/.test(s)) return 'PAYOUT'; if(/malayalam|details|vivaram|detail/.test(s)) return 'DETAILS'; if(/doubt|samsayam|doubts|question/.test(s)) return 'DOUBT'; return ''; }
+function aDoubtStore(uid, kind, text){ try{ const arr=globalThis.__aDoubts.get(String(uid))||[]; if(!arr.find(x=>x.kind===kind)) arr.push({kind, text:String(text||'').slice(0,200), time:getISTTime()}); globalThis.__aDoubts.set(String(uid), arr); try{ if(redisReady && redis) redis.set('adoubt:'+String(uid), JSON.stringify(arr)).catch(()=>{}); }catch(e){} }catch(e){} }
+function aDoubtHolding(lang, kind){ const callRule = lang==='ml' ? `Our team does not call before registration fee. If you want to talk, you can call our team on the given number between 11 AM – 3 PM.` : lang==='hi' ? `Registration fee se pehle hamari team call nahi karti. Baat karni ho to aap hamari team ko diye gaye number par 11 AM – 3 PM ke beech call kar sakte hain.` : `Our team does not call before registration fee. If you want to talk, you can call our team on the given number between 11 AM – 3 PM.`; const head = lang==='ml' ? `Noted 😊 I have saved your question.` : lang==='hi' ? `Noted 😊 Aapka sawal save kar liya.` : `Noted 😊 I have saved your question.`; const tail = lang==='ml' ? `First complete these steps, then I will come back to it.` : lang==='hi' ? `Pehle ye steps poore karein, phir main is par wapas aaoonga.` : `First complete these steps, then I will come back to it.`; if(kind==='CALL') return `${head}\n\n${callRule}\n\n${tail}`; return `${head}\n\n${tail}`; }
+function aDoubtAnswer(lang, kind){ if(kind==='CALL') return lang==='ml' ? `In between you asked about a call.\n\nOur team does not call before registration fee. If you want to talk, you can call our team on the given number between 11 AM – 3 PM.` : lang==='hi' ? `Beech me aapne call ke baare me poocha.\n\nRegistration fee se pehle hamari team call nahi karti. Baat karni ho to aap hamari team ko diye gaye number par 11 AM – 3 PM ke beech call kar sakte hain.` : `In between you asked about a call.\n\nOur team does not call before registration fee. If you want to talk, you can call our team on the given number between 11 AM – 3 PM.`; if(kind==='PAYOUT') return lang==='ml' ? `In between you asked about Payout / Income.\n\nPayout / Income details are in our Tender + Annexure B — daily target, minimum, projection, First recharge, Daily recharge, First monthly subscription, Repeated monthly subscription percentages, EMI deduction and monthly settlement, as per Annexure B.\n\nYour exact income depends on your level and daily work, as per Annexure B.` : lang==='hi' ? `Beech me aapne Payout / Income ke baare me poocha.\n\nPayout / Income details hamare Tender + Annexure B me hain — daily target, minimum, projection, First recharge, Daily recharge, First monthly subscription, Repeated monthly subscription percentages, EMI deduction aur monthly settlement, Annexure B ke hisaab se.` : `In between you asked about Payout / Income.\n\nPayout / Income details are in our Tender + Annexure B — daily target, minimum, projection, First recharge, Daily recharge, First monthly subscription, Repeated monthly subscription percentages, EMI deduction and monthly settlement, as per Annexure B.`; if(kind==='DETAILS') return lang==='ml' ? `In between you asked for Details in Malayalam.\n\nDetails are in our Tender + Annexure B and Company video, in Malayalam. I will explain in Malayalam here, from Tender + Annexure B only.` : lang==='hi' ? `Beech me aapne Details ke baare me poocha.\n\nDetails hamare Tender + Annexure B aur Company video me hain. Main yahan se hi samjhaaoonga.` : `In between you asked for Details.\n\nDetails are in our Tender + Annexure B and Company video. I will explain from there only.`; return lang==='ml' ? `In between you asked a doubt. I will answer from Tender + Annexure B and locked drafts only. If it is not in Tender / Annexure, you can call our team on the given number between 11 AM – 3 PM.` : lang==='hi' ? `Beech me aapne ek doubt poocha. Main Tender + Annexure B aur locked drafts se hi jawab doonga.` : `In between you asked a doubt. I will answer from Tender + Annexure B and locked drafts only. If it is not in Tender / Annexure, you can call our team on the given number between 11 AM – 3 PM.`; }
+async function aDoubtAsk(uid, state, phoneId){ const lang = state.lang || 'ml'; const arr = globalThis.__aDoubts.get(String(uid)) || []; const intro = lang==='ml' ? `Next step we are going to pay your application registration fee.\n\nSo I am ready with your doubts asked before.` : lang==='hi' ? `Agla step aapki application registration fee pay karna hai.\n\nIsliye main aapke pehle pooche gaye doubts ke saath ready hoon.` : `Next step we are going to pay your application registration fee.\n\nSo I am ready with your doubts asked before.`; const ask = lang==='ml' ? `Before we go to the next step — if you have any doubts, you can talk here.\nBecause next step we are going to register your application by paying a small registration fee.` : lang==='hi' ? `Agle step se pehle — agar koi doubt hai to yahan baat kar sakte hain.\nKyunki agla step chhoti registration fee dekar aapki application register karna hai.` : `Before we go to the next step — if you have any doubts, you can talk here.\nBecause next step we are going to register your application by paying a small registration fee.`; if(arr.length){ let msg = intro + `\n\nIn between you asked about: **${arr.map(x=>x.kind).join(', ')}**\n\n`; for(const d of arr) msg += aDoubtAnswer(lang, d.kind) + `\n\n`; msg += lang==='ml' ? `Do you understand? 😊` : lang==='hi' ? `Samajh me aaya? 😊` : `Do you understand? 😊`; await setState(uid, {...state, lastStep:'V364.136 - Doubt Step - Before Fee', phoneId}); await sendWithDelay(interactiveButton(uid, msg, [{id:'A_DOUBT_UNDERSTOOD', title:'Yes - Understood'},{id:'A_DOUBT_MORE', title:'I have more doubts'}], phoneId)); } else { await setState(uid, {...state, lastStep:'V364.136 - Doubt Step - Before Fee', phoneId}); await sendWithDelay(interactiveButton(uid, ask + `\n\n` + (lang==='ml' ? `Do you understand? 😊` : lang==='hi' ? `Samajh me aaya? 😊` : `Do you understand? 😊`), [{id:'A_DOUBT_UNDERSTOOD', title:'Yes - Understood'},{id:'A_DOUBT_MORE', title:'I have doubts'}], phoneId)); } }
+// V364.136 fee sender - SAME fee step as READY_15L / EMI handlers, no new text, no new buttons.
+async function aDoubtSendFee(uid, state, phoneId){ const fee = state.fee || 15; const _st = {...state, lastStep:`Pay Reg Fee Rs${getTokenFee(state.sub)} - ${fee}L`, aDoubtDone:true, aDoubtPendingFee:'', phoneId}; await setState(uid, _st); try{ clearReminders(uid); }catch(e){} const payText = getPayText(state.lang||'ml', fee, state.sub); try{ saveRegistrationFee(uid, state.sub, fee); }catch(e){} try{ await createRazorpayPaymentLink(uid, state.sub, fee); }catch(e){} await sendStep5Exact(uid, state.lang||'ml', fee, state.sub, phoneId, payText); try{ await saveToSheet('Franchise_Funnel', [getISTTime(), uid, state.lang||'ml', 'Business Opportunity '+phoneId, `Ready ${fee}L`, 'Clicked', HELP_MARKETING, _st.lastStep, `Fee:${fee}L`], true); }catch(e){} try{ scheduleReminder(uid,'install:OPP_READY:1',state.lang||'ml',1*60*60*1000, phoneId); scheduleReminder(uid,'install:OPP_READY:12',state.lang||'ml',12*60*60*1000, phoneId); scheduleReminder(uid,'install:OPP_READY:24',state.lang||'ml',24*60*60*1000, phoneId); }catch(e){} }
 app.post('/webhook', async(req,res)=>{
   res.sendStatus(200);
   // V364.85 SINGLE-FLIGHT + IDEMPOTENCY: Meta retries the same webhook. Without this, one user message ran twice -> double reply + double reminder + loop feeling.
@@ -3736,13 +3735,11 @@ app.post('/webhook', async(req,res)=>{
     if(!msg) return;
     const uid = msg.from;
     try{ remLongReset(uid); }catch(e){} // REMLIMIT-1: customer wrote -> long-reminder count starts again
-    try{ globalThis.__templatePaused && globalThis.__templatePaused.delete(String(uid)); if(redisReady && redis) redis.srem('template_reminder_paused', String(uid)).catch(()=>{}); }catch(e){} // V364.138: user replied -> Template Reminder pause ends
-    // V364.134 FIX: customer push moved AFTER incomingPhoneId (was TDZ error here, customer msgs never saved)
+    try{ teamInboxPush(uid, 'customer', (msg.text?.body||msg.button?.payload||msg.interactive?.button_reply?.title||msg.interactive?.list_reply?.title||msg.type||'message'), 'IN', incomingPhoneId); }catch(e){}
     // V340: If team took over, Maya stays silent - team replies from Inbox
     if(globalThis.__teamPaused && globalThis.__teamPaused.has(String(uid))){ try{ await saveToSheet('System_Logs',[getISTTime(),String(uid),'ml','V340 Team Paused','Maya paused - team handling','Paused',HELP_ADMIN,'V340 Paused',''],false); }catch(e){} return; }
     let state = await getState(uid); // V294: declare state FIRST - V285-V293 blocks above use state, a later 'let state' caused TDZ crash at 2857
     const incomingPhoneId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID; try{ if(uid && incomingPhoneId) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){}
-    try{ const _ct = msg.text?.body || msg.button?.payload || msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || (msg.type==='audio' ? '[Voice message]' : msg.type==='image' ? '[Image]' : msg.type==='video' ? '[Video]' : msg.type==='document' ? '[Document]' : '['+String(msg.type||'message')+']'); teamInboxPush(uid, 'customer', _ct, 'IN', incomingPhoneId); }catch(e){}
     const txt = msg.text?.body||'';
     let btnId = msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
     // ===== V364.85 EDIT 2 - FREE-TEXT + BUTTON STOP = TOP PRIORITY, ALL MESSAGE FORMS =====
@@ -3770,10 +3767,12 @@ app.post('/webhook', async(req,res)=>{
         return;
       }
     }catch(_){}
-
-
-
-    
+    // ===== V364.136 A-DOUBT buttons - Opportunity fee doubt step ONLY =====
+    if(btnId==='A_DOUBT_UNDERSTOOD'){ await setState(uid, {...state, aDoubtDone:true, phoneId: incomingPhoneId}); await aDoubtSendFee(uid, {...state, aDoubtDone:true}, incomingPhoneId); return; }
+    if(btnId==='A_DOUBT_MORE'){ await sendWithDelay(textMessage(uid, state.lang==='ml' ? `Please tell your doubt here 😊 I will answer from Tender + Annexure B only.` : state.lang==='hi' ? `Apna doubt yahan likhein 😊 Main Tender + Annexure B se hi jawab doonga.` : `Please tell your doubt here 😊 I will answer from Tender + Annexure B only.`, incomingPhoneId)); await setState(uid, {...state, lastStep:'V364.136 - Doubt Step - Waiting Input', phoneId: incomingPhoneId}); return; }
+    // ===== V364.136 A-DOUBT: store off-button question - TEXT ONLY HERE. VOICE is handled separately in V364.136 A-DOUBT VOICE hook after V268 transcription (uses transcribed text), not here. =====, do NOT answer details, return to SAME step =====
+    try{ const _isDataStep136 = /name|mobile|district|area|lead|final|pay|otp|email|address|pincode|pin\s*code|aadhar|aadhaar|phone|contact|detail|dob|date of birth|village|place|location/i.test(String(state.lastStep||''));
+      const _isFreeText136 = !!txt && !btnId && msg.type==='text' && state.lang && !state.driverFlow && !_isDataStep136; if(_isFreeText136){ const _kind136 = aDoubtClassify(txt); if(_kind136 && _kind136!=='STOP'){ aDoubtStore(uid, _kind136, txt); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _kind136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } if(_kind136==='' && state.lastStep && !/^(hi|hello|ok|yes|no)$/i.test(String(txt||'').trim())){ aDoubtStore(uid, 'DOUBT', txt); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, 'DOUBT'), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
     // ===== REMTIME-1: CUSTOMER RETURNS AFTER THE 24H FINAL (auto-fired) =====
     // Un-fire him, welcome back, resume his LAST step, and restart real-time monitoring. A tapped button just continues normally.
     try{
@@ -3968,75 +3967,6 @@ app.post('/webhook', async(req,res)=>{
         await setState(uid,{...state, lang:_lang44, lastStep:'V364.85 - Not Interested - Stopped', stopped:true, phoneId: incomingPhoneId});
         await sendWithDelay(textMessage(uid, v364_4_stopText(_lang44), incomingPhoneId));
         return;
-      }
-    }catch(_){}
-
-    // ===== V364.137 DRIVER APP LINK - ALL STEPS, COMPANY + FRANCHISEE, ALL LANGUAGES =====
-    // Bug seen 2026-12-03, user 919061009003: customer typed 'ഡ്രൈവർ ആപ്പ് link തരിക' inside Opportunity Finalization.
-    // Old code: V302 classified driver/app/link as OFF-TOPIC (not in its on-topic list) -> echoed the request, repeated Step 3 of 6 Balance Steps, never gave the link.
-    // Rule (same as language fix): a DIRECT request is NEVER off-topic. Serve it first, then the step continues.
-    // Placement: BEFORE every router / V302 / V301, so NO step (Language, Company Video, Capacity, Opportunity Video, Benefits, Support, Requirements, Corp Check, Pay Token, Details, Services, Driver flow) can swallow it.
-    // Company vs franchisee: DRIVER_PLAY_STORE is one global link, no phone-specific logic - works for both inboxes.
-    // Language: reply in saved state.lang (ml/hi/en). Do NOT re-detect language from this message - it may be Manglish/Malayalam mix.
-    try{
-      if(!btnId && msg.type==='text' && txt && String(txt).trim()){
-        const _dl = String(txt).toLowerCase();
-        const _dlRaw = String(txt);
-        const _wantsDriverLink =
-          /driver.*(app|link)|\bdriver\b.*\blink\b/.test(_dl) ||
-          /ഡ്രൈവർ.*(ആപ്പ്|ലിങ്ക്)|ഡ്രൈവർ.*link/.test(_dlRaw) ||
-          /driver.*app.*(tharika|tharuka|tharu|tharumo|venam|venda|thada|kitt|paray)/.test(_dl) ||
-          /driver.*app/.test(_dl) ||
-          /\bdriver\b/.test(_dl) && /\blink\b/.test(_dl);
-        if(_wantsDriverLink){
-          const _dlLang = state.lang || 'ml';
-          const _dlMsg = _dlLang==='ml'
-            ? `👍 ശരി, ഡ്രൈവർ ആപ്പ് ലിങ്ക് ഇതാ. 🙏\n\n👇 താഴെ \"Download app\" ബട്ടൺ അമർത്തി ആപ്പ് ഡൗൺലോഡ് ചെയ്യൂ.\n\nഡൗൺലോഡ് കഴിഞ്ഞ് പറയൂ, അടുത്ത step-ൽ ഞാൻ സഹായിക്കാം. 😊`
-            : _dlLang==='hi'
-            ? `👍 ठीक है, ड्राइवर ऐप लिंक ये रहा। 🙏\n\n👇 नीचे \"Download app\" बटन दबाकर ऐप डाउनलोड करें।\n\nडाउनलोड के बाद बताइए, अगले step में मैं मदद करूँगा। 😊`
-            : `👍 Okay, here is the driver app link. 🙏\n\n👇 Tap the \"Download app\" button below to download the app.\n\nTell me after downloading, I will help with the next step. 😊`;
-          // KEEP same step - do NOT reset, do NOT repeat Balance Steps, do NOT change lastStep.
-          await setState(uid,{...state, lang:_dlLang, lastStep: state.lastStep || 'V364.137 - Driver Link Given', phoneId: incomingPhoneId});
-          await sendWithDelay(singleCta(uid, _dlMsg, {title:'Download app', url:DRIVER_PLAY_STORE}, incomingPhoneId));
-          await saveToSheet('System_Logs',[nowIso,uid,_dlLang,'V364.137 Driver Link '+incomingPhoneId,'Driver app link given (all-steps intercept): '+String(txt||'').slice(0,80),'V364.137',HELP_ADMIN,'V364.137 DriverLink',''],false);
-          return;
-        }
-      }
-    }catch(_){}
-
-    // ===== V364.135 LANG-CHANGE - BEFORE AI ROUTER =====
-    // User typed 'Details malayalam' / 'in malayalam' / 'malayalam please' in English letters.
-    // Old code: detector returned 'en' and router overwrote state.lang to 'en', so Maya stayed in English.
-    // Fix: language word = explicit language change. Switch state.lang, confirm IN the new language, return. Next message continues in new language.
-    try{
-      if(!btnId && msg.type==='text' && txt && String(txt).trim()){
-        const _ll = String(txt).toLowerCase().trim();
-        let _newLang = null;
-        if(/\bmalayalam\b|malayalathil|malayalam\s*il/.test(_ll)) _newLang = 'ml';
-        else if(/\bhindi\b|hindiyil|hindi\s*me/.test(_ll)) _newLang = 'hi';
-        else if(/^\s*english\s*(please)?\s*[.!]*$/.test(_ll) || /\bin\s*english\b/.test(_ll)) _newLang = 'en';
-        if(_newLang && _newLang !== state.lang){
-          await setState(uid,{...state, lang:_newLang, lastStep:'V364.135 - Lang Changed to '+_newLang, phoneId: incomingPhoneId});
-          const _lm = _newLang==='ml'
-            ? `🙏 ശരി, ഇനി മലയാളത്തിൽ പറയാം. 😊\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത്? ബിസിനസ്സ് അവസരമാണോ, സേവനമാണോ?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:`
-            : _newLang==='hi'
-            ? `🙏 ठीक है, अब हिंदी में बात करते हैं। 😊\n\nआपको क्या चाहिए? बिज़नेस अवसर या सेवा?\n\n👇 नीचे एक पर क्लिक करें:`
-            : `🙏 Okay, switching to English. 😊\n\nWhat do you need? Business Opportunity or a Service?\n\n👇 Tap one below:`;
-          const _lb = _newLang==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _newLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities';
-          const _ls = _newLang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _newLang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
-          await sendWithDelay(interactiveButton(uid,_lm,[{id:'AI_BUSINESS',title:_lb},{id:'AI_SERVICES',title:_ls}], incomingPhoneId));
-          return;
-        }
-        // Same language re-stated ('Details malayalam' while already ml, or 'in malayalam' while already ml): do NOT fall through to English router. Confirm in Malayalam and keep step.
-        if(_newLang && _newLang === state.lang && /details|detail|vivaram|vivarangal/.test(_ll)){
-          const _dm = state.lang==='ml'
-            ? `🙏 ശരി, മലയാളത്തിൽ തന്നെ വിശദാംശങ്ങൾ പറയാം. 😊\n\nഏത് അവസരത്തിന്റെ വിശദാംശമാണ് വേണ്ടത്? ബിസിനസ്സ് അവസരമാണോ, സേവനമാണോ?`
-            : state.lang==='hi'
-            ? `🙏 ठीक है, हिंदी में ही details बताता हूँ। 😊\n\nकिस अवसर की details चाहिए? बिज़नेस अवसर या सेवा?`
-            : `🙏 Okay, I will explain the details in English. 😊\n\nWhich details do you want? Business Opportunity or a Service?`;
-          await sendWithDelay(textMessage(uid,_dm, incomingPhoneId));
-          return;
-        }
       }
     }catch(_){}
 
@@ -4366,7 +4296,7 @@ app.post('/webhook', async(req,res)=>{
     // V307 FIXED TERMS & CONDITIONS: ONCE LANGUAGE SELECTED, ALL CHATS DRAFT IN THAT LANGUAGE. NO SWITCH AFTER.
     // If selected = Malayalam, ALL drafts after = Malayalam script ONLY (except brand names Bizmapia/Taxi/App). No English sentences, no English bring-back, no English buttons.
     // This overrides ALL later detection: V291/V293/AI-router/detectUserLanguage are all ignored once lang is set.
-    // V364.136 ONE RULE: This block must NOT block an explicit switch. Content words are ignored (lang stays). Explicit switch requests are handled by V305/V306 below and DO switch.
+    // If user asks "need english" after Malayalam selected, Maya replies IN MALAYALAM: "Language fixed to Malayalam as per terms, cannot change in this chat."
     try{
       if(state.lang){
         lang = state.lang;
@@ -4399,11 +4329,11 @@ app.post('/webhook', async(req,res)=>{
           const _mlW=['enthanu','enth','ariyam','venam','kandu','manasilayi','evide','engane']; if(_mlW.some(w=>_low5.includes(w))) _want='ml'; else _want='en';
         }
       }
-      // V364.136 ONE RULE: NO freeze. Explicit switch request switches even if lang is already set. Content words never reach here (_want is only set by explicit phrases above).
-      // V364.136: freeze line removed - see comment above.
+      // V307 FIXED TERMS: Once language is selected, it is FROZEN. Even explicit 'need english/hindi' does NOT switch if lang is already set. Only first selection sets it.
+      if(state.lang){ _want=null; }
       if(_want && _want!==state.lang){
         const _prev = state.lang||'none'; state.lang=_want; lang=_want;
-        console.log(`V364.136 LANG SWITCH ${_prev} -> ${_want}`);
+        console.log(`V316 LANGUAGE FROZEN - switch ignored ${_prev} -> ${_want} (kept ${_prev}): "${String(txt||'').slice(0,40)}"`);
         try{ await setState(uid, {...state, lang:_want, lastStep: state.lastStep||'Language Switched'}); }catch(_){}
         // Reply in NEW language confirming switch + bring back to current step (do not restart)
         const _step5 = state.lastStep||'';
@@ -4451,8 +4381,8 @@ app.post('/webhook', async(req,res)=>{
       if(/need\s+malayalam|malayalam\s+please|change.*malayalam|malayalathil/.test(_low6)) _want6='ml';
       else if(/need\s+english|english\s+please|change.*english/.test(_low6)) _want6='en';
       else if(/need\s+hindi|hindi\s+please|change.*hindi|hindi\s+me/.test(_low6)) _want6='hi';
-      // V364.136 ONE RULE: NO freeze. Explicit switch request switches even if lang is already set.
-      // V364.136: freeze line removed - see comment above.
+      // V307 FIXED TERMS: Frozen after selection. No switch, even on explicit request. If lang=ml, ALL chats stay ml.
+      if(state.lang){ _want6=null; }
       if(_want6 && _want6!==state.lang){ state.lang=_want6; lang=_want6; try{ await setState(uid, {...state, lang:_want6}); }catch(_){} console.log(`V307 first selection ${_want6}`); }
       else if(state.lang){ lang=state.lang; /* LOCKED - do NOT touch lang from content */ }
     }catch(_){}
@@ -4567,15 +4497,13 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         if(!transcribed){
           // V364.85: Voice not understood -> "not understanding through voice, type it here I will explain".
           // 1st time: that line + Business / Services choice. 2nd+ time: same line + contact team via Call button (number ONLY in button, never digits in body).
-          // V364.135 VOICE: use SAVED state.lang (never re-detect from voice - there is no text to detect from). Old fallback said 'not understanding' in English because state.lang had been overwritten to 'en' by the language bug above.
-          const vl = state.lang || 'ml';
+          const vl = state.lang || 'en';
           const _vc = (Number(state.voiceFailCount||0)+1);
-          // V364.135 VOICE: transcription failed (no transcript from Gemini) - do NOT say 'not understanding'. Voice WAS heard, keep same step, ask for one typed line IN the saved language.
           const _say46 = vl==='ml'
-            ? `🎙️ Voice kettu. 🙏\n\nVoice clear aayittilla, athukondu oru varil type cheythu parayaamo - Business opportunity aano, service aano?`
+            ? `🎙️ വോയ്സിലൂടെ നിങ്ങളുടെ requirement മനസ്സിലായില്ല. ഇവിടെ ടൈപ്പ് ചെയ്ത് പറയൂ, ഞാൻ explain ചെയ്യാം. 🙏`
             : vl==='hi'
-            ? `🎙️ Voice sun liya. 🙏\n\nVoice saaf nahi tha, ek line me type karke batayein - Business opportunity ya service?`
-            : `🎙️ Voice heard. 🙏\n\nVoice was not clear, please type in one line - Business opportunity or service?`;
+            ? `🎙️ Voice se aapki requirement samajh nahi aayi. Yahan type karke batayein, main explain kar dunga. 🙏`
+            : `🎙️ Not understanding your requirement through voice. Type it here, I will explain. 🙏`;
           if(_vc>=2){
             const _team46 = vl==='ml'
               ? `📞 വോയ്സ് വീണ്ടും മനസ്സിലായില്ല. Team-നോട് നേരിട്ട് സംസാരിക്കൂ. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👇 താഴെ Call button ക്ലിക്ക് ചെയ്യൂ:`
@@ -4595,6 +4523,8 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         // Voice becomes text - fall through to same AI router below with transcribed text
         txt = transcribed; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
         await saveToSheet('System_Logs',[nowIso,uid,state.lang||'en','V268 Voice '+incomingPhoneId,'Voice transcribed: '+transcribed,'V268',HELP_ADMIN,'V268 Voice',''],false);
+        // ===== V364.136 A-DOUBT VOICE: transcribed voice treated as text, classified doubts only =====
+        try{ const _isDataStep136v = /name|mobile|district|area|lead|final|pay|otp|email|address|pincode|pin\s*code|aadhar|aadhaar|phone|contact|detail|dob|date of birth|village|place|location/i.test(String(state.lastStep||'')); if(state.lang && !state.driverFlow && !_isDataStep136v){ const _vk136 = aDoubtClassify(transcribed); if(_vk136 && _vk136!=='STOP'){ aDoubtStore(uid, _vk136, transcribed); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _vk136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
       }catch(e){ console.log('V268 voice fail', e.message); }
     }
     if(btnId && btnId.startsWith('LANG_')){
@@ -5668,7 +5598,9 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
       await saveToSheet('Franchise_Funnel', [nowIso, uid, lang, 'Business Opportunity '+incomingPhoneId, `Corp Check ${btnId} Fee ${fee}L ${franchiseName}`, 'Clicked', HELP_MARKETING, state.lastStep, `Fee:${fee}L`], true);
       scheduleReminder(uid,'install:OPP_CORPCHECK:1',lang,1*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_CORPCHECK:12',lang,12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_CORPCHECK:24',lang,24*60*60*1000, incomingPhoneId); return; 
     }
-    if(btnId==='READY_15L'){ 
+    if(btnId==='READY_15L'){
+      if(!state.aDoubtDone){ await setState(uid, {...state, aDoubtPendingFee:'READY_15L', phoneId: incomingPhoneId}); await aDoubtAsk(uid, {...state, aDoubtPendingFee:'READY_15L'}, incomingPhoneId); return; }
+
       const fee = state.fee || 15; 
       state.lastStep=`Pay Reg Fee Rs${getTokenFee(state.sub)} - ${fee}L`; 
       await setState(uid,state); 
@@ -5690,7 +5622,9 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
         emiButtons = [{id:'EMI_5',title: lang==='ml' ? 'EMI 5 മാസം' : lang==='hi' ? 'EMI 5 महीने' : 'EMI 5 Months'},{id:'EMI_9',title: lang==='ml' ? 'EMI 9 മാസം' : lang==='hi' ? 'EMI 9 महीने' : 'EMI 9 Months'}];
       }
       await sendWithDelay(interactiveButton(uid,emiText + "\n\nPlease select any one from below:-",emiButtons, incomingPhoneId)); await saveToSheet('Franchise_Funnel', [nowIso, uid, lang, 'Business Opportunity '+incomingPhoneId, `EMI Options Fee ${fee}L`, 'Clicked', HELP_MARKETING, state.lastStep, `Fee:${fee}L`], true); scheduleReminder(uid,'install:OPP_EMI:1',lang,1*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_EMI:12',lang,12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_EMI:24',lang,24*60*60*1000, incomingPhoneId); return; }
-    if(btnId==='EMI_10'||btnId==='EMI_20'||btnId==='EMI_5'||btnId==='EMI_9'){ 
+    if(btnId==='EMI_10'||btnId==='EMI_20'||btnId==='EMI_5'||btnId==='EMI_9'){
+      if(!state.aDoubtDone){ await setState(uid, {...state, aDoubtPendingFee:btnId, phoneId: incomingPhoneId}); await aDoubtAsk(uid, {...state, aDoubtPendingFee:btnId}, incomingPhoneId); return; }
+
       const fee = state.fee || 15; 
       state.lastStep='✅ EMI Selected '+btnId+` - ${fee}L`; 
       await setState(uid,state); 
@@ -6629,10 +6563,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.132', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.139', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.132', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.139', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -6660,27 +6594,26 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.132 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
+    res.json({version: 'V364.139 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.132', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.132', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.132', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.132', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.139', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.139', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.139', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.139', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
-app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.132 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/team-inbox', async(req,res)=>{ try{ const _filter = String(req.query.number||req.query.botPhoneId||''); res.json({ok:true, live:true, version:'V364.139 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, chats: teamInboxChats(_filter||null), total: globalThis.__teamInboxLog.length}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', String(req.body.botPhoneId||req.body.number||'')); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = String(req.body.botPhoneId||req.body.number||'') || (globalThis.__phoneIdByUid.get(phone)||'') || PHONE_NUMBER_ID; teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.132', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.139', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
   // POST /team-inbox/template-reminder {phone, lang?, phoneId?}
   app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
     const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'});
-    try{ clearReminders(phone); globalThis.__templatePaused = globalThis.__templatePaused || new Set(); globalThis.__templatePaused.add(String(phone)); if(redisReady && redis) redis.sadd('template_reminder_paused', String(phone)).catch(()=>{}); }catch(e){} // V364.138: Template Reminder -> clear pending + pause all reminders until user replies
     const st=await getState(phone); const L2=String(req.body.lang||st?.lang||'en');
     const pid=String(req.body.phoneId||req.body.botPhoneId||st?.phoneId||''); const step=String(st?.lastStep||'last step');
     const msg = L2==='ml' ? `ഹലോ 😊 ഓർമ്മപ്പെടുത്തൽ — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്:\n\n**${step}**\n\n👇 തുടരാൻ Continue ക്ലിക്ക് ചെയ്യൂ, നിർത്താൻ Stop:` : L2==='hi' ? `हैलो 😊 याद — आप यहाँ रुके थे:\n\n**${step}**\n\n👇 जारी रखने के लिए Continue, रोकने के लिए Stop:` : `Hello 😊 Reminder — you stopped at:\n\n**${step}**\n\n👇 Tap Continue to continue, Stop to stop:`;
@@ -6699,7 +6632,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.132', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.132';
+const V364_VERSION = 'V364.139';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -6721,7 +6654,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.132', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.139', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -6730,7 +6663,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.132', checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.132', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.139', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -6753,7 +6686,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.133 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.139 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
