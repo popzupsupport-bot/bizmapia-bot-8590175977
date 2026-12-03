@@ -3967,6 +3967,39 @@ app.post('/webhook', async(req,res)=>{
       }
     }catch(_){}
 
+    // ===== V364.137 DRIVER APP LINK - ALL STEPS, COMPANY + FRANCHISEE, ALL LANGUAGES =====
+    // Bug seen 2026-12-03, user 919061009003: customer typed 'ഡ്രൈവർ ആപ്പ് link തരിക' inside Opportunity Finalization.
+    // Old code: V302 classified driver/app/link as OFF-TOPIC (not in its on-topic list) -> echoed the request, repeated Step 3 of 6 Balance Steps, never gave the link.
+    // Rule (same as language fix): a DIRECT request is NEVER off-topic. Serve it first, then the step continues.
+    // Placement: BEFORE every router / V302 / V301, so NO step (Language, Company Video, Capacity, Opportunity Video, Benefits, Support, Requirements, Corp Check, Pay Token, Details, Services, Driver flow) can swallow it.
+    // Company vs franchisee: DRIVER_PLAY_STORE is one global link, no phone-specific logic - works for both inboxes.
+    // Language: reply in saved state.lang (ml/hi/en). Do NOT re-detect language from this message - it may be Manglish/Malayalam mix.
+    try{
+      if(!btnId && msg.type==='text' && txt && String(txt).trim()){
+        const _dl = String(txt).toLowerCase();
+        const _dlRaw = String(txt);
+        const _wantsDriverLink =
+          /driver.*(app|link)|\bdriver\b.*\blink\b/.test(_dl) ||
+          /ഡ്രൈവർ.*(ആപ്പ്|ലിങ്ക്)|ഡ്രൈവർ.*link/.test(_dlRaw) ||
+          /driver.*app.*(tharika|tharuka|tharu|tharumo|venam|venda|thada|kitt|paray)/.test(_dl) ||
+          /driver.*app/.test(_dl) ||
+          /\bdriver\b/.test(_dl) && /\blink\b/.test(_dl);
+        if(_wantsDriverLink){
+          const _dlLang = state.lang || 'ml';
+          const _dlMsg = _dlLang==='ml'
+            ? `👍 ശരി, ഡ്രൈവർ ആപ്പ് ലിങ്ക് ഇതാ. 🙏\n\n👇 താഴെ \"Download app\" ബട്ടൺ അമർത്തി ആപ്പ് ഡൗൺലോഡ് ചെയ്യൂ.\n\nഡൗൺലോഡ് കഴിഞ്ഞ് പറയൂ, അടുത്ത step-ൽ ഞാൻ സഹായിക്കാം. 😊`
+            : _dlLang==='hi'
+            ? `👍 ठीक है, ड्राइवर ऐप लिंक ये रहा। 🙏\n\n👇 नीचे \"Download app\" बटन दबाकर ऐप डाउनलोड करें।\n\nडाउनलोड के बाद बताइए, अगले step में मैं मदद करूँगा। 😊`
+            : `👍 Okay, here is the driver app link. 🙏\n\n👇 Tap the \"Download app\" button below to download the app.\n\nTell me after downloading, I will help with the next step. 😊`;
+          // KEEP same step - do NOT reset, do NOT repeat Balance Steps, do NOT change lastStep.
+          await setState(uid,{...state, lang:_dlLang, lastStep: state.lastStep || 'V364.137 - Driver Link Given', phoneId: incomingPhoneId});
+          await sendWithDelay(singleCta(uid, _dlMsg, {title:'Download app', url:DRIVER_PLAY_STORE}, incomingPhoneId));
+          await saveToSheet('System_Logs',[nowIso,uid,_dlLang,'V364.137 Driver Link '+incomingPhoneId,'Driver app link given (all-steps intercept): '+String(txt||'').slice(0,80),'V364.137',HELP_ADMIN,'V364.137 DriverLink',''],false);
+          return;
+        }
+      }
+    }catch(_){}
+
     // ===== V364.135 LANG-CHANGE - BEFORE AI ROUTER =====
     // User typed 'Details malayalam' / 'in malayalam' / 'malayalam please' in English letters.
     // Old code: detector returned 'en' and router overwrote state.lang to 'en', so Maya stayed in English.
