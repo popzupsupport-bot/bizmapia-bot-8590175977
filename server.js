@@ -802,7 +802,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
 - If user already typed in Malayalam script -> still confirm once in ENGLISH: "Hello! I am Maya from Bizmapia. Which language shall we speak in?" and wait for tap. Do NOT reply in Malayalam before they tap.
 - If user already typed in English -> still confirm once in ENGLISH: "Shall we continue in English?" and wait for yes.
 - ONLY AFTER language confirmed, then ask intention (V260 rule). Intention question must be in the CONFIRMED language only, pure script.
-- V307 FIXED TERMS: NEVER switch language mid-chat. Once language is selected, it is FROZEN for the whole chat. Even if user says "English-il parayu" / "need english" after Malayalam selected, DO NOT switch. Reply in the LOCKED language that language is fixed as per terms, and continue the step in locked language.
+- V364.136 ONE RULE: Content words NEVER switch language. EXPLICIT switch request ALWAYS switches - 'need malayalam', 'malayalam please', 'change to malayalam', 'Details malayalam', 'in malayalam', 'need english', 'need hindi'. After switch, reply in the NEW language and continue the same step in the new language. Never say language is frozen.
 
 FIRST CHAT RULE - MOST IMPORTANT (V260 - AI MAYA, NOT BUTTON BOT):
 - When chat starts / after 1988 / after language select, DO NOT give Business / Services buttons immediately.
@@ -1833,9 +1833,9 @@ async function sendFiredWarning(uid, phoneId){
 
 // ===== V364 LANGUAGE LOCK + AI MEMORY + FREE-TEXT - LOCKED PDF =====
 function v364_lockedLang(state, incomingLang){
-  // If lang already locked, NEVER switch, even if user types other language.
-  if(state && state.lang) return state.lang;
-  return incomingLang || state?.lang || 'ml';
+  // V364.136 ONE RULE: explicit incoming language wins (switch). Content words must never be passed here as incomingLang - caller must only pass explicit switch requests. (Dead code: function is defined but never called - kept for safety, aligned to one rule.)
+  if(incomingLang) return incomingLang; // explicit switch wins
+  return state?.lang || 'ml';
 }
 function v364_saveMemory(state, patch){
   // AI MEMORY: catch out-of-order info, never ask again. patch = {name, district, town, capacity, contact, level, service, agreementDate}
@@ -3367,6 +3367,10 @@ function v364_2_detectLang(txt, state){
   const s = String(txt||'');
   if(/[\u0D00-\u0D7F]/.test(s)) return 'ml';
   const low = s.toLowerCase();
+  // V364.135 LANG-REQUEST: 'Details malayalam' / 'in malayalam' / 'malayalam please' = user asking FOR Malayalam, not speaking English. Language word wins.
+  if(/\bmalayalam\b|malayalathil|malayalam\s*il|malayalathil\s*paray/.test(low)) return 'ml';
+  if(/\bhindi\b|hindiyil|hindi\s*me/.test(low)) return 'hi';
+  if(/\benglish\b|english\s*il|angrezi/.test(low)) return 'en';
   // Manglish markers -> Malayalam
   if(/\b(enth|entha|eppo|evide|engane|cheyy|venam|venda|illa|undu|aanu|alle|alle|nokk|paray|kitt|cheyyum|aano|alle)\b/.test(low)) return 'ml';
   // Pure English / Hindi roman -> en (Hindi handled by existing flow, keep en for router answers unless state is hi)
@@ -3442,6 +3446,10 @@ function v364_3_detectLang(txt, state){
   const s=String(txt||'');
   if(/[\u0D00-\u0D7F]/.test(s)) return 'ml';
   const low=s.toLowerCase();
+  // V364.135 LANG-REQUEST: same as v364_2 - language word wins.
+  if(/\bmalayalam\b|malayalathil|malayalam\s*il/.test(low)) return 'ml';
+  if(/\bhindi\b|hindiyil|hindi\s*me/.test(low)) return 'hi';
+  if(/\benglish\b/.test(low)) return 'en';
   if(/\b(enth|entha|eppo|evide|engane|cheyy|venam|venda|illa|undu|aanu|alle|paray|kitt|aano)\b/.test(low)) return 'ml';
   return 'en';
 }
@@ -3959,6 +3967,42 @@ app.post('/webhook', async(req,res)=>{
       }
     }catch(_){}
 
+    // ===== V364.135 LANG-CHANGE - BEFORE AI ROUTER =====
+    // User typed 'Details malayalam' / 'in malayalam' / 'malayalam please' in English letters.
+    // Old code: detector returned 'en' and router overwrote state.lang to 'en', so Maya stayed in English.
+    // Fix: language word = explicit language change. Switch state.lang, confirm IN the new language, return. Next message continues in new language.
+    try{
+      if(!btnId && msg.type==='text' && txt && String(txt).trim()){
+        const _ll = String(txt).toLowerCase().trim();
+        let _newLang = null;
+        if(/\bmalayalam\b|malayalathil|malayalam\s*il/.test(_ll)) _newLang = 'ml';
+        else if(/\bhindi\b|hindiyil|hindi\s*me/.test(_ll)) _newLang = 'hi';
+        else if(/^\s*english\s*(please)?\s*[.!]*$/.test(_ll) || /\bin\s*english\b/.test(_ll)) _newLang = 'en';
+        if(_newLang && _newLang !== state.lang){
+          await setState(uid,{...state, lang:_newLang, lastStep:'V364.135 - Lang Changed to '+_newLang, phoneId: incomingPhoneId});
+          const _lm = _newLang==='ml'
+            ? `🙏 ശരി, ഇനി മലയാളത്തിൽ പറയാം. 😊\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത്? ബിസിനസ്സ് അവസരമാണോ, സേവനമാണോ?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:`
+            : _newLang==='hi'
+            ? `🙏 ठीक है, अब हिंदी में बात करते हैं। 😊\n\nआपको क्या चाहिए? बिज़नेस अवसर या सेवा?\n\n👇 नीचे एक पर क्लिक करें:`
+            : `🙏 Okay, switching to English. 😊\n\nWhat do you need? Business Opportunity or a Service?\n\n👇 Tap one below:`;
+          const _lb = _newLang==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _newLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities';
+          const _ls = _newLang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _newLang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
+          await sendWithDelay(interactiveButton(uid,_lm,[{id:'AI_BUSINESS',title:_lb},{id:'AI_SERVICES',title:_ls}], incomingPhoneId));
+          return;
+        }
+        // Same language re-stated ('Details malayalam' while already ml, or 'in malayalam' while already ml): do NOT fall through to English router. Confirm in Malayalam and keep step.
+        if(_newLang && _newLang === state.lang && /details|detail|vivaram|vivarangal/.test(_ll)){
+          const _dm = state.lang==='ml'
+            ? `🙏 ശരി, മലയാളത്തിൽ തന്നെ വിശദാംശങ്ങൾ പറയാം. 😊\n\nഏത് അവസരത്തിന്റെ വിശദാംശമാണ് വേണ്ടത്? ബിസിനസ്സ് അവസരമാണോ, സേവനമാണോ?`
+            : state.lang==='hi'
+            ? `🙏 ठीक है, हिंदी में ही details बताता हूँ। 😊\n\nकिस अवसर की details चाहिए? बिज़नेस अवसर या सेवा?`
+            : `🙏 Okay, I will explain the details in English. 😊\n\nWhich details do you want? Business Opportunity or a Service?`;
+          await sendWithDelay(textMessage(uid,_dm, incomingPhoneId));
+          return;
+        }
+      }
+    }catch(_){}
+
     // ===== V364.85 AI ROUTER - QUESTION -> MEMORY ANSWER - BEFORE V320 / STEPS =====
     // Runs for text only, not buttons. If user asks Trust / Opportunity-works / gives capacity, answer from memory here and RETURN. Never fall through to Welcome.
     try{
@@ -4285,7 +4329,7 @@ app.post('/webhook', async(req,res)=>{
     // V307 FIXED TERMS & CONDITIONS: ONCE LANGUAGE SELECTED, ALL CHATS DRAFT IN THAT LANGUAGE. NO SWITCH AFTER.
     // If selected = Malayalam, ALL drafts after = Malayalam script ONLY (except brand names Bizmapia/Taxi/App). No English sentences, no English bring-back, no English buttons.
     // This overrides ALL later detection: V291/V293/AI-router/detectUserLanguage are all ignored once lang is set.
-    // If user asks "need english" after Malayalam selected, Maya replies IN MALAYALAM: "Language fixed to Malayalam as per terms, cannot change in this chat."
+    // V364.136 ONE RULE: This block must NOT block an explicit switch. Content words are ignored (lang stays). Explicit switch requests are handled by V305/V306 below and DO switch.
     try{
       if(state.lang){
         lang = state.lang;
@@ -4318,11 +4362,11 @@ app.post('/webhook', async(req,res)=>{
           const _mlW=['enthanu','enth','ariyam','venam','kandu','manasilayi','evide','engane']; if(_mlW.some(w=>_low5.includes(w))) _want='ml'; else _want='en';
         }
       }
-      // V307 FIXED TERMS: Once language is selected, it is FROZEN. Even explicit 'need english/hindi' does NOT switch if lang is already set. Only first selection sets it.
-      if(state.lang){ _want=null; }
+      // V364.136 ONE RULE: NO freeze. Explicit switch request switches even if lang is already set. Content words never reach here (_want is only set by explicit phrases above).
+      // V364.136: freeze line removed - see comment above.
       if(_want && _want!==state.lang){
         const _prev = state.lang||'none'; state.lang=_want; lang=_want;
-        console.log(`V316 LANGUAGE FROZEN - switch ignored ${_prev} -> ${_want} (kept ${_prev}): "${String(txt||'').slice(0,40)}"`);
+        console.log(`V364.136 LANG SWITCH ${_prev} -> ${_want}`);
         try{ await setState(uid, {...state, lang:_want, lastStep: state.lastStep||'Language Switched'}); }catch(_){}
         // Reply in NEW language confirming switch + bring back to current step (do not restart)
         const _step5 = state.lastStep||'';
@@ -4370,8 +4414,8 @@ app.post('/webhook', async(req,res)=>{
       if(/need\s+malayalam|malayalam\s+please|change.*malayalam|malayalathil/.test(_low6)) _want6='ml';
       else if(/need\s+english|english\s+please|change.*english/.test(_low6)) _want6='en';
       else if(/need\s+hindi|hindi\s+please|change.*hindi|hindi\s+me/.test(_low6)) _want6='hi';
-      // V307 FIXED TERMS: Frozen after selection. No switch, even on explicit request. If lang=ml, ALL chats stay ml.
-      if(state.lang){ _want6=null; }
+      // V364.136 ONE RULE: NO freeze. Explicit switch request switches even if lang is already set.
+      // V364.136: freeze line removed - see comment above.
       if(_want6 && _want6!==state.lang){ state.lang=_want6; lang=_want6; try{ await setState(uid, {...state, lang:_want6}); }catch(_){} console.log(`V307 first selection ${_want6}`); }
       else if(state.lang){ lang=state.lang; /* LOCKED - do NOT touch lang from content */ }
     }catch(_){}
@@ -4486,13 +4530,15 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         if(!transcribed){
           // V364.85: Voice not understood -> "not understanding through voice, type it here I will explain".
           // 1st time: that line + Business / Services choice. 2nd+ time: same line + contact team via Call button (number ONLY in button, never digits in body).
-          const vl = state.lang || 'en';
+          // V364.135 VOICE: use SAVED state.lang (never re-detect from voice - there is no text to detect from). Old fallback said 'not understanding' in English because state.lang had been overwritten to 'en' by the language bug above.
+          const vl = state.lang || 'ml';
           const _vc = (Number(state.voiceFailCount||0)+1);
+          // V364.135 VOICE: transcription failed (no transcript from Gemini) - do NOT say 'not understanding'. Voice WAS heard, keep same step, ask for one typed line IN the saved language.
           const _say46 = vl==='ml'
-            ? `🎙️ വോയ്സിലൂടെ നിങ്ങളുടെ requirement മനസ്സിലായില്ല. ഇവിടെ ടൈപ്പ് ചെയ്ത് പറയൂ, ഞാൻ explain ചെയ്യാം. 🙏`
+            ? `🎙️ Voice kettu. 🙏\n\nVoice clear aayittilla, athukondu oru varil type cheythu parayaamo - Business opportunity aano, service aano?`
             : vl==='hi'
-            ? `🎙️ Voice se aapki requirement samajh nahi aayi. Yahan type karke batayein, main explain kar dunga. 🙏`
-            : `🎙️ Not understanding your requirement through voice. Type it here, I will explain. 🙏`;
+            ? `🎙️ Voice sun liya. 🙏\n\nVoice saaf nahi tha, ek line me type karke batayein - Business opportunity ya service?`
+            : `🎙️ Voice heard. 🙏\n\nVoice was not clear, please type in one line - Business opportunity or service?`;
           if(_vc>=2){
             const _team46 = vl==='ml'
               ? `📞 വോയ്സ് വീണ്ടും മനസ്സിലായില്ല. Team-നോട് നേരിട്ട് സംസാരിക്കൂ. Calling time: Monday to Saturday, 11 AM - 3 PM.\n\n👇 താഴെ Call button ക്ലിക്ക് ചെയ്യൂ:`
