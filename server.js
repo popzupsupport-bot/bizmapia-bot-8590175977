@@ -1,3 +1,4 @@
+// V364.170 - ONLY 5 FIXES FROM 04/12 AUDIT, NOTHING ELSE.
 // V364.121 - Built from V364.121 - DELETE BLOCKING GENERIC SVC_ HANDLER ONLY (V257 svcFixed). Finalized L-flow SVC_ handler (V364.76 old file) now runs for franchisee + company services. NOTHING ELSE.
 // FIX: restoreRemindersFromRedis now skips any non-idle reminder >5 min overdue (delete, never re-fire). Before: overdue install: reminders fired 5 seconds after every boot (the 'restored 5 reminders' line). maya_idle was already never restored. All other V364.114 logic unchanged.
 // FIX: (1) GEN ping-pong loop killed - GEN_ARE_YOU_THERE no longer arms GEN_BUSY_CHECK, and scheduleReminder refuses GEN_BUSY_CHECK entirely.
@@ -4193,6 +4194,31 @@ app.post('/webhook', async(req,res)=>{
       }
     }catch(_){}
 
+    // ===== V364.170 FIX 1 - KANDU BEFORE DOUBT: typed kandu/kandhu/കണ്ടു = watched, even if lastStep has no Video. Never Annexure-B doubt for Kandu. =====
+    try{
+      const _kLow170 = String(txt||'').toLowerCase().trim();
+      const _isKandu170 = !btnId && !!state.lang && !state.driverFlow && msg.type==='text' && (_kLow170==='kandu' || _kLow170==='kandhu' || _kLow170==='കണ്ടു' || _kLow170.includes('kandu') || _kLow170.includes('kandhu') || _kLow170.includes('കണ്ടു'));
+      if(_isKandu170){
+        const _lsK170 = state.lastStep||'';
+        const _isCompanyK170 = _lsK170.includes('Company Video') || _lsK170.includes('V270 - Business Video') || _lsK170.includes('Business Video Sent') || _lsK170.includes('Company Video - Must Watch');
+        const _hasCapK170 = !!state.sub && (state.sub==='OPP_CENTER' || state.sub==='OPP_CORP' || state.sub==='OPP_DISTRICT' || state.sub==='OPP_MUNI');
+        if(_isCompanyK170 && !_hasCapK170){ btnId = 'COMPANY_WATCHED'; console.log('V364.170 Kandu -> COMPANY_WATCHED (before doubt)'); }
+        else { btnId = 'OPP_VIDEO_WATCHED'; console.log('V364.170 Kandu -> OPP_VIDEO_WATCHED ACK only (before doubt)'); }
+      }
+    }catch(_){}
+    // ===== V364.170 FIX 3 - DELIVERY PARTNER CONTINUE BEFORE DOUBT: typed/tapped Continue at Delivery Partner -> resend Delivery Partner step ONLY, never Business vs Services again. =====
+    try{
+      const _dpStep170 = /Delivery Partner/.test(String(state.lastStep||''));
+      const _isContinueTap170 = btnId==='GEN_CONTINUE' || btnId==='AI_STILL_HERE';
+      const _isContinueText170 = !btnId && msg.type==='text' && /^(ഉണ്ട്[,.\s]*തുടരാം|തുടരാം|തുടരൂ|തുടരട്ടെ|yes[,.\s]*continue|continue|thudaram|thudarum|thudaratt[ea])[\s.,!]*$/.test(String(txt||'').toLowerCase().trim());
+      if(_dpStep170 && (_isContinueTap170 || _isContinueText170) && state.lang && !state.driverFlow){
+        console.log('V364.170 Delivery Partner Continue -> resend Delivery Partner step only');
+        clearReminders(uid);
+        await setState(uid,{...state, lastStep: state.lastStep, phoneId: incomingPhoneId});
+        await repeatLastStep(uid, state, state.lang, incomingPhoneId);
+        return;
+      }
+    }catch(_){}
     // ===== V364.136 A-DOUBT buttons - Opportunity fee doubt step ONLY =====
     if(btnId==='A_DOUBT_UNDERSTOOD'){ await setState(uid, {...state, aDoubtDone:true, phoneId: incomingPhoneId}); await aDoubtSendFee(uid, {...state, aDoubtDone:true}, incomingPhoneId); return; }
     if(btnId==='A_DOUBT_MORE'){ await sendWithDelay(textMessage(uid, state.lang==='ml' ? `Please tell your doubt here 😊 I will answer from Tender + Annexure B only.` : state.lang==='hi' ? `Apna doubt yahan likhein 😊 Main Tender + Annexure B se hi jawab doonga.` : `Please tell your doubt here 😊 I will answer from Tender + Annexure B only.`, incomingPhoneId)); await setState(uid, {...state, lastStep:'V364.136 - Doubt Step - Waiting Input', phoneId: incomingPhoneId}); return; }
@@ -5233,6 +5259,20 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
     // V276 FIX: AI_BUSINESS must go DIRECT to Company Video, NOT to generic AI chat (that caused loop + More services in screenshot).
     if(btnId==='AI_BUSINESS'){
       const sl = state.lang || 'ml';
+      // V364.170 FIX 5: already watched - never resend Company Video, go to next step (Q1 / Benefits).
+      if(state.companyVideoWatched || state.oppVideoWatched){
+        clearReminders(uid);
+        if(state.oppVideoWatched){
+          state.lastStep='Benefits - After Video Watched'; state.videoWatched=true; state.phoneId=incomingPhoneId; await setState(uid,state);
+          const _ben170b = getBenText(state.sub, sl);
+          const _q170b = sl==='ml' ? `\n\n👋 ആനുകൂല്യങ്ങൾ വായിച്ചോ? മനസ്സിലായോ?\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: മനസ്സിലായെങ്കിൽ "ആനുകൂല്യം മനസ്സിലായി" ക്ലിക്ക് ചെയ്യുക:` : sl==='hi' ? `\n\n👋 लाभ पढ़े? समझ में आया?\n\n👉 अब क्या करें: समझ आया तो "लाभ समझा" पर क्लिक करें:` : `\n\n👋 Did you read Benefits? Understood?\n\n👉 👇 What to do now: If understood, click "Understood Benefit" below:`;
+          await sendWithDelay(interactiveButton(uid, oppProgress(sl,3)+'\n\n'+oppCongrats(sl,3)+'\n\n📄 3 Clicks — 1 of 3: Benefits\n\n'+_ben170b+_q170b, [{id:'UNDERSTOOD_BEN',title: sl==='ml' ? 'ആനുകൂല്യം മനസ്സിലായി' : sl==='hi' ? 'लाभ समझा' : 'Understood Benefit'},{id:'SKIP_3CLICKS',title: sl==='ml' ? '⏭️ Skip - അടുത്തത്' : sl==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], incomingPhoneId));
+        } else {
+          state.lastStep='Q1 - After Company Video'; state.phoneId=incomingPhoneId; await setState(uid,state);
+          await sendWithDelay(interactiveButton(uid, q1KnowText(sl), sl==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : sl==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
+        }
+        return;
+      }
       const sortMsg = sl==='ml' ? `👍 മനസ്സിലായി! ബിസിനസ് അവസരമാണ് വേണ്ടത്. 🙏\n\n🎥 വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.\n\n1. 📋 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം എന്തൊക്കെ സേവനങ്ങളാണ് നൽകുന്നത്.\n2. 🏢 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം ഏത് കമ്പനിയുടേതാണ്.\n\n💡 തുടങ്ങിയ വിവരങ്ങൾ മനസ്സിലാക്കൂ\n\n👇 വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:\n\nവീഡിയോ കണ്ട ശേഷം മറക്കാതെ "കണ്ടു" എന്ന് റിപ്ലൈ ചെയ്യൂ. ✅\n\nഅതിന് ശേഷം Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳` : sl==='hi' ? `👍 समझ गई! बिज़नेस अवसर चाहिए। 🙏\n\n🎥 *वीडियो देखें, कंपनी को समझें।*\n\nकंपनी क्या *उम्मीद* करती है, अवसर के लिए *Terms & Conditions* क्या हैं — _सब इसमें है।_\n\n👇 *इस अवसर का वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:*\n\nवीडियो देखने के बाद रिप्लाई करें।\n\nउसके बाद *Bizmapia से सही अवसर* चुनने में मैं मदद करूंगी। 🤝 ⏳` : `👍 Got it! You want Business Opportunity. 🙏\n\n🎥 *Watch the video, understand the company.*\n\nWhat the company *expects*, what are the *Terms & Conditions* to apply — _everything is in it._\n\n👇 *Click the button below to see video right now - See Video:*\n\nSee the video right now and reply after seeing it.\n\nAfter that I will help you choose the *right opportunity from Bizmapia.* 🤝 ⏳`;
       await setState(uid,{...state, lastStep:'V270 - Business Video Sent', aiMode:true, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}});
       await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId));
@@ -5298,10 +5338,11 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
     // ===== V316 VOICE - audio keeps same step, never restart =====
     if(msg.type==='audio' || msg.type==='voice' || msg.type==='ptt'){
       const slV = state.lang || 'ml';
-      const stepV = state.lastStep || 'AI Maya - Fresh';
-      const vMsg = slV==='ml' ? `🎤 വോയ്സ് കേട്ടു. 🙏\n\nനിങ്ങൾ ഇപ്പോൾ ഉള്ളത്: ${stepV}.\n\nഅതേ സ്റ്റെപ്പിൽ തന്നെ തുടരാം. ഒരു വരിയിൽ ടൈപ്പ് ചെയ്ത് പറയാമോ - ബിസിനസ് അവസരമാണോ, സേവനമാണോ?` : slV==='hi' ? `🎤 वॉयस सुनी। 🙏\n\nआप अभी यहाँ हैं: ${stepV}.\n\nइसी स्टेप से जारी रखते हैं। एक लाइन में टाइप करके बताएँगे - बिज़नेस अवसर है या सेवा?` : `🎤 Voice heard. 🙏\n\nYou are at: ${stepV}.\n\nWe continue from the same step. Can you type in one line - Business opportunity or service?`;
-      try{ await sendWithDelay(interactiveButton(uid, vMsg, mayaQuickButtons(slV, 'business'), incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, vMsg, incomingPhoneId)); }
-      await setState(uid,{...state, lang:slV, lastStep: stepV, aiMode:true});
+      // V364.170 FIX 4: never send lastStep / version / step name to customer. Voice reply = heard line + current step's question only.
+      const vAck170 = slV==='ml' ? `🎤 വോയ്സ് കേട്ടു. 🙏` : slV==='hi' ? `🎤 वॉयस सुनी। 🙏` : `🎤 Voice heard. 🙏`;
+      await setState(uid,{...state, lang:slV, aiMode:true});
+      try{ await sendWithDelay(textMessage(uid, vAck170, incomingPhoneId)); }catch(e){}
+      await repeatLastStep(uid, state, slV, incomingPhoneId);
       return;
     }
     const isFreeText = !!txt && !btnId && msg.type==='text';
@@ -5658,6 +5699,20 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       else if(btnId==='SVC_DELIVERY'){ await sendWithDelay(interactiveButton(uid, L.deliverySelected, L.deliveryButtons, incomingPhoneId)); }
       else if(btnId==='SVC_BOOKING'){ await sendWithDelay(interactiveButton(uid, L.bookingSelected, L.bookingButtons, incomingPhoneId)); }
       else       if(btnId==='SVC_OPP'){ 
+        // V364.170 FIX 5: already watched - never resend Company Video, go to next step (Q1 / Benefits).
+        if(state.companyVideoWatched || state.oppVideoWatched){
+          clearReminders(uid);
+          if(state.oppVideoWatched){
+            state.lastStep='Benefits - After Video Watched'; state.videoWatched=true; state.phoneId=incomingPhoneId; await setState(uid,state);
+            const _ben170 = getBenText(state.sub, lang);
+            const _q170 = lang==='ml' ? `\n\n👋 ആനുകൂല്യങ്ങൾ വായിച്ചോ? മനസ്സിലായോ?\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: മനസ്സിലായെങ്കിൽ "ആനുകൂല്യം മനസ്സിലായി" ക്ലിക്ക് ചെയ്യുക:` : lang==='hi' ? `\n\n👋 लाभ पढ़े? समझ में आया?\n\n👉 अब क्या करें: समझ आया तो "लाभ समझा" पर क्लिक करें:` : `\n\n👋 Did you read Benefits? Understood?\n\n👉 👇 What to do now: If understood, click "Understood Benefit" below:`;
+            await sendWithDelay(interactiveButton(uid, oppProgress(lang,3)+'\n\n'+oppCongrats(lang,3)+'\n\n📄 3 Clicks — 1 of 3: Benefits\n\n'+_ben170+_q170, [{id:'UNDERSTOOD_BEN',title: lang==='ml' ? 'ആനുകൂല്യം മനസ്സിലായി' : lang==='hi' ? 'लाभ समझा' : 'Understood Benefit'},{id:'SKIP_3CLICKS',title: lang==='ml' ? '⏭️ Skip - അടുത്തത്' : lang==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], incomingPhoneId));
+          } else {
+            state.lastStep='Q1 - After Company Video'; state.phoneId=incomingPhoneId; await setState(uid,state);
+            await sendWithDelay(interactiveButton(uid, q1KnowText(lang), lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
+          }
+          return;
+        }
         // V247: 2 messages - Company video + income level selection (user exact flow)
         // V247 STEP 1 EXACT - user exact matter. Body = roadmap + Step 1 + congrats + ONE what-to-do line + "കമ്പനിയെക്കുറിച്ച്..." line. NO raw link. [Watch Video] CTA carries inbuilt YouTube link. [I know skip] reply -> next step (COMPANY_KNOW handler).
         const step1Exact = lang==='ml'
@@ -5738,7 +5793,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
     }
     if(btnId==='COMPANY_WATCHED'){
       // V247: Company video watched -> now show Income Level (next step)
-      state.lastStep='Income Level - After Company Video Watched'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
+      state.lastStep='Income Level - After Company Video Watched'; state.companyVideoWatched=true; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const incomeMsg = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thanks for watching Company video!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
       state.lastStep='Q1 - After Company Video'; await setState(uid,state);
       const q1Msg = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\nനിങ്ങൾക്ക് ചേരുന്ന ശരിയായ അവസരം കണ്ടുപിടിക്കാൻ, നിങ്ങളുടെ ആവശ്യവും കഴിവും മനസ്സിലാക്കാനാണ് ഇത് ചോദിക്കുന്നത്.\n\n🏢 ബിസിനസ്സിനൊപ്പം — ഇപ്പോൾ നടത്തുന്ന ബിസിനസ്സിനൊപ്പം തുടങ്ങുന്നതിന്\n🚀 പുതുതായി തുടങ്ങാം — പുതിയ ബിസിനസ് തുടങ്ങാൻ പ്ലാൻ ചെയ്യുന്നു\n👀 വെറുതെ അന്വേഷണം — വെറുതെ വിവരങ്ങൾ അറിയാൻ വന്നതാണ്\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\nआपके लिए सही अवसर चुनने के लिए, आपकी ज़रूरत और क्षमता समझने के लिए यह पूछ रहे हैं।\n\n🏢 Business kar raha — अभी एक business चला रहे हैं\n🚀 Naya shuru karna — नया business शुरू करने की योजना है\n👀 Bas enquiry — सिर्फ जानकारी जानने आए हैं\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\nThis helps me understand your requirement and ability, so I can suggest the right opportunity for you.\n\n🏢 Running Business — you already run a business\n🚀 Start New — you plan to start a new business\n👀 Just Enquiry — you just came to know the details\n\n👇 Select one:`;
@@ -6617,9 +6672,10 @@ function v350DoubtAnswer(low, L){
         const _step = state.lastStep||'';
         _reply = _uLang==='ml' ? `👍 കിട്ടി! 😊\n\nഞാൻ ഇവിടെയുണ്ട്. ഇപ്പോൾ നമ്മൾ ഇവിടെയാണ്: *${v364_4_friendlyStep(_step)}*.\n\nതുടരട്ടെ? Business Opportunity ആണോ, സേവനമാണോ?` : _uLang==='hi' ? `👍 मिल गया! 😊\n\nमैं यहाँ हूँ। अभी हम यहाँ हैं: *${v364_4_friendlyStep(_step)}*।\n\nआगे बढ़ें? Business Opportunity या Service?` : `👍 Got it! 😊\n\nI am here. Right now we are at: *${v364_4_friendlyStep(_step)}*.\n\nShall we continue? Business Opportunity or a service?`;
       } else {
-        // General / off-topic / gibberish / anything else - acknowledge + bring back, never Sorry+Repeat, never old menu
-        const _echo = _rawU ? `“${_rawU.slice(0,60)}”` : '';
-        _reply = _uLang==='ml' ? `👍 മനസ്സിലായി! ${_echo} — ഞാൻ കേട്ടു. 😊\n\nഞാൻ *മായ* ആണ്, Bizmapia-യിൽ നിങ്ങളെ സഹായിക്കാനാണ് ഇവിടെ.\n\nഎന്താണ് വേണ്ടത്? 👇\n• Business Opportunity — വരുമാനം ഉണ്ടാക്കാൻ\n• സേവനം ഉപയോഗിക്കാൻ — Taxi / Directory / Delivery / Booking\n\nഒന്ന് തിരഞ്ഞെടുക്കൂ, ഞാൻ വഴി കാണിക്കാം.` : _uLang==='hi' ? `👍 समझ गई! ${_echo} — सुन लिया। 😊\n\nमैं *माया* हूँ, Bizmapia में आपकी मदद के लिए यहाँ हूँ।\n\nक्या चाहिए? 👇\n• Business Opportunity — कमाने के लिए\n• Service use करनी है — Taxi / Directory / Delivery / Booking\n\nएक चुनें, मैं रास्ता दिखाती हूँ।` : `👍 Got it! ${_echo} — heard you. 😊\n\nI am *Maya*, here to help you with Bizmapia.\n\nWhat do you need? 👇\n• Business Opportunity — to earn with us\n• Use a service — Taxi / Directory / Delivery / Booking\n\nPick one and I will guide you.`;
+        // V364.170 FIX 2: free text not understood -> resend ONLY current step's question + buttons, never jump to start menu.
+        await repeatExactLastStep(uid, state, _uLang, incomingPhoneId);
+        await saveToSheet('System_Logs',[nowIso,uid,_uLang,'V296 Universal '+incomingPhoneId,'Universal reply to: '+String(txt||msg.type||'').slice(0,80),'V296',HELP_ADMIN,'V296 Universal',''],false);
+        return;
       }
       // Save + send with 2 buttons only (never old 5-service mainMenu)
       const _h2 = state.aiHistory||[]; if(_rawU){ _h2.push({role:'user', text:_rawU.slice(0,300)}); _h2.push({role:'maya', text: String(_reply).slice(0,500)}); }
