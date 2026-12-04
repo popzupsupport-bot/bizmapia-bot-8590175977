@@ -1,4 +1,4 @@
-// V364.171 - ONLY 5 FIXES FROM 05/12 CHAT AUDIT, NOTHING ELSE.
+// V364.172 - ONLY 4 FIXES FROM 05/12 FULL RE-CHECK, NOTHING ELSE.
 // V364.121 - Built from V364.121 - DELETE BLOCKING GENERIC SVC_ HANDLER ONLY (V257 svcFixed). Finalized L-flow SVC_ handler (V364.76 old file) now runs for franchisee + company services. NOTHING ELSE.
 // FIX: restoreRemindersFromRedis now skips any non-idle reminder >5 min overdue (delete, never re-fire). Before: overdue install: reminders fired 5 seconds after every boot (the 'restored 5 reminders' line). maya_idle was already never restored. All other V364.114 logic unchanged.
 // FIX: (1) GEN ping-pong loop killed - GEN_ARE_YOU_THERE no longer arms GEN_BUSY_CHECK, and scheduleReminder refuses GEN_BUSY_CHECK entirely.
@@ -281,7 +281,7 @@ async function sendFranchiseeServicesMenu(uid, lang, phoneId){
   try{
     await sendWithDelay(interactiveButton(uid, q, [b('SVC_RIDE','🚖 ഓൺലൈൻ ടാക്സി','🚖 Online Taxi','🚖 ऑनलाइन टैक्सी'), b('SVC_DELIVERY','🛵 ഓൺലൈൻ ഡെലിവറി','🛵 Online Delivery','🛵 ऑनलाइन डिलीवरी'), b('SVC_BOOKING','📅 ഓൺലൈൻ ബുക്കിംഗ്','📅 Online Booking','📅 ऑनलाइन बुकिंग')], phoneId));
     await delay(300);
-    await sendWithDelay(interactiveButton(uid, lang==='ml' ? `👉 4-ാമത്തെ സേവനം:` : lang==='hi' ? `👉 4th service:` : `👉 4th service:`, [b('SVC_BIZDIR','📖ബിസിനസ്സ് ഡയറക്ടറി','📖Business Directory','📖बिज़नेस डायरेक्टरी'), b('AI_BUSINESS','💼ബിസിനസ്സ് അവസരങ്ങൾ','Business Opportunity','💼 बिज़नेस अवसर')], phoneId));
+    await sendWithDelay(interactiveButton(uid, lang==='ml' ? `👉 4-ാമത്തെ സേവനം:` : lang==='hi' ? `👉 4th service:` : `👉 4th service:`, [b('SVC_BIZDIR','📖ബിസിനസ്സ് ഡയറക്ടറി','📖Business Directory','📖बिज़नेस डायरेक्टरी'), b('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], phoneId));
   }catch(e){ await sendWithDelay(textMessage(uid, q, phoneId)); }
 }
 const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','918590183646']);
@@ -2116,7 +2116,9 @@ async function sendCtaSequence(to, body, ctaList, phoneId){
     await delay(400);
     for(let c of ctaList.slice(0,3)){
       if(c.type==='url'){
-        await sendWithDelay(singleCta(to, c.title+': Tap below', {title:c.title.substring(0,20), url:c.url}, phoneId));
+        // V364.172 FIX F: never send an empty CTA. Missing link -> text link line, not an empty button.
+        if(!c.url){ const _fb = /android/i.test(c.title||'') ? PLAY_STORE : (/ios|iphone/i.test(c.title||'') ? APP_STORE : PLAY_STORE); await sendWithDelay(textMessage(to, (c.title||'App')+' app link: '+_fb, phoneId)); }
+        else { await sendWithDelay(singleCta(to, c.title+': Tap below', {title:c.title.substring(0,20), url:c.url}, phoneId)); }
         await delay(600);
       } else if(c.type==='phone'){
         // V247 REAL DIALER: CTA URL button with tel: URL - 1 tap opens dialer (same tech as Android/iOS buttons, but tel: instead of https:)
@@ -2140,7 +2142,8 @@ async function sendWithDelay(msg){
   // Reminder/Continue/Stop buttons are NOT steps - never let them overwrite the real last step.
   try{ if(msg && msg.to && msg.type==='interactive' && msg.interactive && msg.interactive.body && msg.interactive.action && msg.interactive.action.buttons){ const _b153 = msg.interactive.action.buttons.map(b=>({id: String(b.reply?.id||b.id||''), title: String(b.reply?.title||b.title||'')})).filter(b=>b.id); const _isRem153 = _b153.some(b=>/CONTINUE|STOP|BUSY|FOLLOWUP|TALK_LATER|TALK-LATER|NO_REPLY|NOREPLY|LATER|REMIND|ARE_YOU_THERE|GEN_BUSY|BUSY_CHECK/i.test(b.id) || /continue|stop|talk later|no reply|later|are you there/i.test(b.title)); if(_b153.length && !_isRem153){ globalThis.__lastButtoned = globalThis.__lastButtoned || {}; globalThis.__lastButtoned[String(msg.to)] = {text: String(msg.interactive.body.text||''), buttons: _b153, phoneId: msg._phoneId||'', at: Date.now()}; try{ if(redisReady && redis) redis.set('lastBtn:'+String(msg.to), JSON.stringify(globalThis.__lastButtoned[String(msg.to)])).catch(()=>{}); }catch(e){} } } }catch(e){}
   // V342: Log Maya outgoing to Team Inbox so team can see what Maya replied
-  try{ if(!msg._fromTeam && msg.to){ let t=''; if(msg.type==='text') t=msg.text?.body||''; else if(msg.type==='interactive') t=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t='[Template: '+(msg.template?.name||'')+']'; else t='['+(msg.type||'message')+']'; if(t) teamInboxPush(String(msg.to),'maya',t,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || ''); } }catch(e){}
+  try{ if(!msg._fromTeam && msg.to){ let t=''; if(msg.type==='text') t=msg.text?.body||''; else if(msg.type==='interactive' && msg.interactive?.type==='cta_url') t=(msg.interactive?.body?.text||'')+' [Button: '+(msg.interactive?.action?.parameters?.display_text||'')+' -> '+(msg.interactive?.action?.parameters?.url||'')+']';
+      else if(msg.type==='interactive') t=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t='[Template: '+(msg.template?.name||'')+']'; else t='['+(msg.type||'message')+']'; if(t) teamInboxPush(String(msg.to),'maya',t,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || ''); } }catch(e){}
   const now = Date.now();
   if(now < blockUntil){ console.log(`BLOCKED till ${new Date(blockUntil)}`); return; }
   if(now - lastSendTime < 500){ await delay(500-(now-lastSendTime)); }
@@ -2484,7 +2487,7 @@ What are you looking for in Bizmapia? 🤔
 
 Do you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼
 
-👇 Tap one below:`), [{id:'AI_BUSINESS',title:(lang==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : lang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(lang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : lang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], phoneId)); }
+👇 Tap one below:`), [{id:'AI_BUSINESS',title:(lang==='ml' ? 'ബിസിനസ്സ് അവസരം' : lang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(lang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : lang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], phoneId)); }
 }
 
 
@@ -3328,11 +3331,11 @@ ${LINKS_V92.tenderDistrict}
 हमारे Business / Earning Opportunity के बारे में जानें — यहाँ Click करें और अभी अप्लाई करें 👇`,
     useServices:`🛍️ हमारी सर्विस USE करना चाहते हैं?
 अपनी सर्विस अनुभव करें — नीचे से कोई एक चुनें 👇`,
-    earnButtons:[{id:'SVC_OPP',title:'💼 BO - हमारे साथ कमाएँ'}],
+    earnButtons:[{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
     useButtons:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'📖 बिजनेस डायरेक्टरी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'}],
     moreServices:`और सेवाएं:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'📖 बिजनेस डायरेक्टरी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 BO - हमारे साथ कमाएँ'}],
+    services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'📖 बिजनेस डायरेक्टरी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
     noLang:`क्षमा करें, आपने कोई भाषा नहीं चुनी।\n\nकृपया नीचे से अपनी पसंदीदा भाषा चुनें:-`,
     noService:`आपने अभी तक कोई सेवा नहीं चुनी।\n\nकृपया नीचे से कोई एक सेवा चुनें:-`,
     rideSelected:`👍 समझ गया! आपने ऑनलाइन टैक्सी चुना है। 🙏\n\n👇 आपकी ज़रूरत समझकर आपके लिए सही विकल्प चुनिए, और जानकारी देता हूँ। 🚖\n\nगाड़ी यात्रा के लिए इस्तेमाल करने के लिए "Customer" बटन दबाएँ। 🧍\n\nअपनी गाड़ी जोड़ने के लिए "Driver" बटन दबाएँ। 🚗`,
@@ -3422,9 +3425,9 @@ ${LINKS_V92.tenderDistrict}
 ഞങ്ങളുടെ സേവനം അനുഭവിക്കൂ — താഴെ നിന്ന് ഒരെണ്ണം തിരഞ്ഞെടുക്കൂ 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
     useButtons:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'📖 ബിസിനസ് ഡയറക്ടറി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'}],
-    useMoreButtons:[{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക് ചെയ്യൂ'}],
+    useMoreButtons:[{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'}],
     moreServices:`കൂടുതൽ സേവനങ്ങൾ:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'📖 ബിസിനസ് ഡയറക്ടറി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക് ചെയ്യൂ'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
+    services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'📖 ബിസിനസ് ഡയറക്ടറി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
     noLang:`ക്ഷമിക്കണം, നിങ്ങൾ ഒരു ഭാഷയും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഇഷ്ട ഭാഷ തിരഞ്ഞെടുക്കുക:-`,
     noService:`നിങ്ങൾ ഇതുവരെ ഒരു സേവനവും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഒരു സേവനം ക്ലിക്ക് ചെയ്യുക:-`,
     rideSelected:`👍 മനസ്സിലായി! ഓൺലൈൻ ടാക്സി എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങളുടെ ആവശ്യം മനസിലാക്കി നിങ്ങൾക്ക് അനുയോജ്യമായത് ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. 🚖\n\nനിങ്ങൾ വാഹനം യാത്രാ ആവശ്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നതിനായി "കസ്റ്റമർ" എന്ന ബട്ടൺ അമർത്തുക. 🧍\n\nനിങ്ങളുടെ വാഹനം ബന്ധിപ്പിക്കുന്നതിനായി "ഡ്രൈവർ" എന്ന ബട്ടൺ അമർത്തുക. 🚗`,
@@ -4133,7 +4136,7 @@ app.post('/webhook', async(req,res)=>{
         } else if(/Capacity|Opportunity/i.test(_saved47)){
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n👉 Which range fits you? 30K-1L / 2L-5L / 5L-15L ?', incomingPhoneId));
         } else {
-          await sendWithDelay(interactiveButton(uid, v364_7_continueText(_lang47,_friendly47), [{id:'AI_BUSINESS',title:(_lang47==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _lang47==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_lang47==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _lang47==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
+          await sendWithDelay(interactiveButton(uid, v364_7_continueText(_lang47,_friendly47), [{id:'AI_BUSINESS',title:(_lang47==='ml' ? 'ബിസിനസ്സ് അവസരം' : _lang47==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_lang47==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _lang47==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
         }
         return;
       }
@@ -4208,7 +4211,6 @@ app.post('/webhook', async(req,res)=>{
       return;
     }
     // ===== V364.170 FIX 1 - KANDU BEFORE DOUBT: typed kandu/kandhu/കണ്ടു = watched, even if lastStep has no Video. Never Annexure-B doubt for Kandu. =====
-    // V364.171 FIX B+: Kandu extended to Benefits (UNDERSTOOD_BEN) + Capacity (COMPANY_WATCHED late kandu).
     try{
       const _kLow170 = String(txt||'').toLowerCase().trim();
       const _isKandu170 = !btnId && !!state.lang && !state.driverFlow && msg.type==='text' && (_kLow170==='kandu' || _kLow170==='kandhu' || _kLow170==='കണ്ടു' || _kLow170.includes('kandu') || _kLow170.includes('kandhu') || _kLow170.includes('കണ്ടു'));
@@ -4216,11 +4218,7 @@ app.post('/webhook', async(req,res)=>{
         const _lsK170 = state.lastStep||'';
         const _isCompanyK170 = _lsK170.includes('Company Video') || _lsK170.includes('V270 - Business Video') || _lsK170.includes('Business Video Sent') || _lsK170.includes('Company Video - Must Watch');
         const _hasCapK170 = !!state.sub && (state.sub==='OPP_CENTER' || state.sub==='OPP_CORP' || state.sub==='OPP_DISTRICT' || state.sub==='OPP_MUNI');
-        const _isBenefitsK171 = /Benefits/.test(_lsK170);
-        const _isCapacityK171 = /Capacity|Ask Capacity|Price|V270|Step 2/.test(_lsK170) && !/Opportunity Video/.test(_lsK170) && !/Benefits/.test(_lsK170);
-        if(_isBenefitsK171){ btnId = 'UNDERSTOOD_BEN'; console.log('V364.171 Kandu -> UNDERSTOOD_BEN (Benefits stage, before doubt)'); }
-        else if(_isCompanyK170 && !_hasCapK170){ btnId = 'COMPANY_WATCHED'; console.log('V364.170 Kandu -> COMPANY_WATCHED (before doubt)'); }
-        else if(_isCapacityK171){ btnId = 'COMPANY_WATCHED'; console.log('V364.171 Kandu -> COMPANY_WATCHED (Capacity stage late kandu, before doubt)'); }
+        if(_isCompanyK170 && !_hasCapK170){ btnId = 'COMPANY_WATCHED'; console.log('V364.170 Kandu -> COMPANY_WATCHED (before doubt)'); }
         else { btnId = 'OPP_VIDEO_WATCHED'; console.log('V364.170 Kandu -> OPP_VIDEO_WATCHED ACK only (before doubt)'); }
       }
     }catch(_){}
@@ -4365,7 +4363,7 @@ app.post('/webhook', async(req,res)=>{
         } else if(/Capacity|Opportunity/i.test(_saved47)){
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n👉 Which range fits you? 30K-1L / 2L-5L / 5L-15L ?', incomingPhoneId));
         } else {
-          await sendWithDelay(interactiveButton(uid, v364_7_continueText(_lang47,_friendly47), [{id:'AI_BUSINESS',title:(_lang47==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _lang47==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_lang47==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _lang47==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
+          await sendWithDelay(interactiveButton(uid, v364_7_continueText(_lang47,_friendly47), [{id:'AI_BUSINESS',title:(_lang47==='ml' ? 'ബിസിനസ്സ് അവസരം' : _lang47==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_lang47==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _lang47==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
         }
         return;
       }
@@ -4491,7 +4489,7 @@ app.post('/webhook', async(req,res)=>{
             : _newLang==='hi'
             ? `🙏 ठीक है, अब हिंदी में बात करते हैं। 😊\n\nआपको क्या चाहिए? बिज़नेस अवसर या सेवा?\n\n👇 नीचे एक पर क्लिक करें:`
             : `🙏 Okay, switching to English. 😊\n\nWhat do you need? Business Opportunity or a Service?\n\n👇 Tap one below:`;
-          const _lb = _newLang==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _newLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities';
+          const _lb = _newLang==='ml' ? 'ബിസിനസ്സ് അവസരം' : _newLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity';
           const _ls = _newLang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _newLang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
           await sendWithDelay(interactiveButton(uid,_lm,[{id:'AI_BUSINESS',title:_lb},{id:'AI_SERVICES',title:_ls}], incomingPhoneId));
           return;
@@ -4725,7 +4723,7 @@ app.post('/webhook', async(req,res)=>{
         // Send Business vs Services choice again, in user's language, short
         const _sl = state.lang || 'ml';
         const _q = (_sl==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : _sl==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`);
-        await sendWithDelay(interactiveButton(uid, _q, [{id:'AI_BUSINESS',title:(_sl==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _sl==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_sl==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _sl==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
+        await sendWithDelay(interactiveButton(uid, _q, [{id:'AI_BUSINESS',title:(_sl==='ml' ? 'ബിസിനസ്സ് അവസരം' : _sl==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_sl==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _sl==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
         await setState(uid,{...state, lastStep:'V292 - Hurry Back - Business vs Services', aiMode:true});
         return;
       }
@@ -4974,7 +4972,8 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       try{ if(redisReady && redis){ const _rk=await redis.keys(`reminder:${uid}:maya_idle*`); if(_rk.length) await redis.del(..._rk); } }catch(e){}
       const _cid128 = state.idleChainId || Date.now();
       try{ globalThis.__idleStageSent = globalThis.__idleStageSent||{}; globalThis.__idleStageSent[uid]=3; if(redisReady && redis){ await redis.set(`idleStage:${uid}`,'3'); } }catch(e){}
-      await setState(uid,{...state, lastStep: state.lastStep, phoneId: incomingPhoneId, idleChainId:_cid128});
+      // V364.172 FIX I: mark need-time pending so the NEXT free text is captured as needTimeText from ANY lastStep.
+      await setState(uid,{...state, lastStep: state.lastStep, phoneId: incomingPhoneId, idleChainId:_cid128, lead:{...(state.lead||{}), needTimePending:true}});
       try{ scheduleReminder(uid,'maya_idle_4:'+_cid128, state.lang||'ml', 60*60*1000, incomingPhoneId); scheduleReminder(uid,'maya_idle_5:'+_cid128, state.lang||'ml', 12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'maya_idle_6:'+_cid128, state.lang||'ml', 24*60*60*1000, incomingPhoneId); }catch(e){}
       try{ await saveToSheet('System_Logs',[nowIso,uid,state.lang||'ml','V364.164 Need Time '+incomingPhoneId,'Need Time -> jumped to 1h (4th) reminder, 12h/24h re-armed','V364.164 Need Time',HELP_ADMIN,'V364.164 Need Time',''],false); }catch(e){}
       return;
@@ -4996,17 +4995,17 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       return;
     }
 
-    // ===== V364.171 FIX C - NEED-TIME CAPTURE: lastStep = Need-Time-Ask -> next free text = needTimeText, save to Sheet, 1 reminder if time words present, confirm, STOP. =====
-    if(!btnId && msg.type==='text' && txt && (String(state.lastStep||'').includes('Need-Time-Ask') || String(state.lastStep||'')==='V348 - Talk Later - Waiting Manual Time')){
+    // ===== V364.172 FIX I - NEED-TIME CAPTURE: fires from ANY lastStep when needTimePending (tap/type 'samayam venam') OR Need-Time-Ask OR V348 waiting. Next free text = needTimeText, save to Sheet, 1 reminder, confirm, STOP. Never repeat lastStep, never leak step name. =====
+    if(!btnId && msg.type==='text' && txt && (state.lead?.needTimePending || String(state.lastStep||'').includes('Need-Time-Ask') || String(state.lastStep||'')==='V348 - Talk Later - Waiting Manual Time')){
       const _nt171 = String(txt).trim();
       const _parsed171 = (typeof parseTalkLaterTime==='function' ? parseTalkLaterTime(_nt171) : null);
       try{ clearReminders(uid); }catch(e){}
-      await setState(uid,{...state, lastStep:'Need-Time Saved', phoneId: incomingPhoneId, lead:{...(state.lead||{}), talkLaterPending:false, needTimeText:_nt171, talkLaterLabel: _parsed171 ? _parsed171.label : _nt171, talkLaterAt: _parsed171 ? Date.now()+_parsed171.ms : null}});
+      await setState(uid,{...state, lastStep:'Need-Time Saved', phoneId: incomingPhoneId, lead:{...(state.lead||{}), talkLaterPending:false, needTimePending:false, needTimeText:_nt171, talkLaterLabel: _parsed171 ? _parsed171.label : _nt171, talkLaterAt: _parsed171 ? Date.now()+_parsed171.ms : null}});
       if(_parsed171){ try{ scheduleReminder(uid,'need_time:'+Date.now(), state.lang||'ml', _parsed171.ms, incomingPhoneId); }catch(e){} }
       const _when171 = _parsed171 ? _parsed171.label : _nt171;
       const _cm171 = (state.lang||'ml')==='ml' ? `OK, ${_when171}-ന് ഓർമ്മിപ്പിക്കാം 😊` : (state.lang||'ml')==='hi' ? `OK, ${_when171} पर याद दिलाऊँगी 😊` : `OK, I will remind you ${_when171} 😊`;
       await sendWithDelay(textMessage(uid, _cm171, incomingPhoneId));
-      try{ await saveToSheet('System_Logs',[nowIso,uid,state.lang||'ml','V364.171 Need-Time '+incomingPhoneId,'Need-Time captured needTimeText: '+_nt171,'V364.171 Need-Time',HELP_ADMIN,'V364.171 Need-Time',''],false); }catch(e){}
+      try{ await saveToSheet('System_Logs',[nowIso,uid,state.lang||'ml','V364.172 Need-Time '+incomingPhoneId,'Need-Time captured needTimeText: '+_nt171,'V364.172 Need-Time',HELP_ADMIN,'V364.172 Need-Time',''],false); }catch(e){}
       return;
     }
     // V348: Manual talk-later time typed as free text
@@ -5075,7 +5074,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
             return;
           }
           const _q46 = _say46 + (vl==='ml' ? `\n\nഞങ്ങളിൽ നിന്ന് ഏത് opportunity ആണ് check ചെയ്യാൻ ആഗ്രഹിക്കുന്നത്?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : vl==='hi' ? `\n\nHumse kaun si opportunity check karna chahte hain?\n\n👇 Neeche ek par click karein:` : `\n\nWhich opportunity do you want to check from us?\n\n👇 Tap one below:`);
-          const _b1 = (vl==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : vl==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities');
+          const _b1 = (vl==='ml' ? 'ബിസിനസ്സ് അവസരം' : vl==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity');
           const _s1 = (vl==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : vl==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services');
           await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.85 - Voice - Ask Business/Service', phoneId: incomingPhoneId});
           await sendWithDelay(interactiveButton(uid,_q46,[{id:'AI_BUSINESS',title:_b1},{id:'AI_SERVICES',title:_s1}], incomingPhoneId));
@@ -5096,7 +5095,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       const q = clang==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : clang==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`;
       // V275: 2 buttons after language - easier than typing. Business Opportunity + Use Other Services.
       const q2 = q + (clang==='ml' ? `\n\n👇 *താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:*` : clang==='hi' ? `\n\n👇 *नीचे एक पर क्लिक करें:*` : `\n\n👇 *Tap one below:*`);
-      const bizTitle = clang==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : clang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities';
+      const bizTitle = clang==='ml' ? 'ബിസിനസ്സ് അവസരം' : clang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity';
       const svcTitle = clang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : clang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
       if(isFranchiseePhoneId(incomingPhoneId)){ try{ await sendFranchiseeServicesMenu(uid, clang, incomingPhoneId); }catch(e){ await sendWithDelay(textMessage(uid, q2, incomingPhoneId)); } } else { try{ await sendWithDelay(interactiveButton(uid, q2, [{id:'AI_BUSINESS',title:bizTitle},{id:'AI_SERVICES',title:svcTitle}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, q2 + (clang==='ml' ? `\n\n👉 ടൈപ്പ് ചെയ്യൂ: Business അല്ലെങ്കിൽ Service` : clang==='hi' ? `\n\n👉 टाइप करें: Business या Service` : `\n\n👉 Type: Business or Service`), incomingPhoneId)); } }
       await saveToSheet('System_Logs',[nowIso,uid,clang,'V275 Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','V275',HELP_ADMIN,'V275 Lang',''],false);
@@ -5234,7 +5233,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       await setState(uid,{...state, lang:sl, lastStep:'AI Maya - Services Menu', aiMode:true});
       try{ await sendWithDelay(interactiveButton(uid, (sl==='ml' ? `👍 മനസ്സിലായി! സേവനങ്ങൾ ഉപയോഗിക്കണം എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങൾക്ക് ഏത് സർവീസ് ആണ് വേണ്ടത്? ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. ✨` : sl==='hi' ? `👍 समझ गया! आपने सेवाएं इस्तेमाल करनी हैं, यही चुना है। 🙏\n\n👇 आपको कौन सी सर्विस चाहिए? एक चुनिए, और जानकारी देता हूँ। ✨` : `👍 Got it! You selected that you want to use services. 🙏\n\n👇 Which service do you need? Pick one, I will give more details. ✨`), [b2('SVC_RIDE','🚖 ഓൺലൈൻ ടാക്സി','🚖 Online Taxi','🚖 ऑनलाइन टैक्सी'), b2('SVC_DELIVERY','🛵 ഓൺലൈൻ ഡെലിവറി','🛵 Online Delivery','🛵 ऑनलाइन डिलीवरी'), b2('SVC_BOOKING','📅 ഓൺലൈൻ ബുക്കിംഗ്','📅 Online Booking','📅 ऑनलाइन बुकिंग')], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, (sl==='ml' ? `👍 മനസ്സിലായി! സേവനങ്ങൾ ഉപയോഗിക്കണം എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങൾക്ക് ഏത് സർവീസ് ആണ് വേണ്ടത്? ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. ✨` : sl==='hi' ? `👍 समझ गया! आपने सेवाएं इस्तेमाल करनी हैं, यही चुना है। 🙏\n\n👇 आपको कौन सी सर्विस चाहिए? एक चुनिए, और जानकारी देता हूँ। ✨` : `👍 Got it! You selected that you want to use services. 🙏\n\n👇 Which service do you need? Pick one, I will give more details. ✨`), incomingPhoneId)); }
       await delay(300);
-      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BIZDIR','📖ബിസിനസ്സ് ഡയറക്ടറി','📖Business Directory','📖बिज़नेस डायरेक्टरी'), b2('AI_BUSINESS','💼ബിസിനസ്സ് അവസരങ്ങൾ','Business Opportunity','💼 बिज़नेस अवसर')], incomingPhoneId)); }catch(e){}
+      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BIZDIR','📖ബിസിനസ്സ് ഡയറക്ടറി','📖Business Directory','📖बिज़नेस डायरेक्टरी'), b2('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], incomingPhoneId)); }catch(e){}
       await saveToSheet('System_Logs',[nowIso,uid,sl,'AI Services Menu '+incomingPhoneId,'User tapped Know Our Services - showed 4 services','AI Services',HELP_ADMIN,'AI Services Menu',''],false);
       return;
     }
@@ -5505,7 +5504,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
             const _h9=[..._hist]; _h9.push({role:'user',text:String(txt||'').slice(0,300)}); const _ans9 = _L9==='ml' ? `👍 *${_cap}* — കുറിച്ചു! 🙏\n\n${_cap}-യിൽ നിന്ന് Bizmapia-യോടൊപ്പം എന്താണ് ചെയ്യാൻ ആഗ്രഹിക്കുന്നത്?\n\n• Business Opportunity എടുത്ത് ${_cap}-യിൽ വരുമാനം ഉണ്ടാക്കണോ?\n• അതോ സേവനം ഉപയോഗിക്കണോ?` : _L9==='hi' ? `👍 *${_cap}* — नोट कर लिया! 🙏\n\n${_cap} से Bizmapia के साथ क्या करना चाहते हैं?\n\n• Business Opportunity लेकर ${_cap} में कमाना है?\n• या Service use करनी है?` : `👍 *${_cap}* — noted! 🙏\n\nWhat would you like to do with Bizmapia from ${_cap}?\n\n• Take Business Opportunity and earn in ${_cap}?\n• Or use a service?`;
             _h9.push({role:'maya',text:_ans9.slice(0,500)}); state.aiHistory=_h9.slice(-12);
             await setState(uid, state);
-            try{ await sendWithDelay(interactiveButton(uid, _ans9, [{id:'AI_BUSINESS',title:(_L9==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L9==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_L9==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L9==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _ans9, incomingPhoneId)); }
+            try{ await sendWithDelay(interactiveButton(uid, _ans9, [{id:'AI_BUSINESS',title:(_L9==='ml' ? 'ബിസിനസ്സ് അവസരം' : _L9==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_L9==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L9==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _ans9, incomingPhoneId)); }
             await saveToSheet('System_Logs',[nowIso,uid,_L9,'V299 District '+incomingPhoneId,'District answer saved: '+_cap,'V299',HELP_ADMIN,'V299 District',''],false);
             return;
           }
@@ -5518,7 +5517,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
             const _ansP = _L9==='ml' ? `👍 *${_ph}* — മനസ്സിലായി!\n\nBizmapia App ${_ph}-ൽ install ചെയ്യാൻ ഞാൻ ലിങ്ക് തരാം. ആദ്യം പറയൂ — Business Opportunity ആണോ വേണ്ടത്, അതോ സേവനം ഉപയോഗിക്കാനാണോ?` : `👍 *${_ph}* — got it!\n\nI will give you the Bizmapia App link for ${_ph}. First tell me — do you want Business Opportunity or use a service?`;
             const _hP=[..._hist]; _hP.push({role:'user',text:String(txt||'').slice(0,300)}); _hP.push({role:'maya',text:_ansP.slice(0,500)}); state.aiHistory=_hP.slice(-12);
             await setState(uid, state);
-            try{ await sendWithDelay(interactiveButton(uid, _ansP, [{id:'AI_BUSINESS',title:(_L9==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L9==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_L9==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L9==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _ansP, incomingPhoneId)); }
+            try{ await sendWithDelay(interactiveButton(uid, _ansP, [{id:'AI_BUSINESS',title:(_L9==='ml' ? 'ബിസിനസ്സ് അവസരം' : _L9==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_L9==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L9==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _ansP, incomingPhoneId)); }
             return;
           }
         }
@@ -5591,7 +5590,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
           const _polite = _L3==='ml' ? `🙏 ക്ഷമിക്കണം, അതിനെക്കുറിച്ച് എന്റെ കൈയിൽ വിവരം ഇല്ല.\n\nഞാൻ *Bizmapia-യുടെ Maya* ആണ് — Bizmapia സേവനങ്ങളെക്കുറിച്ചും Business Opportunity-യെക്കുറിച്ചും മാത്രമേ എനിക്ക് കൃത്യമായി പറയാൻ പറ്റൂ. അറിയാത്ത കാര്യം ഞാൻ ഊഹിച്ച് പറയില്ല, അത് നിങ്ങളെ തെറ്റിദ്ധരിപ്പിക്കും.\n\n${_sugg}` : _L3==='hi' ? `🙏 माफ़ कीजिए, इसके बारे में मेरे पास जानकारी नहीं है।\n\nमैं *Bizmapia की Maya* हूँ — मैं Bizmapia services और Business Opportunity के बारे में ही सही-सही बता सकती हूँ। जो नहीं जानती, वो अंदाज़े पर नहीं कहूँगी, इससे आप गलत समझ सकते हैं।\n\n${_sugg}` : `🙏 Sorry, I don't have information about that.\n\nI am *Maya from Bizmapia* — I can accurately answer only about Bizmapia services and Business Opportunity. I won't guess what I don't know, because that could mislead you.\n\n${_sugg}`;
           const _h3 = state.aiHistory||[]; _h3.push({role:'user', text: String(txt||'').slice(0,300)}); _h3.push({role:'maya', text: _polite.slice(0,500)}); state.aiHistory=_h3.slice(-12); state.lastStep='V298 - Out Of Knowledge Polite'; state.aiMode=true;
           await setState(uid, state);
-          const _b1 = (_L3==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L3==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities');
+          const _b1 = (_L3==='ml' ? 'ബിസിനസ്സ് അവസരം' : _L3==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity');
           const _b2 = (_L3==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L3==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services');
           try{ await sendWithDelay(interactiveButton(uid, _polite, [{id:'AI_BUSINESS',title:_b1},{id:'AI_SERVICES',title:_b2}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _polite, incomingPhoneId)); }
           await saveToSheet('System_Logs',[nowIso,uid,_L3,'V298 OutOfKnowledge '+incomingPhoneId,'Polite unknown: '+String(txt||'').slice(0,80),'V298',HELP_ADMIN,'V298 Unknown',''],false);
@@ -5690,7 +5689,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       // V256: Language tap -> AI Maya greeting in that language, NOT old mainMenu/earnButtons
       const aiGreet = AI_ENABLED ? await callMayaAI(lang, 'Hi, I selected my language. Language is now CONFIRMED. Now ask me my real intention in my CONFIRMED language ONLY - pure Malayalam script if Malayalam, pure English if English. NO Manglish, NO mixing. Ask ONE question, do NOT give options yet.', []) : null;
       const greetText = aiGreet && aiGreet.text ? aiGreet.text : (lang==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : lang==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`);
-      try{ await sendWithDelay(interactiveButton(uid, greetText, [{id:'AI_BUSINESS',title:lang==='ml'?'ബിസിനസ്സ് അവസരങ്ങൾ':lang==='hi'?'बिज़नेस अवसर':'Business Opportunities'},{id:'AI_SERVICES',title:lang==='ml'?'സേവനങ്ങൾ ഉപയോഗിക്കണം':lang==='hi'?'सेवाएं इस्तेमाल करें':'Use Services'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, greetText, incomingPhoneId)); } // V364.164: draft Message 2 + 2 buttons
+      try{ await sendWithDelay(interactiveButton(uid, greetText, [{id:'AI_BUSINESS',title:lang==='ml'?'ബിസിനസ്സ് അവസരം':lang==='hi'?'बिज़नेस अवसर':'Business Opportunity'},{id:'AI_SERVICES',title:lang==='ml'?'സേവനങ്ങൾ ഉപയോഗിക്കണം':lang==='hi'?'सेवाएं इस्तेमाल करें':'Use Services'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, greetText, incomingPhoneId)); } // V364.164: draft Message 2 + 2 buttons
       await saveToSheet('System_Logs', [nowIso, uid, lang, 'Language Selected AI '+incomingPhoneId, lang, 'Clicked', HELP_ADMIN, 'Language AI '+lang, ''], false);
       try{ scheduleIdleNudges(uid, lang, incomingPhoneId, readingWaitMs(greetText)); }catch(e){} // V364.95: reading-time delay, not default 2 min
       return;
@@ -5866,7 +5865,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       // V364.85 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
       state.lastStep='Services Only - Just Enquiry'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const justHead = lang==='ml' ? `👍 നന്ദി! 😊\n\n**ഞങ്ങളുടെ സേവനങ്ങൾ**\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `👍 धन्यवाद! 😊\n\n**हमारी सेवाएँ**\n\n👇 एक चुनें:` : `👍 Thank you! 😊\n\n**Our Services**\n\n👇 Select one:`;
-      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Ride Hailing / Cab Booking'},{id:'SVC_BIZDIR',title:'Business Directory'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Cab Booking'},{id:'SVC_BIZDIR',title:'Business Directory'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
       const justHead2 = lang==='ml' ? `👇 അല്ലെങ്കിൽ ഇതിൽ ഒന്ന്:` : lang==='hi' ? `👇 या इनमें से एक:` : `👇 Or one of these:`;
       await sendWithDelay(interactiveButton(uid, justHead2, [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId));
       return;
@@ -6254,13 +6253,17 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
     if(btnId==='KNOW_REQ'){ state.lastStep='Requirements'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendWithDelay(interactiveButton(uid, oppProgress(lang,3)+'\n\n📄 3 Clicks — 3 of 3: Requirements\n\n👏 Congratulations! Support understood!\n👉 What to do now: Read Requirements, then click below:\n\n'+L.reqText, [{id:'SUBMIT_APP',title:L.submitBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '⏭️ Skip - അടുത്തത്' : lang==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], incomingPhoneId)); await saveToSheet('Franchise_Funnel', [nowIso, uid, lang, 'Business Opportunity '+incomingPhoneId, 'Requirements', 'Clicked', HELP_MARKETING, state.lastStep, ''], true); scheduleReminder(uid,'install:OPP_REQ:1',lang,1*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_REQ:12',lang,12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_REQ:24',lang,24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='SUBMIT_APP'){ state.lastStep='Submit Application - Corp Check'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendWithDelay(interactiveButton(uid, oppProgress(lang,4)+'\n\n'+oppCongrats(lang,4)+'\n\n'+L.corpQ,[{id:'CORP_YES',title:L.yesCorp},{id:'CORP_NO',title:L.noCorp}], incomingPhoneId)); await saveToSheet('Franchise_Funnel', [nowIso, uid, lang, 'Business Opportunity '+incomingPhoneId, 'Submit Application', 'Clicked', HELP_MARKETING, state.lastStep, ''], true); scheduleReminder(uid,'install:OPP_SUBMIT:1',lang,1*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_SUBMIT:12',lang,12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_SUBMIT:24',lang,24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='CORP_YES'||btnId==='CORP_NO'){ 
-      const isYes = btnId==='CORP_YES'; const fee = getFee(state.sub, isYes); const franchiseName = getFranchiseName(state.sub, isYes);
+      const isYes = btnId==='CORP_YES';
+      // V364.172 FIX H: No Corp -> Business Center 1L branch. Never Corp/Municipal 4L. Yes Corp only -> Municipal/Corp 4-5L.
+      let fee, franchiseName; if(!isYes){ state.sub='OPP_CENTER'; fee=1; franchiseName='Business Center'; } else { fee=getFee(state.sub, isYes); franchiseName=getFranchiseName(state.sub, isYes); }
       state.fee = fee; state.franchiseName = franchiseName; state.isCorp = isYes; state.lastStep=`Ready ${fee}L - ${franchiseName} - Corp:`+btnId; state.phoneId=incomingPhoneId;
       await setState(uid,state); clearReminders(uid); 
       const readyText = getReadyText(lang, fee, franchiseName);
       const readyBtnTitle = lang==='ml' ? `അതെ തയ്യാർ - ${fee}L` : lang==='hi' ? `हाँ तैयार - ${fee}L` : `Yes Ready - ${fee}L`;
-      await sendWithDelay(interactiveButton(uid, oppProgress(lang,4)+'\n\n👏 Congratulations! Corp selected!\n👉 What to do now: Click Yes Ready below:\n\n'+readyText,[{id:'READY_15L',title:readyBtnTitle},{id:'KNOW_EMI',title:L.emiBtn}], incomingPhoneId)); 
-      await saveToSheet('Franchise_Funnel', [nowIso, uid, lang, 'Business Opportunity '+incomingPhoneId, `Corp Check ${btnId} Fee ${fee}L ${franchiseName}`, 'Clicked', HELP_MARKETING, state.lastStep, `Fee:${fee}L`], true);
+      const _noCorpLine172 = lang==='ml' ? `കോർപ്പറേഷൻ ഇല്ല — Business Center 1L` : lang==='hi' ? `कॉरपोरेशन नहीं है — Business Center 1L` : `No Corporation — Business Center 1L`;
+      const _corpHead172 = isYes ? `👏 Congratulations! Corp selected!` : `👏 ${_noCorpLine172}`;
+      await sendWithDelay(interactiveButton(uid, oppProgress(lang,4)+'\n\n'+_corpHead172+'\n👉 What to do now: Click Yes Ready below:\n\n'+readyText,[{id:'READY_15L',title:readyBtnTitle},{id:'KNOW_EMI',title:L.emiBtn}], incomingPhoneId)); 
+      await saveToSheet('Franchise_Funnel', [nowIso, uid, lang, 'Business Opportunity '+incomingPhoneId, `Corp Check ${btnId} Fee ${fee}L ${franchiseName}` + (isYes ? '' : ' No-Corp -> Business Center 1L'), 'Clicked', HELP_MARKETING, state.lastStep, `Fee:${fee}L`], true);
       scheduleReminder(uid,'install:OPP_CORPCHECK:1',lang,1*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_CORPCHECK:12',lang,12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'install:OPP_CORPCHECK:24',lang,24*60*60*1000, incomingPhoneId); return; 
     }
     if(btnId==='READY_15L'){
@@ -6648,12 +6651,12 @@ function v350DoubtAnswer(low, L){
           _stepBtns=[{id:'PAY_TOKEN',title:'Pay Token Now'},{id:'AI_BUSINESS',title:'Business Opportunity'}];
         } else if(/Name|District|Address|Details|Lead/.test(_s)){
           _stepName='Details'; _stepQ = _L1==='ml' ? `📝 ${_s} — ഈ step-ന് വേണ്ട വിവരം ടൈപ്പ് ചെയ്യൂ.` : `📝 ${_s} — please type the detail for this step.`;
-          _stepBtns=[{id:'AI_BUSINESS',title:(_L1==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L1==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_L1==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L1==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}];
+          _stepBtns=[{id:'AI_BUSINESS',title:(_L1==='ml' ? 'ബിസിനസ്സ് അവസരം' : _L1==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_L1==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L1==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}];
         } else if(/Test Trip|TestTrip|Driver|DRV|Cab Attach|Attach Cab/.test(_s)){
           _stepName='Test Trip'; _stepQ = _L1==='ml' ? `🚗 Test Trip book ചെയ്യാൻ താഴെ നൽകിയിട്ടുള്ള മൂന്ന് ദിവസങ്ങളിൽ നിങ്ങൾക്ക് 24 മണിക്കൂർ ഓൺലൈനിൽ നിൽക്കാൻ സാധിക്കുന്ന ദിവസം തിരഞ്ഞെടുക്കുക:` : _L1==='hi' ? `🚗 Test Trip book करने के लिए नीचे दिए तीन दिनों में से 24 घंटे ऑनलाइन रह सकने वाला दिन चुनें:` : `🚗 To book your Test Trip, pick one of the three days below on which you can stay online for 24 hours:`;
           _stepBtns=[{id:'DRV_TEST_DAY_3',title:(_L1==='ml'?'മൂന്നാം ദിവസം':'3rd Day')},{id:'DRV_TEST_DAY_4',title:(_L1==='ml'?'നാലാം ദിവസം':'4th Day')},{id:'DRV_TEST_DAY_5',title:(_L1==='ml'?'അഞ്ചാം ദിവസം':'5th Day')}];
         } else if(/Business.*Video Sent|AI Maya - Sorted Business|2 buttons|Business vs Services/.test(_s) || _s.includes('Business Opportunity')){
-          _stepName='Business vs Services'; _stepQ = (_L1==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : _L1==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`); _stepBtns=[{id:'AI_BUSINESS',title:(_L1==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L1==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_L1==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L1==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}];
+          _stepName='Business vs Services'; _stepQ = (_L1==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : _L1==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`); _stepBtns=[{id:'AI_BUSINESS',title:(_L1==='ml' ? 'ബിസിനസ്സ് അവസരം' : _L1==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_L1==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L1==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}];
         }
         if(_stepQ){
           // Universal actions in ANY step: back / price / video / help - handled in-step, not restart
@@ -6676,7 +6679,7 @@ function v350DoubtAnswer(low, L){
     }catch(_){}
     // V296 UNIVERSAL RESPONDER - 🔒 LOCKED: NEVER restart if in finalization. If we reach here in finalization, V301/V302/V303 already handled it. This block is fallback ONLY for non-finalization.
     // V296 GUARD - if finalization, NEVER generic restart
-    try{ var _g=(state.lastStep||''); if(/Company Video|Capacity|Opportunity Video|Benefits|Support|Requirements|Corp Check|Pay Token|V300|Video Known|Balance Shown|Submit Application/.test(_g) && isFreeText){ var _Lg=lang||state.lang||'en'; var _mg='Got it - '+String(txt||'').slice(0,50)+'. We are in '+_g+' step. Are you ready to continue? Tap below.'; try{ await sendWithDelay(interactiveButton(uid,_mg,[{id:'AI_BUSINESS',title:'Business Opportunity'}],incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_mg,incomingPhoneId)); } await saveToSheet('System_Logs',[nowIso,uid,_Lg,'V296 Guard '+incomingPhoneId,'Guard prevented restart', 'V296-GUARD',HELP_ADMIN,'V296 Guard',''],false); return; } }catch(_){}
+    try{ var _g=(state.lastStep||''); if(/Company Video|Capacity|Opportunity Video|Benefits|Support|Requirements|Corp Check|Pay Token|V300|Video Known|Balance Shown|Submit Application/.test(_g) && isFreeText){ var _Lg=lang||state.lang||'en'; var _mg='Got it - '+String(txt||'').slice(0,50)+'. Are you ready to continue? Tap below.'; /* V364.172 FIX I: never print raw lastStep - it leaked step names like *Pay Token* / *Book a Cab*. */ try{ await sendWithDelay(interactiveButton(uid,_mg,[{id:'AI_BUSINESS',title:'Business Opportunity'}],incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_mg,incomingPhoneId)); } await saveToSheet('System_Logs',[nowIso,uid,_Lg,'V296 Guard '+incomingPhoneId,'Guard prevented restart', 'V296-GUARD',HELP_ADMIN,'V296 Guard',''],false); return; } }catch(_){}
     // This is the LAST net: anything that reached here (AI null, unknown button, joke, doubt, abuse, emoji, gibberish, sticker, photo, location, single letter) gets ONE warm reply in user's language + guides back to next step.
     // Rule: NEVER send old mainMenu (Thank you for selecting English + 5 services). NEVER send bare Sorry + Repeat. ALWAYS: acknowledge what they said + answer or ask 1 question + 2 buttons max.
     try{
@@ -6727,7 +6730,7 @@ function v350DoubtAnswer(low, L){
       // Save + send with 2 buttons only (never old 5-service mainMenu)
       const _h2 = state.aiHistory||[]; if(_rawU){ _h2.push({role:'user', text:_rawU.slice(0,300)}); _h2.push({role:'maya', text: String(_reply).slice(0,500)}); }
       await setState(uid, {...state, aiHistory:_h2.slice(-12), lastStep:'V296 - Universal Reply', aiMode:true});
-      const _b1 = (_uLang==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _uLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities');
+      const _b1 = (_uLang==='ml' ? 'ബിസിനസ്സ് അവസരം' : _uLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity');
       const _b2 = (_uLang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _uLang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services');
       try{ await sendWithDelay(interactiveButton(uid, _reply, [{id:'AI_BUSINESS',title:_b1},{id:'AI_SERVICES',title:_b2}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _reply, incomingPhoneId)); }
       await saveToSheet('System_Logs',[nowIso,uid,_uLang,'V296 Universal '+incomingPhoneId,'Universal reply to: '+String(txt||msg.type||'').slice(0,80),'V296',HELP_ADMIN,'V296 Universal',''],false);
@@ -7234,7 +7237,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.171', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.172', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7355,7 +7358,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.171 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.172 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
