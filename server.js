@@ -693,6 +693,7 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   // REMTIME-1 chain (R = reading-time delay): 1=R, 2=2R, 3=3R, 4=3R+1H, 5=3R+13H, 6=3R+24H. Reply cancels all.
   // V364.164: Welcome waits for Language tap - no idle / real-time reminder is armed while waiting for language.
   try{ const _stW155 = await getState(uid); if(String(_stW155.lastStep||'')==='1988 - Waiting Language' && !_stW155.lang){ console.log('V364.164 SKIP idle arm - waiting for Language after 1988', uid); return; } }catch(e){}
+  try{ const _stJ169 = await getState(uid); if(_stJ169 && _stJ169.lead && _stJ169.lead.jobSeeker){ console.log('V364.169 SKIP idle arm - Job Seeker stopped', uid); return; } }catch(e){}
   try{
     for(let k of [...reminders.keys()]){ if(k.startsWith(uid+':maya_idle') || k.startsWith(uid+':maya_reminder')){ clearTimeout(reminders.get(k)); reminders.delete(k); } }
     if(redisReady && redis){ try{ const _rk=await redis.keys(`reminder:${uid}:maya_idle*`); if(_rk.length) await redis.del(..._rk); }catch(e){} try{ const _rk2=await redis.keys(`reminder:${uid}:maya_reminder*`); if(_rk2.length) await redis.del(..._rk2); }catch(e){} }
@@ -1838,7 +1839,7 @@ async function getSheets(){
 }
 
 
-const ALLOWED_SHEETS = ['System_Logs','Master_Leads','Franchise_Funnel','Payments','Ride_Hailing','Business_Directory','Delivery','Booking','Registration_Fee'];
+const ALLOWED_SHEETS = ['System_Logs','Master_Leads','Franchise_Funnel','Payments','Ride_Hailing','Business_Directory','Delivery','Booking','Registration_Fee','JOB_SEEKER'];
 const OLD_TABS_MAP = {
   'Leads':'System_Logs','No_Language':'System_Logs','HI_Reset':'System_Logs','Franchise_Leads':'Master_Leads','Franchise_Submit':'Franchise_Funnel','Franchise_Benefits':'Franchise_Funnel','Franchise_Support':'Franchise_Funnel','Franchise_Requirements':'Franchise_Funnel','Franchise_CorpCheck':'Franchise_Funnel','Franchise_EMI':'Franchise_Funnel','Franchise_EMI_Selected':'Franchise_Funnel','Franchise_NotPaid':'Franchise_Funnel','Franchise_Ready15L':'Franchise_Funnel','Franchise_Occupation':'Master_Leads','Franchise_Date':'Master_Leads','Franchise_PayDone':'Payments','Franchise_PayDone_VERIFIED':'Payments','Payment_Failed':'Payments','Unverified_Payments':'Payments','OPP_District':'Franchise_Funnel','OPP_Corp':'Franchise_Funnel','OPP_Center':'Franchise_Funnel','App_Install':'System_Logs','Attach_Cab':'Ride_Hailing','Book_Cab':'Ride_Hailing','Book_Rooms':'Booking','Book_Appointments':'Booking','Book_Movie':'Booking','Order_Stores':'Delivery','Delivery_Partner':'Delivery','Register_Business':'Business_Directory','Start_Advertising':'Business_Directory','Book_Apartments':'Booking'
 };
@@ -2746,6 +2747,7 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
       if(!state || state.flow==='DONE' || state.finalDone) return; // V364.164: process completed -> NO reminder of any kind (idle / video / pay / talk-later)
       // REMLIMIT-1 central guard (stop-proof, max 3 long reminders, no duplicates)
       try{
+        if(state.lead && state.lead.jobSeeker===true){ console.log(`V364.169 BLOCK job-seeker stopped uid=${uid} type=${type}`); return; }
         if(state.firedGate==='STOPPED' || state.stopped===true){ console.log(`REMLIMIT-1 BLOCK stopped uid=${uid} type=${type}`); return; }
         if(remIsLong(type)){
           const _rl = await remLongGet(uid);
@@ -4075,7 +4077,7 @@ app.post('/webhook', async(req,res)=>{
           try{
             const _target = new Date(_d+'T00:00:00'); const _ms = (_target.getTime()+24*60*60*1000)-Date.now();
             if(_ms>0 && _ms<30*24*60*60*1000){
-              setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='WAIT_TEST') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 ഇന്ന് കമ്പനിയിൽ നിന്ന് ടെസ്റ്റ് ട്രിപ്പ് കിട്ടിയോ?`:_st.lang==='hi'?`🙏 आज कंपनी से test trip मिला?`:`🙏 Did you get test trip from company today?`, [{id:'DRV_24H_YES',title:'Yes'},{id:'DRV_REBOOK',title:'No - Rebook'}], incomingPhoneId)); }catch(e){} }, _ms);
+              setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='WAIT_TEST' || (_st.lead && _st.lead.jobSeeker===true)) return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 ഇന്ന് കമ്പനിയിൽ നിന്ന് ടെസ്റ്റ് ട്രിപ്പ് കിട്ടിയോ?`:_st.lang==='hi'?`🙏 आज कंपनी से test trip मिला?`:`🙏 Did you get test trip from company today?`, [{id:'DRV_24H_YES',title:'Yes'},{id:'DRV_REBOOK',title:'No - Rebook'}], incomingPhoneId)); }catch(e){} }, _ms);
             }
           }catch(e){}
           return;
@@ -4196,7 +4198,7 @@ app.post('/webhook', async(req,res)=>{
     if(btnId==='A_DOUBT_MORE'){ await sendWithDelay(textMessage(uid, state.lang==='ml' ? `Please tell your doubt here 😊 I will answer from Tender + Annexure B only.` : state.lang==='hi' ? `Apna doubt yahan likhein 😊 Main Tender + Annexure B se hi jawab doonga.` : `Please tell your doubt here 😊 I will answer from Tender + Annexure B only.`, incomingPhoneId)); await setState(uid, {...state, lastStep:'V364.136 - Doubt Step - Waiting Input', phoneId: incomingPhoneId}); return; }
     // ===== V364.136 A-DOUBT: store off-button question - TEXT ONLY HERE. VOICE is handled separately in V364.136 A-DOUBT VOICE hook after V268 transcription (uses transcribed text), not here. =====, do NOT answer details, return to SAME step =====
     try{ const _isDataStep136 = /name|mobile|district|area|lead|final|pay|otp|email|address|pincode|pin\s*code|aadhar|aadhaar|phone|contact|detail|dob|date of birth|village|place|location/i.test(String(state.lastStep||''));
-      const _isFreeText136 = !!txt && !btnId && msg.type==='text' && state.lang && !state.driverFlow && !_isDataStep136; if(_isFreeText136){ const _kind136 = aDoubtClassify(txt); if(_kind136 && _kind136!=='STOP'){ aDoubtStore(uid, _kind136, txt, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _kind136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } if(_kind136==='' && state.lastStep && !/^(hi|hello|ok|yes|no)$/i.test(String(txt||'').trim())){ aDoubtStore(uid, 'DOUBT', txt, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, 'DOUBT'), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
+      const _isFreeText136 = !!txt && !btnId && msg.type==='text' && state.lang && !state.driverFlow && !_isDataStep136 && !/\b(jobs?|vacanc(y|ies)|salary)\b|ജോലി|ശമ്പളം/i.test(txt); if(_isFreeText136){ const _kind136 = aDoubtClassify(txt); if(_kind136 && _kind136!=='STOP'){ aDoubtStore(uid, _kind136, txt, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _kind136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } if(_kind136==='' && state.lastStep && !/^(hi|hello|ok|yes|no)$/i.test(String(txt||'').trim())){ aDoubtStore(uid, 'DOUBT', txt, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, 'DOUBT'), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
     // ===== REMTIME-1: CUSTOMER RETURNS AFTER THE 24H FINAL (auto-fired) =====
     // Un-fire him, welcome back, resume his LAST step, and restart real-time monitoring. A tapped button just continues normally.
     try{
@@ -4268,7 +4270,7 @@ app.post('/webhook', async(req,res)=>{
           try{
             const _target = new Date(_d+'T00:00:00'); const _ms = (_target.getTime()+24*60*60*1000)-Date.now();
             if(_ms>0 && _ms<30*24*60*60*1000){
-              setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='WAIT_TEST') return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 ഇന്ന് കമ്പനിയിൽ നിന്ന് ടെസ്റ്റ് ട്രിപ്പ് കിട്ടിയോ?`:_st.lang==='hi'?`🙏 आज कंपनी से test trip मिला?`:`🙏 Did you get test trip from company today?`, [{id:'DRV_24H_YES',title:'Yes'},{id:'DRV_REBOOK',title:'No - Rebook'}], incomingPhoneId)); }catch(e){} }, _ms);
+              setTimeout(async()=>{ try{ const _st=await getState(uid); if(!_st || !_st.driverFlow || _st.drvStep!=='WAIT_TEST' || (_st.lead && _st.lead.jobSeeker===true)) return; await sendWithDelay(interactiveButton(uid, _st.lang==='ml'?`🙏 ഇന്ന് കമ്പനിയിൽ നിന്ന് ടെസ്റ്റ് ട്രിപ്പ് കിട്ടിയോ?`:_st.lang==='hi'?`🙏 आज कंपनी से test trip मिला?`:`🙏 Did you get test trip from company today?`, [{id:'DRV_24H_YES',title:'Yes'},{id:'DRV_REBOOK',title:'No - Rebook'}], incomingPhoneId)); }catch(e){} }, _ms);
             }
           }catch(e){}
           return;
@@ -5025,7 +5027,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         txt = transcribed; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
         await saveToSheet('System_Logs',[nowIso,uid,state.lang||'en','V268 Voice '+incomingPhoneId,'Voice transcribed: '+transcribed,'V268',HELP_ADMIN,'V268 Voice',''],false);
       // ===== V364.136 A-DOUBT VOICE: transcribed voice treated as text, classified doubts only =====
-        try{ const _isDataStep136v = /name|mobile|district|area|lead|final|pay|otp|email|address|pincode|pin\s*code|aadhar|aadhaar|phone|contact|detail|dob|date of birth|village|place|location/i.test(String(state.lastStep||'')); if(state.lang && !state.driverFlow && !_isDataStep136v){ const _vk136 = aDoubtClassify(transcribed); if(_vk136 && _vk136!=='STOP'){ aDoubtStore(uid, _vk136, transcribed, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _vk136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
+        try{ const _isDataStep136v = /name|mobile|district|area|lead|final|pay|otp|email|address|pincode|pin\s*code|aadhar|aadhaar|phone|contact|detail|dob|date of birth|village|place|location/i.test(String(state.lastStep||'')); if(state.lang && !state.driverFlow && !_isDataStep136v && !/\b(jobs?|vacanc(y|ies)|salary)\b|ജോലി|ശമ്പളം/i.test(transcribed)){ const _vk136 = aDoubtClassify(transcribed); if(_vk136 && _vk136!=='STOP'){ aDoubtStore(uid, _vk136, transcribed, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _vk136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
       }catch(e){ console.log('V268 voice fail', e.message); }
     }
     if(btnId && btnId.startsWith('LANG_')){
@@ -5333,6 +5335,29 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         return;
       }
     }catch(_){}
+    // ===== V364.169 JOB SEEKER - keyword -> redirect -> save -> stop. No reminders after. =====
+    // Priority: after 1988 + Stop (both above), before paid-claim / AI sorting. Typed text + transcribed voice only, never buttons.
+    try{
+      const _jobLow = String(txt||'');
+      const _isJob169 = txt && !btnId && (msg.type==='text' || msg.type==='audio') && /\b(jobs?|vacanc(y|ies)|salary)\b|ജോലി|ശമ്പളം/i.test(_jobLow);
+      if(_isJob169){
+        const _lang169 = (lang || state.lang || 'ml');
+        const _prevStep169 = String(state.lastStep||'');
+        const _kind169 = /driver|ഡ്രൈവർ|ഡ്രൈവര്/i.test(_jobLow) && /delivery|ഡെലിവറി/i.test(_jobLow) ? 'Driver + Delivery' : /driver|ഡ്രൈവർ|ഡ്രൈവര്/i.test(_jobLow) ? 'Driver' : /delivery|ഡെലിവറി/i.test(_jobLow) ? 'Delivery' : '';
+        const _redir169 = _lang169==='ml' ? `🙏 ജോലി ഓഫറുകൾ ഈ ചാറ്റിന്റെ ഭാഗമല്ല. 😊\n\nഡ്രൈവർ ജോലി ഒഴിവ് വരുമ്പോൾ കമ്പനി സോഷ്യൽ മീഡിയയിൽ അറിയിക്കും. ഞങ്ങളുടെ പേജ് / അക്കൗണ്ട് ഫോളോ ചെയ്യൂ. നിങ്ങളുടെ ഏരിയയിൽ ഒഴിവ് വന്നാൽ അറിയിക്കാം. 🙏` : _lang169==='hi' ? `🙏 नौकरी के ऑफर इस चैट का हिस्सा नहीं हैं। 😊\n\nजब ड्राइवर नौकरी का opening आएगा, कंपनी सोशल मीडिया पर बताएगी। कृपया हमारा page / account follow करें। आपके area में opening आने पर हम बताएँगे। 🙏` : `🙏 Job offers are not a part of this chat. 😊\n\nWhen a driver job opening comes, the company will announce it on social media. Please follow our page / account. We will inform you when there is an opening in your area. 🙏`;
+        // Save FIRST (JOB_SEEKER tab + System_Logs) so the record exists even if the send fails.
+        try{ await saveToSheet('JOB_SEEKER', [getISTTime(), uid, _lang169, 'JOB_SEEKER '+incomingPhoneId, 'Job: '+String(txt||'').slice(0,80), _kind169||'General', 'Job Seeker', 'Job Seeker - Stopped', 'Prev: '+_prevStep169], true); }catch(e){}
+        try{ await saveToSheet('System_Logs', [nowIso, uid, _lang169, 'JOB_SEEKER '+incomingPhoneId, 'Job keyword -> redirect + stop. Kind: '+(_kind169||'General')+' | Prev step: '+_prevStep169, 'Job Seeker', HELP_ADMIN, 'Job Seeker - Stopped', ''], false); }catch(e){}
+        // Stop: mark + clear EVERYTHING. No idle / hourly / video-check / install reminders after this.
+        state.lead = state.lead||{}; state.lead.jobSeeker = true; state.lead.jobKind = _kind169||'General'; state.lead.jobAt = getISTTime(); state.lead.jobPrevStep = _prevStep169;
+        state.lastStep = 'Job Seeker - Stopped'; state.phoneId = incomingPhoneId;
+        await setState(uid, state);
+        clearReminders(uid); clearIdleNudges(uid);
+        const _jm169 = textMessage(uid, _redir169, incomingPhoneId); _jm169._isIdle = true; // _isIdle: redirect must NOT re-arm a new idle chain
+        await sendWithDelay(_jm169);
+        return;
+      }
+    }catch(e){ console.log('V364.169 JOB SEEKER handler error', e.message); }
     // V310 FREE-TEXT PAID CLAIM: "yes i done payment" / "paid" / "payment done" typed after reminder -> same Confidence Check, do NOT trust blindly.
     try{
       const _low310 = String(txt||'').toLowerCase().trim();
@@ -7106,7 +7131,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.168', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.169', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7173,7 +7198,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.168';
+const V364_VERSION = 'V364.169';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7227,7 +7252,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.168 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.169 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
