@@ -649,6 +649,7 @@ function drvFriendlyStepName(lastStep, lang){
   if(/Driver - TESTTRIP/i.test(s)) return t('Test trip','Test trip','Test trip');
   if(/Driver - DATE/i.test(s)) return t('Test trip തീയതി തിരഞ്ഞെടുക്കൽ','Test trip तारीख़ चुनना','Selecting Test trip date');
   if(/Driver - (SUBMITTED|WAIT_TEST)/i.test(s)) return t('Test trip അംഗീകാരത്തിനായി കാത്തിരിക്കൽ','Test trip स्वीकृति की प्रतीक्षा','Waiting for Test trip approval');
+  if(/Driver - (Schedule Test Trip|Rebook Test Trip)/i.test(s)) return t('Test trip തീയതി തിരഞ്ഞെടുക്കൽ','Test trip तारीख़ चुनना','Selecting Test trip date'); // V364.167: exact Test Trip date step
   if(/Driver/i.test(s)) return t('ഡ്രൈവർ — വാഹനം ചേർക്കൽ','Driver — Vehicle jodna','Driver — Attach Cab');
   if(/Company Video/i.test(s)) return t('കമ്പനി വീഡിയോ','Company Video','Company Video');
   if(/Opportunity Video|Benefits|Support|Requirements/i.test(s)) return t('അവസരം മനസ്സിലാക്കൽ','Opportunity samajhna','Understanding Opportunity');
@@ -2832,7 +2833,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // If user already said NOT_INTERESTED, stop idle nudges
         if(state.lead.sentiment==='not_interested') return;
         await setState(uid, state);
-        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.164 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleStepName=(typeof drvFriendlyStepName==='function'?drvFriendlyStepName(state.lastStep, actualLang):state.lastStep); const _idleText=(stage===3)?_idleBase.replace('{{STEP}}', _idleStepName):_idleBase; const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
+        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.164 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleStepName=(typeof drvFriendlyStepName==='function'?drvFriendlyStepName(state.lastStep, actualLang):state.lastStep); const _idleText=(stage===3)?_idleBase.replace('{{STEP}}', _idleStepName):_idleBase+getIdleStepLine(actualLang, state.lastStep); /* V364.167: last-step notification in EVERY reminder stage (was Stage 3 only) */ const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
         if(stage===6){ try{ await autoFireLoser(uid, 'Idle - No Response After 1h/12h/24h Followups'); }catch(_){} } // V364.164 draft: 24h reminder adds user to Loosers list
         await saveToSheet('System_Logs',[getISTTime(), uid, actualLang, 'Idle Check Stage '+stage+' '+actualPhoneId, `No reply - Idle Stage ${stage} - Lead:${state.lead.intent||''} Sent:${state.lead.sentiment||''}`, 'Idle Check', HELP_ADMIN, 'Idle Check', ''], false);
         await logLeadPerfect(uid, state, {lastMsg:'[IDLE] No reply stage '+stage, summary:'Idle check sent stage '+stage});
@@ -5843,11 +5844,27 @@ Let's check Business Center details.
     }
     // ===== V284 GENERIC CONTINUE =====
     if(btnId==='GEN_CONTINUE'){
-      // Generic "Yes - Continue" from Are-you-there (non-video steps): resend the stuck step
       clearReminders(uid);
-      // V364.97: ONE shared Continue pattern - stopped-at (friendly name) + resend stuck step with what to do
+      // V364.167: NEVER let Continue fall to generic menu for driver / Test Trip steps.
+      const _stuck167 = String(state.lastStep||'');
+      if(/Test Trip|TestTrip|Driver|DRV|Cab Attach|Attach Cab|Attach Vehicle/i.test(_stuck167) || state.driverFlow){
+        await setState(uid, {...state, lastStep: _stuck167||'Test Trip - Pick Day', phoneId: incomingPhoneId});
+        const _m167 = lang==='ml' ? `👍 തുടരാം! 😊\n\n📍 നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *Test Trip — ദിവസം തിരഞ്ഞെടുക്കുക*\n\nTest Trip book ചെയ്യാൻ താഴെ നൽകിയിട്ടുള്ള മൂന്ന് ദിവസങ്ങളിൽ നിങ്ങൾക്ക് 24 മണിക്കൂർ ഓൺലൈനിൽ നിൽക്കാൻ സാധിക്കുന്ന ദിവസം തിരഞ്ഞെടുക്കുക:\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : lang==='hi' ? `👍 जारी रखते हैं! 😊\n\n📍 आप यहाँ रुके थे: *Test Trip — दिन चुनें*\n\nTest Trip book करने के लिए नीचे दिए तीन दिनों में से 24 घंटे ऑनलाइन रह सकने वाला दिन चुनें:\n\n👇 नीचे एक चुनें:` : `👍 Let's continue! 😊\n\n📍 You stopped at: *Test Trip — pick a day*\n\nTo book your Test Trip, pick one of the three days below on which you can stay online for 24 hours:\n\n👇 Tap one below:`;
+        await sendWithDelay(interactiveButton(uid, _m167, [{id:'DRV_TEST_DAY_3',title: lang==='ml'?'മൂന്നാം ദിവസം':lang==='hi'?'तीसरा दिन':'3rd Day'},{id:'DRV_TEST_DAY_4',title: lang==='ml'?'നാലാം ദിവസം':lang==='hi'?'चौथा दिन':'4th Day'},{id:'DRV_TEST_DAY_5',title: lang==='ml'?'അഞ്ചാം ദിവസം':lang==='hi'?'पाँचवाँ दिन':'5th Day'}], incomingPhoneId));
+        return;
+      }
       await setState(uid, {...state, lastStep: state.lastStep, phoneId: incomingPhoneId});
       await sendContinueResume(uid, state, lang, incomingPhoneId);
+      return;
+    }
+    // V364.167: New Test Trip day buttons + handler as one pair - no old driver button IDs touched.
+    if(btnId==='DRV_TEST_DAY_3'||btnId==='DRV_TEST_DAY_4'||btnId==='DRV_TEST_DAY_5'){
+      clearReminders(uid);
+      const _day167 = btnId==='DRV_TEST_DAY_3' ? (lang==='ml'?'മൂന്നാം ദിവസം':lang==='hi'?'तीसरा दिन':'3rd Day') : btnId==='DRV_TEST_DAY_4' ? (lang==='ml'?'നാലാം ദിവസം':lang==='hi'?'चौथा दिन':'4th Day') : (lang==='ml'?'അഞ്ചാം ദിവസം':lang==='hi'?'पाँचवाँ दिन':'5th Day');
+      await setState(uid, {...state, drvTestDay:_day167, lastStep:'Test Trip - Day Selected: '+_day167, phoneId: incomingPhoneId});
+      const _c167 = lang==='ml' ? `✅ Test Trip — ${_day167} തിരഞ്ഞെടുത്തു. 🙏\n\nടീം പരിശോധിച്ച് Confirm ചെയ്യും. Test Trip-ന് തയ്യാറായിരിക്കൂ. 😊` : lang==='hi' ? `✅ Test Trip — ${_day167} चुना गया। 🙏\n\nटीम जांचकर Confirm करेगी। Test Trip के लिए तैयार रहें। 😊` : `✅ Test Trip — ${_day167} selected. 🙏\n\nTeam will check and confirm. Stay ready for your Test Trip. 😊`;
+      await sendWithDelay(textMessage(uid, _c167, incomingPhoneId));
+      try{ await saveToSheet('System_Logs',[getISTTime(),uid,lang,'V364.167 Test Trip '+incomingPhoneId,'Test Trip day selected: '+_day167,'Test Trip',HELP_ADMIN,'Test Trip',''],false); }catch(e){}
       return;
     }
     // ===== V283 BUSY / STOP CHAIN =====
@@ -6470,6 +6487,9 @@ function v350DoubtAnswer(low, L){
         } else if(/Name|District|Address|Details|Lead/.test(_s)){
           _stepName='Details'; _stepQ = _L1==='ml' ? `📝 ${_s} — ഈ step-ന് വേണ്ട വിവരം ടൈപ്പ് ചെയ്യൂ.` : `📝 ${_s} — please type the detail for this step.`;
           _stepBtns=[{id:'AI_BUSINESS',title:(_L1==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L1==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_L1==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L1==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}];
+        } else if(/Test Trip|TestTrip|Driver|DRV|Cab Attach|Attach Cab/.test(_s)){
+          _stepName='Test Trip'; _stepQ = _L1==='ml' ? `🚗 Test Trip book ചെയ്യാൻ താഴെ നൽകിയിട്ടുള്ള മൂന്ന് ദിവസങ്ങളിൽ നിങ്ങൾക്ക് 24 മണിക്കൂർ ഓൺലൈനിൽ നിൽക്കാൻ സാധിക്കുന്ന ദിവസം തിരഞ്ഞെടുക്കുക:` : _L1==='hi' ? `🚗 Test Trip book करने के लिए नीचे दिए तीन दिनों में से 24 घंटे ऑनलाइन रह सकने वाला दिन चुनें:` : `🚗 To book your Test Trip, pick one of the three days below on which you can stay online for 24 hours:`;
+          _stepBtns=[{id:'DRV_TEST_DAY_3',title:(_L1==='ml'?'മൂന്നാം ദിവസം':'3rd Day')},{id:'DRV_TEST_DAY_4',title:(_L1==='ml'?'നാലാം ദിവസം':'4th Day')},{id:'DRV_TEST_DAY_5',title:(_L1==='ml'?'അഞ്ചാം ദിവസം':'5th Day')}];
         } else if(/Business.*Video Sent|AI Maya - Sorted Business|2 buttons|Business vs Services/.test(_s) || _s.includes('Business Opportunity')){
           _stepName='Business vs Services'; _stepQ = (_L1==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : _L1==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`); _stepBtns=[{id:'AI_BUSINESS',title:(_L1==='ml' ? 'ബിസിനസ്സ് അവസരങ്ങൾ' : _L1==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunities')},{id:'AI_SERVICES',title:(_L1==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _L1==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}];
         }
@@ -7051,7 +7071,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.166', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.167', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7118,7 +7138,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.166';
+const V364_VERSION = 'V364.167';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7172,7 +7192,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.166 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.167 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
