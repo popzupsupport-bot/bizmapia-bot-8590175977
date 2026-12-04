@@ -694,8 +694,8 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   // V364.164: Welcome waits for Language tap - no idle / real-time reminder is armed while waiting for language.
   try{ const _stW155 = await getState(uid); if(String(_stW155.lastStep||'')==='1988 - Waiting Language' && !_stW155.lang){ console.log('V364.164 SKIP idle arm - waiting for Language after 1988', uid); return; } }catch(e){}
   try{
-    for(let k of [...reminders.keys()]){ if(k.startsWith(uid+':maya_idle')){ clearTimeout(reminders.get(k)); reminders.delete(k); } }
-    if(redisReady && redis){ try{ const _rk=await redis.keys(`reminder:${uid}:maya_idle*`); if(_rk.length) await redis.del(..._rk); }catch(e){} }
+    for(let k of [...reminders.keys()]){ if(k.startsWith(uid+':maya_idle') || k.startsWith(uid+':maya_reminder')){ clearTimeout(reminders.get(k)); reminders.delete(k); } }
+    if(redisReady && redis){ try{ const _rk=await redis.keys(`reminder:${uid}:maya_idle*`); if(_rk.length) await redis.del(..._rk); }catch(e){} try{ const _rk2=await redis.keys(`reminder:${uid}:maya_reminder*`); if(_rk2.length) await redis.del(..._rk2); }catch(e){} }
   }catch(e){}
   // V364.114 EDIT 2: Stop-Confirm arms NOTHING. User pressed Stop -> Stop-Confirm message must not start a new idle chain.
   try{ const _stStop = await getState(uid); const _lsStop = String(_stStop.lastStep||''); if(_lsStop.includes('Stop - Confirm')){ console.log(`V364.114 SKIP idle arm - Stop-Confirm uid=${uid} last=${_lsStop}`); return; } }catch(e){}
@@ -704,19 +704,26 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
     const base = firstDelayMs||2*60*1000;
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
     const _chainId = Date.now();
+    // V364.168 CAP: one full 1-2-3 cycle per step per silence. If Stage 3 already fired on this same step, do NOT restart 1-2-3 - hourly nudge only.
+    let _capped168 = false; let _hourly168 = 0;
+    try{ const _stC = await getState(uid); const _ldC = (_stC && _stC.lead) || {}; if(_ldC.idleCycleStep && _ldC.idleCycleStep === _stC.lastStep){ if(_ldC.idleCycle>=1){ _capped168 = true; _hourly168 = Number(_ldC.idleHourly||0); } } else { try{ const _stR = await getState(uid); _stR.lead = _stR.lead||{}; _stR.lead.idleCycle = 0; _stR.lead.idleHourly = 0; _stR.lead.idleCycleStep = _stR.lastStep; await setState(uid, _stR); }catch(e){} } }catch(e){}
     // V364.99: VIDEO-WATCH WINDOW - between See Video and its reminder, NO no-activity (Are you there?) nudges. Video steps = lastStep contains 'Video Sent'. Q1 ('Q1 - After Company Video') is NOT a video window - nudges resume there.
     let _inVideoWindow = false;
     try{ const _stV = await getState(uid); _inVideoWindow = isVideoWatchWindow(_stV.lastStep); }catch(e){}
-    try{ const _st = await getState(uid); _st.idleChainId = _chainId; _st.lead = _st.lead||{}; _st.lead.lastIdleStage = 0; await setState(uid, _st); }catch(e){}
-    try{ globalThis.__idleStageSent = globalThis.__idleStageSent||{}; globalThis.__idleStageSent[uid]=0; if(redisReady && redis){ await redis.set(`idleStage:${uid}`,'0'); } }catch(e){}
+    try{ const _st = await getState(uid); _st.idleChainId = _chainId; _st.lead = _st.lead||{}; if(!_capped168) _st.lead.lastIdleStage = 0; await setState(uid, _st); }catch(e){}
+    try{ if(!_capped168){ globalThis.__idleStageSent = globalThis.__idleStageSent||{}; globalThis.__idleStageSent[uid]=0; if(redisReady && redis){ await redis.set(`idleStage:${uid}`,'0'); } } }catch(e){}
     // V364.99: Stages 1-3 are the no-activity nudges - skip them inside video-watch window. Stages 4-6 (1h/12h/24h finalizing) still arm.
-    if(!_inVideoWindow){
+    if(_capped168){
+      // V364.168 CAP: cycle already done on this step - one hourly nudge only, never 1-2-3 again.
+      if(_hourly168<3) scheduleReminder(uid,'maya_idle_hourly:'+_chainId, lang, 60*60*1000, phoneId);
+      else console.log(`V364.168 SKIP hourly - cap 3 reached uid=${uid}`);
+    } else if(!_inVideoWindow){
       scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId);
       scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, base*2, phoneId); // REMTIME-1: gaps = R, 2R, 3R
       scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, base*3, phoneId);
     } else { console.log(`V364.99 SKIP idle Stages 1-3 - in video-watch window uid=${uid} last=${String((await getState(uid).catch(()=>({}))).lastStep||'')}`); }
-    scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, base*3+1*60*60*1000, phoneId); // REMTIME-1: 1H after the 3rd real-time reminder
-    scheduleReminder(uid,'maya_idle_5:'+_chainId, lang, base*3+13*60*60*1000, phoneId); // REMTIME-1: 13H (owner spec: 13H 4.5 min)
+    if(!_capped168) scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, base*3+1*60*60*1000, phoneId); // REMTIME-1: 1H after the 3rd real-time reminder
+    if(!_capped168) scheduleReminder(uid,'maya_idle_5:'+_chainId, lang, base*3+13*60*60*1000, phoneId); // REMTIME-1: 13H (owner spec: 13H 4.5 min)
     scheduleReminder(uid,'maya_idle_6:'+_chainId, lang, base*3+24*60*60*1000, phoneId); // REMTIME-1: final 24H after the 3rd real-time reminder
   }catch(e){ console.log('idle schedule fail', e.message); }
 }
@@ -2700,6 +2707,15 @@ function remLongReset(uid){
   try{ globalThis.__remLong.delete(String(uid)); }catch(e){}
   try{ if(redisReady && redis){ redis.del(`remlong:${uid}`).catch(()=>{}); } }catch(e){}
 }
+// V364.168 CAP: idle is "running" if a full 1-2-3 cycle already fired on this step, or an idle stage 1-5 already sent in this silence. Soft + GEN nudges stay quiet then.
+async function idleIsRunning168(uid, state){
+  try{
+    if(state && state.lead && state.lead.idleCycle>=1) return true;
+    let _s = Number((globalThis.__idleStageSent && globalThis.__idleStageSent[String(uid)]) || 0);
+    try{ if(redisReady && redis){ const _rs = await redis.get(`idleStage:${uid}`); if(_rs!=null) _s = Math.max(_s, Number(_rs)||0); } }catch(e){}
+    return _s>=1 && _s<=5;
+  }catch(e){ return false; }
+}
 function scheduleReminder(uid, type, lang, ms, phoneId){
   const _created155 = Date.now(); // V364.164: timers born before a 1988 reset must die
   // V364.114 EDIT 1b: CENTRAL KILL - GEN_BUSY_CHECK is never scheduled from any path. The GEN loop (ARE_YOU_THERE <-> BUSY_CHECK every 2 min) caused the 13:22/13:24 repeats in the 919778728530 log.
@@ -2804,6 +2820,22 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         try{ await saveToSheet('System_Logs',[getISTTime(),uid,actualLang,'Talk Later Fired '+actualPhoneId,`Talk later fired - ${_tl}`,'Talk Later',HELP_ADMIN,'Talk Later',''],false); }catch(e){}
         return;
       }
+      if(type.includes('maya_idle_hourly')){
+        // V364.168 CAP: post-cycle hourly nudge - 1/hour, max 3, step line + Continue. Never re-arms 1-2-3.
+        if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
+        if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.168 SKIP hourly - service intro uid=${uid} last=${state.lastStep}`); return; }
+        if(isVideoWatchWindow(state.lastStep)){ console.log(`V364.168 SKIP hourly - video-watch window uid=${uid} last=${state.lastStep}`); return; }
+        try{ const _chainH = String(type).split(':')[1]||''; if(state.idleChainId && _chainH && String(state.idleChainId)!==String(_chainH)){ console.log(`V364.168 SKIP hourly stale chain uid=${uid}`); return; } }catch(e){}
+        state.lead = state.lead||{};
+        const _hc168 = Number(state.lead.idleHourly||0);
+        if(_hc168>=3){ console.log(`V364.168 SKIP hourly cap 3 reached uid=${uid}`); return; }
+        state.lead.idleHourly = _hc168+1;
+        await setState(uid, state);
+        try{ const _hBase=getIdleCheckText(actualLang, 1); const _hText=_hBase+getIdleStepLine(actualLang, state.lastStep); const _hm=interactiveButton(uid, _hText, mayaIdleButtons(actualLang, 1), actualPhoneId); _hm._isIdle=true; await sendWithDelay(_hm); }catch(e){ const _tmH=textMessage(uid, getIdleCheckText(actualLang, 1)+getIdleStepLine(actualLang, state.lastStep), actualPhoneId); _tmH._isIdle=true; await sendWithDelay(_tmH); }
+        if(_hc168+1<3){ try{ scheduleReminder(uid,'maya_idle_hourly:'+String(type).split(':')[1], actualLang, 60*60*1000, actualPhoneId); }catch(e){} }
+        try{ await saveToSheet('System_Logs',[getISTTime(), uid, actualLang, 'Idle Hourly '+(_hc168+1)+' '+actualPhoneId, `No reply - Hourly nudge ${_hc168+1}/3 - Lead:${state.lead.intent||''}`, 'Idle Check', HELP_ADMIN, 'Idle Check', ''], false); }catch(e){}
+        return;
+      }
       if(type.includes('maya_idle')){
         // V364.164: service intro = NO idle nudges at all. Only the 5-min Install Confirm speaks here.
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.164 SKIP idle - service intro uid=${uid} last=${state.lastStep}`); return; }
@@ -2826,6 +2858,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         try{ if(redisReady && redis){ const _rs = await redis.get(`idleStage:${uid}`); if(_rs!=null) _last = Math.max(_last, Number(_rs)||0); } }catch(e){}
         if(stage<=_last){ console.log(`V364.85 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
         globalThis.__idleStageSent[uid]=stage;
+        if(stage===3){ try{ state.lead.idleCycle=1; state.lead.idleCycleStep=state.lastStep; }catch(e){} } // V364.168 CAP: full 1-2-3 cycle done on this step
         try{ if(redisReady && redis){ await redis.set(`idleStage:${uid}`, String(stage)); } }catch(e){}
         state.lead = state.lead || {};
         state.lead.idleCount = (state.lead.idleCount||0)+1;
@@ -2842,6 +2875,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
       // ===== V250 MAYA REMINDER (soft finalize reminder) =====
       if(type.includes('maya_reminder')){
         if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
+        if(await idleIsRunning168(uid, state)){ console.log(`V364.168 SKIP soft reminder - idle running uid=${uid}`); return; }
         const avoid = (state.lead&&state.lead.avoidCount)||0;
         let kind = 'finalize'; if(avoid>=3) kind='last'; else if(avoid>=2) kind='serious';
         const txtR = getSoftReminderText(actualLang, kind);
@@ -2982,6 +3016,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         try{ await autoFireLoser(uid, 'OPP - No Response After 1h/12h/24h Followups'); }catch(_){}
       } else if(type.includes('GEN_ARE_YOU_THERE')){
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.164 SKIP GEN_ARE_YOU_THERE - service intro uid=${uid} last=${state.lastStep}`); return; }
+        if(await idleIsRunning168(uid, state)){ console.log(`V364.168 SKIP GEN_ARE_YOU_THERE - idle running uid=${uid}`); return; }
         // V284 GENERIC 1st AI reminder (every stuck step, not just video): "Are you there?" + names the stuck step. Only if user still stuck (lastActive old + lastStep unchanged).
         const stuckName = (typeof drvFriendlyStepName==='function' ? drvFriendlyStepName(state.lastStep, actualLang) : (state.lastStep||'last step'));
         const areG = actualLang==='ml' ? `ഹലോ, അവിടെയുണ്ടോ? 😊\n\nനിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*\nവീഡിയോ / മെസേജ് കാണാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ?\n\n👉 തുടരാൻ *അതെ - തുടരാം* / *ഇപ്പോൾ കാണാം* — ഞാൻ ഇവിടെ തന്നെയുണ്ട്:` : actualLang==='hi' ? `हैलो, आप वहाँ हैं? 😊\n\nआप यहाँ रुके थे: *${stuckName}*\nवीडियो / मैसेज देखने का मौका मिला? कोई doubt है?\n\n👉 जारी रखने के लिए *हाँ - जारी रखें* / *अभी देखें* — मैं यहीं हूँ:` : `Hello, are you there? 😊\n\nYou stopped at: *${stuckName}*\nDid you get a chance to watch / read it? Any doubt?\n\n👉 To continue, tap Yes / Watch now — I'm right here:`;
@@ -7071,7 +7106,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.167', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.168', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7138,7 +7173,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.167';
+const V364_VERSION = 'V364.168';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7192,7 +7227,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.167 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.168 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
