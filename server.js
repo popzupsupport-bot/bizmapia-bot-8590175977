@@ -1,4 +1,8 @@
-// V364.175-FIX - 174 + KASARAGOD ID FIX + LINE 249 FALLBACK. Phone Number ID 1460524916252807 (0) -> 1469524916252807 (9, per Meta WhatsApp Manager screenshot). No other logic change.
+// V364.176 - 175-FIX + BUSINESS SEARCHES ONLY. Company + Franchisees, all 3 languages.
+// (1) Main tab button: Business Directory -> Business searches (same label all languages)
+// (2) Business searches step: Message 1 + watch video, then 2-min reminder only, then STOP. No 1h/12h/24h.
+// (3) Old Call Now / BIZ_REGISTER 1h/12h/24h reminders for this step DELETED.
+// No other step, no other flow, no other text touched.
 // V364.121 - Built from V364.121 - DELETE BLOCKING GENERIC SVC_ HANDLER ONLY (V257 svcFixed). Finalized L-flow SVC_ handler (V364.76 old file) now runs for franchisee + company services. NOTHING ELSE.
 // FIX: restoreRemindersFromRedis now skips any non-idle reminder >5 min overdue (delete, never re-fire). Before: overdue install: reminders fired 5 seconds after every boot (the 'restored 5 reminders' line). maya_idle was already never restored. All other V364.114 logic unchanged.
 // FIX: (1) GEN ping-pong loop killed - GEN_ARE_YOU_THERE no longer arms GEN_BUSY_CHECK, and scheduleReminder refuses GEN_BUSY_CHECK entirely.
@@ -281,7 +285,7 @@ async function sendFranchiseeServicesMenu(uid, lang, phoneId){
   try{
     await sendWithDelay(interactiveButton(uid, q, [b('SVC_RIDE','🚖 ഓൺലൈൻ ടാക്സി','🚖 Online Taxi','🚖 ऑनलाइन टैक्सी'), b('SVC_DELIVERY','🛵 ഓൺലൈൻ ഡെലിവറി','🛵 Online Delivery','🛵 ऑनलाइन डिलीवरी'), b('SVC_BOOKING','📅 ഓൺലൈൻ ബുക്കിംഗ്','📅 Online Booking','📅 ऑनलाइन बुकिंग')], phoneId));
     await delay(300);
-    await sendWithDelay(interactiveButton(uid, lang==='ml' ? `👉 4-ാമത്തെ സേവനം:` : lang==='hi' ? `👉 4th service:` : `👉 4th service:`, [b('SVC_BIZDIR','📖ബിസിനസ്സ് ഡയറക്ടറി','📖Business Directory','📖बिज़नेस डायरेक्टरी'), b('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], phoneId));
+    await sendWithDelay(interactiveButton(uid, lang==='ml' ? `👉 4-ാമത്തെ സേവനം:` : lang==='hi' ? `👉 4th service:` : `👉 4th service:`, [b('SVC_BIZDIR','Business searches','Business searches','Business searches'), b('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], phoneId));
   }catch(e){ await sendWithDelay(textMessage(uid, q, phoneId)); }
 }
 const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','918590183646']);
@@ -2454,7 +2458,7 @@ async function repeatLastStep(uid, state, lang, phoneId){
     }
   if(state.service){
     if(state.service==='SVC_RIDE') return await sendWithDelay(interactiveButton(uid, L.rideSelected, L.rideButtons, phoneId));
-    if(state.service==='SVC_BIZDIR') return await sendWithDelay(interactiveButton(uid, L.bizDirSelected, L.bizDirButtons, phoneId));
+    if(state.service==='SVC_BIZDIR') return await sendWithDelay(singleCta(uid, L.bizDirSelected, {title:'watch video', url:'https://youtu.be/uiRuxbktLPs?si=WR8cwF-3GUNxjLAM'}, phoneId));
     if(state.service==='SVC_DELIVERY') return await sendWithDelay(interactiveButton(uid, L.deliverySelected, L.deliveryButtons, phoneId));
     if(state.service==='SVC_BOOKING') return await sendWithDelay(interactiveButton(uid, L.bookingSelected, L.bookingButtons, phoneId));
     if(last.includes('Company Video')){
@@ -2915,6 +2919,16 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // <<< V364.164 INSTALL CONFIRM BODY - HIGHLIGHT END <<<
         return;
       }
+      // V364.176 BIZ_SEARCHES 2-min reminder - ONCE, then STOP. No 1h/12h/24h.
+      if(type.includes('BIZ_SEARCHES')){
+        if(String(state.lastStep||'')!=='Business searches - Video Sent'){ console.log('V364.176 SKIP BIZ_SEARCHES - no longer on video step: '+state.lastStep); return; }
+        const _bs = actualLang==='ml' ? `വീഡിയോ കണ്ടോ? 👀\nഇപ്പോൾ നിങ്ങളുടെ ബിസിനസ്സ് രജിസ്റ്റർ ചെയ്ത് ഇന്ത്യ മുഴുവൻ ഉപഭോക്താക്കളെ നേടൂ. ദിവസവും നിരവധി പ്രാദേശിക ബിസിനസ്സുകൾ ലിസ്റ്റ് ചെയ്യുന്നുണ്ട്. 🇮🇳\nനിങ്ങളുടെ ബിസിനസ്സ് ബിസ്മാപ്പിയയിൽ നൽകുന്നതിന് ചുവടെയൂള്ള ഞങ്ങളുടെ വെബ്സൈറ്റ് ലിങ്കിൽ ക്ലിക്ക് ചെയ്യുക ഗൂഗിൾ സൈൻ ഇൻ ചെയ്ത് നിങ്ങളുടെ ബിസിനസ്സ് പ്രൊഫൈൽ നൽകുക. 🌐` : actualLang==='hi' ? `क्या आपने वीडियो देखा? 👀\nअभी अपना बिज़नेस रजिस्टर करें और पूरे भारत में ग्राहकों तक पहुँचें। हर दिन कई स्थानीय बिज़नेस लिस्ट हो रहे हैं। 🇮🇳\nबिज़मापिया में अपना बिज़नेस जोड़ने के लिए नीचे दी गई हमारी वेबसाइट लिंक पर क्लिक करें, Google से साइन इन करें और अपना बिज़नेस प्रोफाइल डालें। 🌐` : `Did you watch the video? 👀\nRegister your business now and reach customers all over India. Many local businesses are listing every day. 🇮🇳\nTo add your business in Bizmapia, click on our website link below, sign in with Google and enter your business profile. 🌐`;
+        const _bsLabel = actualLang==='ml' ? `സംശയങ്ങൾക്ക് ബന്ധപ്പെടുക 📞` : actualLang==='hi' ? `शंकाओं के लिए संपर्क करें 📞` : `For doubts, contact 📞`;
+        await sendCtaSequence(uid, _bs + '\n\n' + _bsLabel, [{type:'url', title:'Website', url:'https://www.bizmapia.com'},{type:'phone', title:'Call', phone:'918590183646'}], actualPhoneId);
+        clearReminders(uid);
+        await setState(uid, {...state, lastStep:'Business searches - Done', phoneId: actualPhoneId});
+        return;
+      }
       // V247 PAY5MIN: if still in Pay step and NOT verified/claimed, re-send Pay-Now CTA. If already paid/verified, do nothing.
       if(type.includes('PAY5MIN')){
         const ls=String(state.lastStep||'');
@@ -3265,10 +3279,10 @@ Learn about our Business / Earning Opportunity Click here and apply now 👇`,
     useServices:`🛍️ Want to USE our services?
 Experience our service — select any one 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
-    useButtons:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'📖 Business Directory'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'}],
+    useButtons:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 Book Anything'}],
     moreServices:`More services:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'📖 Business Directory'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'},{id:'SVC_BOOKING',title:'📦 Book Anything'},{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
+    services:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'},{id:'SVC_BOOKING',title:'📦 Book Anything'},{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
     noLang:`Sorry, You are not selected any Language.\n\nPlease select your preferred language from below:-`,
     noService:`You haven't selected any service yet.\n\nPlease click any one service from below:-`,
     rideSelected:`👍 Got it! You selected Online Taxi. 🙏\n\n👇 Understanding your need, pick what suits you, I will give more details. 🚖\n\nTo use a vehicle for travel, tap the "Customer" button. 🧍\n\nTo attach your vehicle, tap the "Driver" button. 🚗`,
@@ -3280,7 +3294,7 @@ Experience our service — select any one 👇`,
     yesActivate:'Yes, activate', noLater:'No, will do later',
     activated:`Great, we are activating your offer in your app login, Login to our app now and check your offers by completing your first trip\n\nFeel free to chat on our customer care for future contacts`,
     helpAdmin:`Help ${HELP_ADMIN}`, helpMarketing:`Help ${HELP_MARKETING}`,
-    bizDirSelected:`Great you selected "Business Directory"\nRegister your business and get customers from all India. 10 Lakh+ local businesses already listed.\nPlease select any one option from below:-`,
+    bizDirSelected:`You selected "Business Directory", great. 👏\n\nWatch the video below to understand why you should add your business in Bizmapia. 🎥`,
     bizDirButtons:[{id:'BIZ_REGISTER',title:'Register Business'},{id:'BIZ_ADS',title:'Start Advertising'}],
     bizRegister:`Register your business on Bizmapia and start getting more customers, leads and bookings.\n\nClick below to register on website or call us:`,
     bizAds:`Start advertising your business on Bizmapia and get 10x more customers.\n\nClick below to start advertising or call us:`,
@@ -3352,10 +3366,10 @@ ${LINKS_V92.tenderDistrict}
     useServices:`🛍️ हमारी सर्विस USE करना चाहते हैं?
 अपनी सर्विस अनुभव करें — नीचे से कोई एक चुनें 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
-    useButtons:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'📖 बिजनेस डायरेक्टरी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'}],
+    useButtons:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'}],
     moreServices:`और सेवाएं:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'📖 बिजनेस डायरेक्टरी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
+    services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
     noLang:`क्षमा करें, आपने कोई भाषा नहीं चुनी।\n\nकृपया नीचे से अपनी पसंदीदा भाषा चुनें:-`,
     noService:`आपने अभी तक कोई सेवा नहीं चुनी।\n\nकृपया नीचे से कोई एक सेवा चुनें:-`,
     rideSelected:`👍 समझ गया! आपने ऑनलाइन टैक्सी चुना है। 🙏\n\n👇 आपकी ज़रूरत समझकर आपके लिए सही विकल्प चुनिए, और जानकारी देता हूँ। 🚖\n\nगाड़ी यात्रा के लिए इस्तेमाल करने के लिए "Customer" बटन दबाएँ। 🧍\n\nअपनी गाड़ी जोड़ने के लिए "Driver" बटन दबाएँ। 🚗`,
@@ -3367,7 +3381,7 @@ ${LINKS_V92.tenderDistrict}
     yesActivate:'हाँ, सक्रिय करें', noLater:'बाद में करूंगा',
     activated:`बहुत बढ़िया, हम आपके ऐप लॉगिन में आपका ऑफर सक्रिय कर रहे हैं, अभी हमारे ऐप में लॉगिन करें और अपनी पहली यात्रा पूरी करके अपने ऑफर देखें`,
     helpAdmin:`सहायता ${HELP_ADMIN}`, helpMarketing:`सहायता ${HELP_MARKETING}`,
-    bizDirSelected:`बहुत बढ़िया आपने "बिजनेस डायरेक्टरी" चुना\nअपना व्यवसाय रजिस्टर करें और पूरे भारत से ग्राहक प्राप्त करें।\nकृपया नीचे से कोई एक विकल्प चुनें:-`,
+    bizDirSelected:`आपने "बिज़नेस डायरेक्टरी" चुना, बहुत अच्छा। 👏\n\nबिज़मापिया में अपना बिज़नेस क्यों जोड़ना चाहिए, यह समझने के लिए नीचे दिया गया वीडियो देखें। 🎥`,
     bizDirButtons:[{id:'BIZ_REGISTER',title:'बिजनेस रजिस्टर करें'},{id:'BIZ_ADS',title:'विज्ञापन शुरू करें'}],
     bizRegister:`Bizmapia पर अपना व्यवसाय रजिस्टर करें और अधिक ग्राहक, लीड और बुकिंग प्राप्त करना शुरू करें।\n\nनीचे वेबसाइट पर क्लिक करें या कॉल करें:`,
     bizAds:`Bizmapia पर अपने व्यवसाय का विज्ञापन शुरू करें और 10 गुना अधिक ग्राहक प्राप्त करें।\n\nनीचे क्लिक करें:`,
@@ -3444,10 +3458,10 @@ ${LINKS_V92.tenderDistrict}
     useServices:`🛍️ ഞങ്ങളുടെ സേവനം USE ചെയ്യണോ?
 ഞങ്ങളുടെ സേവനം അനുഭവിക്കൂ — താഴെ നിന്ന് ഒരെണ്ണം തിരഞ്ഞെടുക്കൂ 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
-    useButtons:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'📖 ബിസിനസ് ഡയറക്ടറി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'}],
+    useButtons:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'}],
     moreServices:`കൂടുതൽ സേവനങ്ങൾ:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'📖 ബിസിനസ് ഡയറക്ടറി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
+    services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
     noLang:`ക്ഷമിക്കണം, നിങ്ങൾ ഒരു ഭാഷയും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഇഷ്ട ഭാഷ തിരഞ്ഞെടുക്കുക:-`,
     noService:`നിങ്ങൾ ഇതുവരെ ഒരു സേവനവും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഒരു സേവനം ക്ലിക്ക് ചെയ്യുക:-`,
     rideSelected:`👍 മനസ്സിലായി! ഓൺലൈൻ ടാക്സി എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങളുടെ ആവശ്യം മനസിലാക്കി നിങ്ങൾക്ക് അനുയോജ്യമായത് ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. 🚖\n\nനിങ്ങൾ വാഹനം യാത്രാ ആവശ്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നതിനായി "കസ്റ്റമർ" എന്ന ബട്ടൺ അമർത്തുക. 🧍\n\nനിങ്ങളുടെ വാഹനം ബന്ധിപ്പിക്കുന്നതിനായി "ഡ്രൈവർ" എന്ന ബട്ടൺ അമർത്തുക. 🚗`,
@@ -3459,7 +3473,7 @@ ${LINKS_V92.tenderDistrict}
     yesActivate:'അതെ, സജീവമാക്കുക', noLater:'പിന്നീട് ചെയ്യാം',
     activated:`നന്നായി, ഞങ്ങൾ നിങ്ങളുടെ ആപ്പ് ലോഗിനിൽ നിങ്ങളുടെ ഓഫർ സജീവമാക്കുന്നു, ഇപ്പോൾ ഞങ്ങളുടെ ആപ്പിൽ ലോഗിൻ ചെയ്ത് ആദ്യ യാത്ര പൂർത്തിയാക്കി നിങ്ങളുടെ ഓഫറുകൾ പരിശോധിക്കുക`,
     helpAdmin:`സഹായം ${HELP_ADMIN}`, helpMarketing:`സഹായം ${HELP_MARKETING}`,
-    bizDirSelected:`നിങ്ങൾ "ബിസിനസ് ഡയറക്ടറി" തിരഞ്ഞെടുത്തു, നന്നായി\nനിങ്ങളുടെ ബിസിനസ്സ് രജിസ്റ്റർ ചെയ്ത് ഇന്ത്യ മുഴുവൻ ഉപഭോക്താക്കളെ നേടൂ. 10 ലക്ഷത്തിലധികം പ്രാദേശിക ബിസിനസ്സുകൾ ഇതിനകം ലിസ്റ്റ് ചെയ്തിട്ടുണ്ട്.\nതാഴെ നിന്ന് ഒരു ഓപ്ഷൻ തിരഞ്ഞെടുക്കുക:-`,
+    bizDirSelected:`നിങ്ങൾ "ബിസിനസ് ഡയറക്ടറി" തിരഞ്ഞെടുത്തു, നന്നായി. 👏\n\nബിസ്മാപ്പിയയിൽ എന്തിന് നിങ്ങളുടെ ബിസിനസ്സ് ചേർക്കണം എന്ന് മനസിലാക്കുവാൻ ചുവടെയുള്ള വീഡിയോ കാണുക. 🎥`,
     bizDirButtons:[{id:'BIZ_REGISTER',title:'ബിസിനസ് ചേർക്കൂ'},{id:'BIZ_ADS',title:'പരസ്യം തുടങ്ങുക'}],
     bizRegister:`Bizmapia-യിൽ നിങ്ങളുടെ ബിസിനസ്സ് രജിസ്റ്റർ ചെയ്ത് കൂടുതൽ ഉപഭോക്താക്കളെയും ലീഡുകളെയും ബുക്കിംഗുകളെയും നേടാൻ തുടങ്ങൂ.\n\nതാഴെ വെബ്സൈറ്റിൽ ക്ലിക്ക് ചെയ്യുക അല്ലെങ്കിൽ വിളിക്കുക:`,
     bizAds:`Bizmapia-യിൽ നിങ്ങളുടെ ബിസിനസ്സ് പരസ്യം ചെയ്യാൻ തുടങ്ങൂ, 10 മടങ്ങ് കൂടുതൽ ഉപഭോക്താക്കളെ നേടൂ.\n\nതാഴെ ക്ലിക്ക് ചെയ്യുക:`,
@@ -5301,7 +5315,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       await setState(uid,{...state, lang:sl, lastStep:'AI Maya - Services Menu', aiMode:true});
       try{ await sendWithDelay(interactiveButton(uid, (sl==='ml' ? `👍 മനസ്സിലായി! സേവനങ്ങൾ ഉപയോഗിക്കണം എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങൾക്ക് ഏത് സർവീസ് ആണ് വേണ്ടത്? ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. ✨` : sl==='hi' ? `👍 समझ गया! आपने सेवाएं इस्तेमाल करनी हैं, यही चुना है। 🙏\n\n👇 आपको कौन सी सर्विस चाहिए? एक चुनिए, और जानकारी देता हूँ। ✨` : `👍 Got it! You selected that you want to use services. 🙏\n\n👇 Which service do you need? Pick one, I will give more details. ✨`), [b2('SVC_RIDE','🚖 ഓൺലൈൻ ടാക്സി','🚖 Online Taxi','🚖 ऑनलाइन टैक्सी'), b2('SVC_DELIVERY','🛵 ഓൺലൈൻ ഡെലിവറി','🛵 Online Delivery','🛵 ऑनलाइन डिलीवरी'), b2('SVC_BOOKING','📅 ഓൺലൈൻ ബുക്കിംഗ്','📅 Online Booking','📅 ऑनलाइन बुकिंग')], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, (sl==='ml' ? `👍 മനസ്സിലായി! സേവനങ്ങൾ ഉപയോഗിക്കണം എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങൾക്ക് ഏത് സർവീസ് ആണ് വേണ്ടത്? ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. ✨` : sl==='hi' ? `👍 समझ गया! आपने सेवाएं इस्तेमाल करनी हैं, यही चुना है। 🙏\n\n👇 आपको कौन सी सर्विस चाहिए? एक चुनिए, और जानकारी देता हूँ। ✨` : `👍 Got it! You selected that you want to use services. 🙏\n\n👇 Which service do you need? Pick one, I will give more details. ✨`), incomingPhoneId)); }
       await delay(300);
-      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BIZDIR','📖ബിസിനസ്സ് ഡയറക്ടറി','📖Business Directory','📖बिज़नेस डायरेक्टरी'), b2('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], incomingPhoneId)); }catch(e){}
+      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BIZDIR','Business searches','Business searches','Business searches'), b2('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], incomingPhoneId)); }catch(e){}
       await saveToSheet('System_Logs',[nowIso,uid,sl,'AI Services Menu '+incomingPhoneId,'User tapped Know Our Services - showed 4 services','AI Services',HELP_ADMIN,'AI Services Menu',''],false);
       return;
     }
@@ -5813,7 +5827,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       state.service=btnId; state.lastStep=btnId; state.phoneId=incomingPhoneId; await setState(uid,state);
       clearReminders(uid);
       if(btnId==='SVC_RIDE'){ await sendWithDelay(interactiveButton(uid, L.rideSelected, L.rideButtons, incomingPhoneId)); }
-      else if(btnId==='SVC_BIZDIR'){ await sendWithDelay(interactiveButton(uid, L.bizDirSelected, L.bizDirButtons, incomingPhoneId)); }
+      else if(btnId==='SVC_BIZDIR'){ state.lastStep='Business searches - Video Sent'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendWithDelay(singleCta(uid, L.bizDirSelected, {title:'watch video', url:'https://youtu.be/uiRuxbktLPs?si=WR8cwF-3GUNxjLAM'}, incomingPhoneId)); scheduleReminder(uid, 'install:BIZ_SEARCHES:2MIN', lang, 2*60*1000, incomingPhoneId); }
       else if(btnId==='SVC_DELIVERY'){ await sendWithDelay(interactiveButton(uid, L.deliverySelected, L.deliveryButtons, incomingPhoneId)); }
       else if(btnId==='SVC_BOOKING'){ await sendWithDelay(interactiveButton(uid, L.bookingSelected, L.bookingButtons, incomingPhoneId)); }
       else       if(btnId==='SVC_OPP'){ 
@@ -5870,8 +5884,8 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       return;
     }
     if(btnId==='RIDE_BOOK'){ state.sub='RIDE_BOOK'; state.lastStep='Book a Cab'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bookCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE}], incomingPhoneId); /* V364.164: NO Call Now for customers */ await saveToSheet('Ride_Hailing', [nowIso, uid, lang, 'Ride Hailing '+incomingPhoneId, 'Book a Cab', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:SVC_INSTALL_CONFIRM:5', lang, 5*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_BOOK:1', lang, 1*60*60*1000, incomingPhoneId); return; } /* V364.164: services stop at 1h final */
-    if(btnId==='BIZ_REGISTER'){ state.sub='BIZ_REGISTER'; state.lastStep='Register Business'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizRegister, [{type:'url', title:'Register', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Register Business', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:BIZ_REGISTER:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_REGISTER:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_REGISTER:24', lang, 24*60*60*1000, incomingPhoneId); return; }
-    if(btnId==='BIZ_ADS'){ state.sub='BIZ_ADS'; state.lastStep='Start Advertising'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizAds, [{type:'url', title:'Advertise Now', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Start Advertising', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:BIZ_ADS:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_ADS:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BIZ_ADS:24', lang, 24*60*60*1000, incomingPhoneId); return; }
+    if(btnId==='BIZ_REGISTER'){ state.sub='BIZ_REGISTER'; state.lastStep='Register Business'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizRegister, [{type:'url', title:'Register', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Register Business', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); return; }
+    if(btnId==='BIZ_ADS'){ state.sub='BIZ_ADS'; state.lastStep='Start Advertising'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizAds, [{type:'url', title:'Advertise Now', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Start Advertising', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); return; }
     if(btnId==='DEL_ORDER'){ state.sub='DEL_ORDER'; state.lastStep='Order Stores'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.delOrder, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Delivery', [nowIso, uid, lang, 'Online Delivery '+incomingPhoneId, 'Order from Stores', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:DEL_ORDER:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:DEL_ORDER:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:DEL_ORDER:24', lang, 24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='DEL_PARTNER'){ state.sub='DEL_PARTNER'; state.lastStep='Delivery Partner'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.delPartner, [{type:'url', title:'Android', url:PLAY_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Delivery', [nowIso, uid, lang, 'Online Delivery '+incomingPhoneId, 'Delivery Partner', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:DEL_PARTNER:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:DEL_PARTNER:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:DEL_PARTNER:24', lang, 24*60*60*1000, incomingPhoneId); return; }
     if(btnId==='BOOK_ROOM'){ state.sub='BOOK_ROOM'; state.lastStep='Book Rooms'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bookRoom, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Booking', [nowIso, uid, lang, 'Online Booking '+incomingPhoneId, 'Book Rooms', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:BOOK_ROOM:1', lang, 1*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BOOK_ROOM:12', lang, 12*60*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:BOOK_ROOM:24', lang, 24*60*60*1000, incomingPhoneId); return; }
@@ -5937,7 +5951,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       // V364.85 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
       state.lastStep='Services Only - Just Enquiry'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const justHead = lang==='ml' ? `👍 നന്ദി! 😊\n\n**ഞങ്ങളുടെ സേവനങ്ങൾ**\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `👍 धन्यवाद! 😊\n\n**हमारी सेवाएँ**\n\n👇 एक चुनें:` : `👍 Thank you! 😊\n\n**Our Services**\n\n👇 Select one:`;
-      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Cab Booking'},{id:'SVC_BIZDIR',title:'Business Directory'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Cab Booking'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
       const justHead2 = lang==='ml' ? `👇 അല്ലെങ്കിൽ ഇതിൽ ഒന്ന്:` : lang==='hi' ? `👇 या इनमें से एक:` : `👇 Or one of these:`;
       await sendWithDelay(interactiveButton(uid, justHead2, [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId));
       return;
@@ -7309,7 +7323,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.175', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.176', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7376,7 +7390,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.169';
+const V364_VERSION = 'V364.176';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7430,7 +7444,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.175 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.176 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
