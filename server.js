@@ -1,4 +1,8 @@
-// V364.178 - 177 + GLOBAL TYPED INTENT ONLY. Company + Franchisees, all 3 languages.
+// V364.179 - 178 + OPTION-A SECURITY ONLY (ADMIN allowlist, Razorpay log-only). Company + Franchisees, all 3 languages.
+// V364.179: ADMIN allowlist only - public: /, /webhook, /razorpay-webhook, /health, /tenders/*, /public/tenders/*. Everything else needs ADMIN_KEY (fallback FIRE_KEY) via ?key= / body key / x-admin-key. Fail-closed: if ADMIN_KEY not set, admin routes reject.
+// V364.179 PLACEMENT FIX: allowlist sits right after the body parser (only CORS + body parser before it). Earlier draft had it at ~line 6900, which left /fire-template1 + /fire-template2 (lines ~3552/3557) open - Express only gates routes registered AFTER the middleware. All 44 routes after it are now gated.
+// V364.179: Razorpay stays LOG-ONLY (no 401) - no MATCH history in last 7 days; enforce in 179.1 after first real payment shows RZP-SIG MATCH.
+// No bot flow, no step, no text, no reminder changed.
 // V364.178 FIX: 1 global typed-intent mapper before the step-aware mapper. Universal intents (Later / Need Time / Kandu-on-Video-steps) win in EVERY step. Step-specific Yes/No (Corp Check, Agreement Date, etc.) still use their own mapper. Typed plain 'stop' still asks Stop-confirm first (locked V364.174/177); 'Plz leave me' still final-stops above. Button taps UNCHANGED. No new reminder, no new text, no language switch. No other step, no other flow, no other text touched.
 // V364.177 FIX: typed 'അതേ' / 'Yes' / 'हाँ' while lastStep = Stop - Confirm now = tapping STOP_FINAL (bye + STOPPED, no Welcome, no idle). Typed 'പിന്നീട്' / 'Later' / 'बाद में' while in Stop - Confirm now = tapping STOP_LATER. Before: typed Stop-confirm answers fell through to generic handler -> Welcome restart + idle nudges (screenshot bug). Button taps UNCHANGED. No other step, no other flow, no other text touched.
 // (1) Main tab button: Business Directory -> Business searches (same label all languages)
@@ -195,6 +199,31 @@ const app = express();
 app.use((req,res,next)=>{ res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS'); res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization'); if(req.method==='OPTIONS') return res.sendStatus(200); next(); });
 // ===== END V341 CORS =====
 app.use(bodyParser.json({ verify: (req,res,buf)=>{ req.rawBody = buf; } }));
+
+// ===== V364.179 OPTION-A SECURITY - ADMIN ALLOWLIST ONLY - NO FLOW CHANGE =====
+// Public (no key): /, /webhook (GET+POST), /razorpay-webhook, /health, /tenders/*, /public/tenders/*
+// Everything else requires ADMIN_KEY via ?key= or POST body key. Fail-closed: if ADMIN_KEY not set, admin routes reject.
+// Inbox HTML sends ?key= - no CORS change, no header needed.
+const ADMIN_KEY_179 = process.env.ADMIN_KEY || process.env.FIRE_KEY || '';
+function requireAdminKey179(req,res,next){
+  try{
+    if(!ADMIN_KEY_179){ console.log('V364.179 ADMIN_KEY missing - reject admin route'); return res.status(401).send('Unauthorized - ADMIN_KEY not set in Render'); }
+    const k = (req.query && (req.query.key || req.query.admin_key)) || (req.body && (req.body.key || req.body.admin_key)) || req.headers['x-admin-key'] || '';
+    let ok = false;
+    try{ const a = Buffer.from(String(k)); const b = Buffer.from(String(ADMIN_KEY_179)); if(a.length===b.length){ let d=0; for(let i=0;i<a.length;i++) d |= a[i]^b[i]; ok = (d===0); } }catch(e){ ok = (String(k)===String(ADMIN_KEY_179)); }
+    if(ok) return next();
+    return res.status(401).send('Unauthorized - admin key required');
+  }catch(e){ return res.status(401).send('Unauthorized'); }
+}
+app.use((req,res,next)=>{
+  try{
+    const p = String(req.path||'');
+    if(p==='/' || p==='/webhook' || p==='/razorpay-webhook' || p==='/health' || p==='/tenders' || p.startsWith('/tenders/') || p==='/public/tenders' || p.startsWith('/public/tenders/')) return next();
+    return requireAdminKey179(req,res,next);
+  }catch(e){ return res.status(401).send('Unauthorized'); }
+});
+// ===== END V364.179 ADMIN ALLOWLIST =====
+
 
 // ===== V247 - TENDER SERVING - ONLY TENDER/ANNEXURE EDIT - 12 FINAL PDFs - GUARANTEED AFTER PAYMENT =====
 const path = require('path');
@@ -7394,7 +7423,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.178', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.179', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7461,7 +7490,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.178';
+const V364_VERSION = 'V364.179';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7515,7 +7544,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.178 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.179 OPTION-A-SECURITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
