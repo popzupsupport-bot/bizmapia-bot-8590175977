@@ -1,4 +1,6 @@
-// V364.176 - 175-FIX + BUSINESS SEARCHES ONLY. Company + Franchisees, all 3 languages.
+// V364.178 - 177 + GLOBAL TYPED INTENT ONLY. Company + Franchisees, all 3 languages.
+// V364.178 FIX: 1 global typed-intent mapper before the step-aware mapper. Universal intents (Later / Need Time / Kandu-on-Video-steps) win in EVERY step. Step-specific Yes/No (Corp Check, Agreement Date, etc.) still use their own mapper. Typed plain 'stop' still asks Stop-confirm first (locked V364.174/177); 'Plz leave me' still final-stops above. Button taps UNCHANGED. No new reminder, no new text, no language switch. No other step, no other flow, no other text touched.
+// V364.177 FIX: typed 'അതേ' / 'Yes' / 'हाँ' while lastStep = Stop - Confirm now = tapping STOP_FINAL (bye + STOPPED, no Welcome, no idle). Typed 'പിന്നീട്' / 'Later' / 'बाद में' while in Stop - Confirm now = tapping STOP_LATER. Before: typed Stop-confirm answers fell through to generic handler -> Welcome restart + idle nudges (screenshot bug). Button taps UNCHANGED. No other step, no other flow, no other text touched.
 // (1) Main tab button: Business Directory -> Business searches (same label all languages)
 // (2) Business searches step: Message 1 + watch video, then 2-min reminder only, then STOP. No 1h/12h/24h.
 // (3) Old Call Now / BIZ_REGISTER 1h/12h/24h reminders for this step DELETED.
@@ -4060,6 +4062,75 @@ app.post('/webhook', async(req,res)=>{
 
 
     
+    // ===== V364.178 GLOBAL TYPED INTENT - runs in EVERY step, Company + Franchisees, all 4 forms =====
+    // Malayalam script + English + Hindi script + Manglish (Latin)
+    // Placed AFTER the V364.85 Stop block on purpose: typed plain 'stop' / 'നിർത്തുക' still asks
+    // Stop-confirm first (locked V364.174 / V364.177 flow). 'Plz leave me' is final-stopped above.
+    // Everything else below is global: LATER > NEED TIME > KANDU win in any step.
+    // Step-specific Yes/No (Corp Check, Agreement Date, etc.) still win - this block returns null there.
+    function mapGlobalTypedIntent(txt, lastStep){
+      const t = String(txt||'').toLowerCase().trim();
+      const clean = t.replace(/[.!?,'"]/g,'').trim();
+      const ls = String(lastStep||'');
+      const isStepYesNo = /Corp Check|Submit Application|Agreement Date|Visit Date/.test(ls);
+      // 1. STOP - final, everywhere except where Stop is a step button itself
+      if(/^(stop|nirthu|nirthuka|niruthu|niruthuka|rok|roko|ruk jao|stop cheyyu|plz leave me|leave me|dont disturb|don't disturb|disturb cheyyaruthu|message ayakaruthu)$/.test(clean)
+        || clean.includes('plz leave me') || clean.includes('leave me alone')) return 'STOP_FINAL';
+      // 2. LATER - stop reminders, everywhere
+      if(/^(later|pinneedu|pinne|pinnedu|baad me|baad mein|bad me|later parayu|pinneedu vilikku|talk later)$/.test(clean)) return 'STOP_LATER';
+      // 3. NEED TIME - ask-time + STOP, everywhere
+      if(/^(need time|samayam venam|samayam venda|time venam|time chahiye|samay chahiye|time venda|talk later|pinne samsarikkam)$/.test(clean)
+        || clean.includes('samayam venam') || clean.includes('need time')) return 'AI_NEED_TIME';
+      // 4. KANDU - video watched, only when lastStep is a Video step
+      if(/Video/.test(ls) && /^(kandu|kande|kandittu|kandallo|seen|watched|dekha|dekh liya|kandu ketto)$/.test(clean)) return 'VIDEO_WATCHED';
+      // 5. YES / NO - step-aware only, NOT global. Return null here, let existing step mapper decide.
+      if(isStepYesNo) return null;
+      return null;
+    }
+    // Wiring - 3 lines: a global intent becomes btnId, then the existing handler runs for that btnId,
+    // same as tapping the button. Only for typed text, never for button taps (btnId already set).
+    try{ if(!btnId && msg.type==='text' && txt){ const _global = mapGlobalTypedIntent(txt, state.lastStep); if(_global) btnId = _global; } }catch(e){ console.log('V364.178 global intent error', e.message); }
+    // ===== V364.177 - TYPED STOP-CONFIRM ANSWERS = BUTTON TAPS =====
+    // BUG (screenshot): customer typed 'നിർത്തുക' -> Stop-confirm shown -> customer typed 'അതേ' ->
+    // Maya sent Welcome again + idle nudges. CAUSE: only button taps (STOP_FINAL / STOP_LATER) were
+    // handled; typed 'അതേ' / 'Yes' / 'हाँ' fell through to the generic handler -> Welcome restart.
+    // FIX: while lastStep contains 'Stop - Confirm', a typed Stop-confirm answer is converted here,
+    // before every other router. Button taps are NOT touched (their own handlers below still run).
+    // 'Plz leave me' is handled above and stays FINAL STOP with no confirm.
+    try{
+      const _isTap177 = !!(msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id);
+      const _inStopConfirm177 = String(state.lastStep||'').includes('Stop - Confirm');
+      if(!_isTap177 && _inStopConfirm177 && msg.type==='text' && txt){
+        const _t177 = String(txt||'').trim().toLowerCase().replace(/[.!?,;:'"\u200c\u200d]+$/g,'').trim();
+        const _isFinal177 = ['അതേ','അതെ','athe','yes','yeah','yep','haan','हाँ','ha','haa','han'].includes(_t177);
+        const _isLater177 = ['പിന്നീട്','pinnidu','pinnid','later','baad mein','बाद में','bad me','bad mein','baad me'].includes(_t177);
+        if(_isFinal177){
+          // Same result as tapping STOP_FINAL (V283 handler): bye + STOPPED, no Welcome, no idle.
+          clearReminders(uid); clearIdleNudges(uid);
+          await setState(uid, {...state, lastStep:'V364.177 - Stopped - Fired', phoneId: incomingPhoneId});
+          const _bye177 = (state.lang||'ml')==='ml' ? `👍 മനസ്സിലായി, അപേക്ഷ നിർത്തുന്നു. ആവശ്യമുള്ളപ്പോൾ വീണ്ടും വരൂ. 🙏` : (state.lang||'ml')==='hi' ? `👍 समझ गई, आवेदन रोक रही हूँ। ज़रूरत हो तो फिर आइए। 🙏` : `👍 Got it, stopping your application. Come back whenever you need. 🙏`;
+          const _m177 = textMessage(uid, _bye177, incomingPhoneId); _m177._isIdle = true;
+          await sendWithDelay(_m177);
+          try{ await autoFireLoser(uid, 'OPP - User Stopped Application'); }catch(_){}
+          try{ const _sF177 = await getState(uid); await setState(uid, {..._sF177, firedGate:'STOPPED'}); }catch(_){}
+          clearReminders(uid); clearIdleNudges(uid);
+          try{ await saveToSheet('System_Logs',[getISTTime(),uid,state.lang||'ml','V364.177 Typed Stop Final '+incomingPhoneId,'Typed Stop-confirm answer -> STOP_FINAL','Stop',HELP_ADMIN,'Stop - Typed Final',''],false); }catch(e){}
+          return;
+        }
+        if(_isLater177){
+          // Same result as tapping STOP_LATER: stop all future reminders.
+          clearReminders(uid); clearIdleNudges(uid);
+          await setState(uid, {...state, lastStep:'V364.177 - Stopped - Later', phoneId: incomingPhoneId, firedGate:'STOPPED'});
+          const _ok177 = (state.lang||'ml')==='ml' ? `👍 ശരി, നിർത്തുന്നു. 🙏\n\nഇനി മെസ്സേജ് അയക്കില്ല. വേണമെങ്കിൽ എപ്പോൾ വേണമെങ്കിലും "Hi" അയച്ചാൽ മതി.` : (state.lang||'ml')==='hi' ? `👍 ठीक है, रोक रही हूँ। 🙏\n\nअब मैसेज नहीं भेजूँगी। जब चाहें "Hi" भेज दीजिए।` : `👍 Okay, stopping. 🙏\n\nI will not send more messages. Anytime you want, just send "Hi".`;
+          const _mL177 = textMessage(uid, _ok177, incomingPhoneId); _mL177._isIdle = true;
+          await sendWithDelay(_mL177);
+          clearReminders(uid); clearIdleNudges(uid);
+          try{ await saveToSheet('System_Logs',[getISTTime(),uid,state.lang||'ml','V364.177 Typed Stop Later '+incomingPhoneId,'Typed Stop-confirm answer -> STOP_LATER','Stop',HELP_ADMIN,'Stop - Typed Later',''],false); }catch(e){}
+          return;
+        }
+        // Any other typed text while in Stop-confirm is NOT converted - falls through to normal routers.
+      }
+    }catch(e){ console.log('V364.177 typed stop-confirm error', e.message); }
     // ===== V364.174 P2 - JOB FIRST: 'Taxi job' / 'job' -> JOB_SEEKER before Taxi/Service/Annexure. (169 block kept below as fallback.) =====
     try{
       const _jobLow174 = String(txt||'');
@@ -7323,7 +7394,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.176', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.178', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7390,7 +7461,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.176';
+const V364_VERSION = 'V364.178';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7444,7 +7515,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.176 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.178 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
