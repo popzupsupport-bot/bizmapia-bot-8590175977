@@ -1,6 +1,6 @@
-// V364.188 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
-// V364.188 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
-// V364.188 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
+// V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
+// V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
+// V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
 // /team-inbox/reply NOT locked here on purpose - Team Inbox HTML calls it without a key today.
 // No bot flow, no step, no text, no reminder changed.
 // V364.178 FIX: 1 global typed-intent mapper before the step-aware mapper. Universal intents (Later / Need Time / Kandu-on-Video-steps) win in EVERY step. Step-specific Yes/No (Corp Check, Agreement Date, etc.) still use their own mapper. Typed plain 'stop' still asks Stop-confirm first (locked V364.174/177); 'Plz leave me' still final-stops above. Button taps UNCHANGED. No new reminder, no new text, no language switch. No other step, no other flow, no other text touched.
@@ -298,7 +298,7 @@ const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','91859018
 function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); return TEST_NUMBERS.has(d) || TEST_NUMBERS.has(d.slice(-10)); }catch(e){ return false; } }
 function isMalappuramPhoneId(pid){ return String(pid||'')==='1481022538422254'; }
 function isKasargodPhoneId(pid){ return !!(PHONE_NUMBER_ID_KASARGOD && String(pid||'')===String(PHONE_NUMBER_ID_KASARGOD)); }
-function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; return ''; /* V364.188 FAIL-CLOSED: no token for this number - NEVER fall back to Company token. Caller must refuse to send. */ }
+function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; return ''; /* V364.189 FAIL-CLOSED: no token for this number - NEVER fall back to Company token. Caller must refuse to send. */ }
 function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)) return SHEET_ID_KASARGOD; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
@@ -2160,7 +2160,7 @@ async function sendWithDelay(msg){
   try{ if(msg && msg.to && msg.type==='interactive' && msg.interactive && msg.interactive.body && msg.interactive.action && msg.interactive.action.buttons){ const _b153 = msg.interactive.action.buttons.map(b=>({id: String(b.reply?.id||b.id||''), title: String(b.reply?.title||b.title||'')})).filter(b=>b.id); const _isRem153 = _b153.some(b=>/CONTINUE|STOP|BUSY|FOLLOWUP|TALK_LATER|TALK-LATER|NO_REPLY|NOREPLY|LATER|REMIND|ARE_YOU_THERE|GEN_BUSY|BUSY_CHECK/i.test(b.id) || /continue|stop|talk later|no reply|later|are you there/i.test(b.title)); if(_b153.length && !_isRem153){ globalThis.__lastButtoned = globalThis.__lastButtoned || {}; globalThis.__lastButtoned[String(msg.to)] = {text: String(msg.interactive.body.text||''), buttons: _b153, phoneId: msg._phoneId||'', at: Date.now()}; try{ if(redisReady && redis) redis.set('lastBtn:'+String(msg.to), JSON.stringify(globalThis.__lastButtoned[String(msg.to)])).catch(()=>{}); }catch(e){} } } }catch(e){}
   // V342: Log Maya outgoing to Team Inbox so team can see what Maya replied
   try{ if(!msg._fromTeam && msg.to){ let t=''; if(msg.type==='text') t=msg.text?.body||''; else if(msg.type==='interactive' && msg.interactive?.type==='cta_url') t=(msg.interactive?.body?.text||'')+' [Button: '+(msg.interactive?.action?.parameters?.display_text||'')+' -> '+(msg.interactive?.action?.parameters?.url||'')+']';
-      else if(msg.type==='interactive') t=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t='[Template: '+(msg.template?.name||'')+']'; else t='['+(msg.type||'message')+']'; if(t) teamInboxPush(String(msg.to),'maya',t,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || ''); } }catch(e){}
+      else if(msg.type==='interactive') t=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t='[Template: '+(msg.template?.name||'')+']'; else t='['+(msg.type||'message')+']'; if(t) teamInboxPush(String(msg.to),'maya',t,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || '', {isReminder:_isRem189, reminderType:_remType189}); } }catch(e){}
   const now = Date.now();
   if(now < blockUntil){ console.log(`BLOCKED till ${new Date(blockUntil)}`); return; }
   if(now - lastSendTime < 500){ await delay(500-(now-lastSendTime)); }
@@ -2178,12 +2178,12 @@ async function sendWithDelay(msg){
       // V364: never empty body - fallback in locked language (default Malayalam, caller should pass locked text)
       msg.text={body:'Sorry, please tap button again.'};
     }
-    const _wasFromTeam129 = !!msg._fromTeam; const _wasIdle129 = !!msg._isIdle; /* V364.164: capture BEFORE delete - next statement deletes both, so the re-arm check was always true */
-    delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._is1988Welcome;
+    const _wasFromTeam129 = !!msg._fromTeam; const _wasIdle129 = !!msg._isIdle; const _wasReminder189 = !!msg._isReminder; const _reminderType189 = String(msg._reminderType||''); let _rf189=null; try{ const _m189=globalThis.__remFiring189; if(_m189 && msg.to){ const _e189=_m189.get(String(msg.to)); if(_e189){ if(Date.now()-(_e189.at||0)<=30000) _rf189=_e189; _m189.delete(String(msg.to)); } } }catch(e){} /* V364.189: a send within 30s of a reminder firing for the same user IS that reminder. Consumed on use, so a later normal reply can never inherit the flag. */ const _isRem189 = _wasReminder189 || _wasIdle129 || !!_rf189; const _remType189 = _reminderType189 || (_rf189?String(_rf189.type||''):'') || (_wasIdle129?'idle':''); /* V364.164: capture BEFORE delete - next statement deletes both, so the re-arm check was always true */
+    delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._isReminder; delete msg._reminderType; delete msg._is1988Welcome;
     const phoneIdToUse = msg._phoneId || PHONE_ID_OLD;
     delete msg._phoneId;
     const _tok188 = getWhatsAppTokenForPhoneId(phoneIdToUse);
-    if(!_tok188){ console.log(`V364.188 NO TOKEN FOR ${phoneIdToUse}, NOT SENT to ${msg.to}`); return; }
+    if(!_tok188){ console.log(`V364.189 NO TOKEN FOR ${phoneIdToUse}, NOT SENT to ${msg.to}`); return; }
     const url = `https://graph.facebook.com/v20.0/${phoneIdToUse}/messages`;
     const res = await httpClient.post(url, msg, {headers:{Authorization:`Bearer ${_tok188}`, 'Content-Type':'application/json'}});
     console.log(`OUT to ${msg.to} via ${phoneIdToUse} - ${msg.type}`, res.data.messages?.[0]?.id||'ok');
@@ -2203,7 +2203,7 @@ async function sendWithDelay(msg){
       if(msg.to && retryBody){
         console.log('SEND FAIL RETRY to ' + msg.to);
         const retryMsg = { messaging_product:'whatsapp', to: msg.to, type:'text', text:{body: String(retryBody).substring(0,4096)} };
-        const phoneId2 = phoneIdToUse; /* V364.188: retry MUST use the same number as the first try. Old code read msg._phoneId here, but it was deleted above, so every retry went via PHONE_ID_OLD (Company). */
+        const phoneId2 = phoneIdToUse; /* V364.189: retry MUST use the same number as the first try. Old code read msg._phoneId here, but it was deleted above, so every retry went via PHONE_ID_OLD (Company). */
         const url2 = `https://graph.facebook.com/v20.0/${phoneId2}/messages`;
         await httpClient.post(url2, retryMsg, {headers:{Authorization:`Bearer ${_tok188}`, 'Content-Type':'application/json'}});
         console.log('SEND FAIL RETRY OK to ' + msg.to);
@@ -2623,7 +2623,7 @@ async function restoreRemindersFromRedis(){
     return restored;
   }catch(e){ console.log('V253 restore fail', e.message); return 0; }
 }
-// V364.188 ALLOWLIST: ONLY video follow-ups + driver chain auto-send. Everything else (real-time idle, 1h/12h/24h, pay chase, services, call-backs, user-asked talk-later) stays OFF.
+// V364.189 ALLOWLIST: ONLY video follow-ups + driver chain auto-send. Everything else (real-time idle, 1h/12h/24h, pay chase, services, call-backs, user-asked talk-later) stays OFF.
 function __remindersAllowed(t){
   const s = String(t||'');
   if(s.includes('drv_chain:')) return true;
@@ -2634,7 +2634,7 @@ function __remindersAllowed(t){
   if(s.includes('OPP_ARE_YOU_THERE')) return true;
   if(s.includes('OPP_BUSY_CHECK')) return true;
   if(s.includes('GEN_ARE_YOU_THERE')) return true;
-  // V364.188: pay + services + callback + user-asked reminders back ON. Real-time idle + 1h/12h/24h stay OFF.
+  // V364.189: pay + services + callback + user-asked reminders back ON. Real-time idle + 1h/12h/24h stay OFF.
   if(s.includes('PAY5MIN')) return true;
   if(s.includes('VERIFY')) return true;
   if(s.includes('SVC_INSTALL_CONFIRM')) return true;
@@ -2646,7 +2646,7 @@ function __remindersAllowed(t){
   return false;
 }
 async function checkDueReminders(){
-  // V364.188: checker runs again, but fires ONLY allowlisted types (video + driver chain). Non-allowlisted stored reminders are deleted, never fired.
+  // V364.189: checker runs again, but fires ONLY allowlisted types (video + driver chain). Non-allowlisted stored reminders are deleted, never fired.
   // V364.85: if Redis is at max-requests limit, back off 10 min - do NOT poll every 60s.
   if(Date.now() < (globalThis.__v364_1_checkerBackoffUntil||0)) return {checked:0, fired:0, reason:'v364.1-backoff'};
   // Called every 60 sec by interval + by /check-reminders endpoint
@@ -2659,7 +2659,7 @@ async function checkDueReminders(){
         const raw = await redis.get(k);
         if(!raw) continue;
         const d = JSON.parse(raw);
-        if(!__remindersAllowed(d.type)){ try{ await redis.del(k); }catch(e){} continue; } // V364.188: not allowlisted - delete, never fire
+        if(!__remindersAllowed(d.type)){ try{ await redis.del(k); }catch(e){} continue; } // V364.189: not allowlisted - delete, never fire
         if((d.due||0) > Date.now()) continue; // not due yet
         // V364.114 EDIT 4: STALE-DROP - any reminder >5 min overdue is deleted, NEVER re-fired. Old code re-fired stale install: reminders (e.g. install:OPP_EMI:1 at 14:20 in the 919778728530 log).
         if(Date.now() - (d.due||0) > 5*60*1000){ try{ await redis.del(k); }catch(e){} console.log(`V364.114 STALE-DROP checker ${d.type} for ${d.uid} overdue=${Math.round((Date.now()-(d.due||0))/1000)}s`); continue; }
@@ -2680,8 +2680,8 @@ async function checkDueReminders(){
   }catch(e){ if(String(e.message||'').includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; console.log('V253 checker fail', e.message); return {checked:0, fired:0, error:e.message}; }
 }
 function startReminderChecker(){
-  // V364.188: checker runs again, but checkDueReminders fires ONLY allowlisted types (video + driver chain). That is what keeps Redis low - a handful of reminders, not hundreds.
-  console.log('V364.188 auto-reminders LIMITED - allowlisted types only');
+  // V364.189: checker runs again, but checkDueReminders fires ONLY allowlisted types (video + driver chain). That is what keeps Redis low - a handful of reminders, not hundreds.
+  console.log('V364.189 auto-reminders LIMITED - allowlisted types only');
   if(reminderCheckerStarted) return;
   reminderCheckerStarted = true;
   // 60 sec checker - survives restart because it scans Redis, not memory
@@ -2767,7 +2767,7 @@ async function idleIsRunning168(uid, state){
   }catch(e){ return false; }
 }
 function scheduleReminder(uid, type, lang, ms, phoneId){
-  // V364.188: ONLY allowlisted types schedule. Everything else returns silently. Manual Template Reminder from Team Inbox sends directly and is unaffected.
+  // V364.189: ONLY allowlisted types schedule. Everything else returns silently. Manual Template Reminder from Team Inbox sends directly and is unaffected.
   if(!__remindersAllowed(type)){ return; }
   const _created155 = Date.now(); // V364.164: timers born before a 1988 reset must die
   // V364.114 EDIT 1b: CENTRAL KILL - GEN_BUSY_CHECK is never scheduled from any path. The GEN loop (ARE_YOU_THERE <-> BUSY_CHECK every 2 min) caused the 13:22/13:24 repeats in the 919778728530 log.
@@ -2829,6 +2829,7 @@ function scheduleReminder(uid, type, lang, ms, phoneId){
       const actualPhoneId = state.phoneId || phoneId || PHONE_NUMBER_ID;
       const level = type.endsWith(':24') || type.includes('level-24') ? 24 : (type.endsWith(':12') || type.includes('level-12') ? 12 : 1);
       console.log(`REMINDER FIRING ${type} level=${level} to ${uid} via ${actualPhoneId} last=${state?.lastStep} - escalated`);
+      try{ if(!globalThis.__remFiring189) globalThis.__remFiring189=new Map(); globalThis.__remFiring189.set(String(uid), {type: String(type||''), at: Date.now()}); for(const [_k189,_v189] of [...globalThis.__remFiring189.entries()]){ if(Date.now()-(_v189.at||0)>60000) globalThis.__remFiring189.delete(_k189); } }catch(e){} /* V364.189 MARK ONLY - no timing/text/flow change. */
       
 
 // ===== V252 TEAM ALERTS + DAY-END SUMMARY + TEAM CALL RULE =====
@@ -2870,7 +2871,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
 
 // V364.85 REMOVED duplicate levelFromToken (second copy) - first copy is canonical.
 // ===== V250 IDLE CHECK =====
-      if(type.includes('talk_later') || type.includes('need_time')){ // V364.188: need_time had NO firing code - scheduled but sent nothing. Now fires like talk_later.
+      if(type.includes('talk_later') || type.includes('need_time')){ // V364.189: need_time had NO firing code - scheduled but sent nothing. Now fires like talk_later.
         if(state.flow==='DONE' || state.verified || state.firedGate==='STOPPED') return;
         const _tl = state.lead?.talkLaterLabel||'later';
         const _msg = (actualLang==='ml') ? `👋 Hi! നിങ്ങൾ പറഞ്ഞ സമയമായി. 😊\n\n${_tl} കഴിഞ്ഞ് സംസാരിക്കാം എന്ന് പറഞ്ഞിരുന്നു. ഇപ്പോൾ തുടരട്ടെ?` : (actualLang==='hi') ? `👋 Hi! Aapne bola tha ${_tl} baad baat karenge. 😊\n\nAb aage badhein?` : `👋 Hi! You asked me to talk ${_tl}. 😊\n\nShall we continue now?`;
@@ -2966,12 +2967,12 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         return;
       }
       // V247 PAY5MIN: if still in Pay step and NOT verified/claimed, re-send Pay-Now CTA. If already paid/verified, do nothing.
-            // V364.188 VERIFY: 2-min auto payment check after a Pay Claim. Was scheduled but had NO firing code, so the promised "next step in 2 min" never came. Now it really checks: verified flag comes ONLY from Razorpay webhook.
+            // V364.189 VERIFY: 2-min auto payment check after a Pay Claim. Was scheduled but had NO firing code, so the promised "next step in 2 min" never came. Now it really checks: verified flag comes ONLY from Razorpay webhook.
       if(type.includes('VERIFY')){
         if(state.verified || state.paymentVerified || state.paid || state.razorpayVerified || String(state.lastStep||'').includes('VERIFIED') || state.flow==='DONE'){ return; }
         if(!String(state.lastStep||'').includes('PAY CLAIMED') && !String(state.lastStep||'').includes('Checked Not Found')){ return; }
         const _vTries = Number((state.lead||{}).verifyTries||0);
-        if(_vTries>=3){ return; } // V364.188: max 3 auto checks (6 min) - no endless loop
+        if(_vTries>=3){ return; } // V364.189: max 3 auto checks (6 min) - no endless loop
         state.lead = state.lead||{}; state.lead.verifyTries = _vTries+1; await setState(uid, state);
         const _nf2 = actualLang==='ml' ? `🔍 ഞാൻ ഇപ്പോൾ തന്നെ payment system-ൽ പരിശോധിച്ചു.\n\n⚠️ നിങ്ങളുടെ ഫീ ഇതുവരെ പ്രതിഫലിച്ചിട്ടില്ല.\n\n🙏 തെറ്റിദ്ധാരണ ഉണ്ടാകാം — വേറെ നമ്പറിൽ നിന്ന് അടച്ചതോ, Razorpay 1-2 മിനിറ്റ് വൈകിയതോ ആകാം.\n\n👉 നമ്പർ ശരിയാണോ എന്ന് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ താഴെ Pay now ക്ലിക്ക് ചെയ്യൂ:` : actualLang==='hi' ? `🔍 मैंने अभी payment system में चेक किया।\n\n⚠️ आपकी फी अभी तक नहीं दिखी है।\n\n🙏 गलतफहमी हो सकती है — किसी और नंबर से पे किया हो, या Razorpay 1-2 मिनट देर कर रहा हो।\n\n👉 नंबर सही है या नहीं, चेक करके फिर से कोशिश करें, या नीचे Pay now दबाएँ:` : `🔍 I just checked our payment system.\n\n⚠️ Your fee has not reflected yet.\n\n🙏 It could be a misunderstanding — paid from another number, or Razorpay delayed by 1-2 minutes.\n\n👉 Please check the number and try again, or click Pay now below:`;
         await sendWithDelay(textMessage(uid,_nf2, actualPhoneId));
@@ -3237,7 +3238,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
 }
 
 setInterval(async()=>{
-  // V364.188 REMINDERS-OFF: Redis reminder scan disabled - this 2-min scan + the 60-sec checker caused the 749K Redis overage. Manual Template Reminder only.
+  // V364.189 REMINDERS-OFF: Redis reminder scan disabled - this 2-min scan + the 60-sec checker caused the 749K Redis overage. Manual Template Reminder only.
   return;
   try{
     if(!redisReady || !redis) return;
@@ -3618,20 +3619,20 @@ globalThis.__teamPaused = globalThis.__teamPaused || new Set();
 globalThis.__templatePaused = globalThis.__templatePaused || new Set(); // V364.138: Template Reminder pause
 // V362: Inbox persistence - every entry also saved to Redis list team_inbox_log (kept 2000). Memory alone was wiped on every deploy - cause of "old chats will NOT show".
 function teamInboxSaveRedis(entry){ try{ if(redisReady && redis){ redis.rpush('team_inbox_log', JSON.stringify(entry)).then(()=>redis.ltrim('team_inbox_log', -20000, -1).catch(()=>{})).catch(()=>{}); } }catch(e){} }
-function teamInboxPush(phone, who, text, step, botPhoneId, botNumber){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid==='1469524916252807' && !_bn) _bn='9292440924'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
+function teamInboxPush(phone, who, text, step, botPhoneId, botNumber, extra){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid==='1469524916252807' && !_bn) _bn='9292440924'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ if(extra && extra.isReminder){ _e.isReminder=true; _e.reminderType=String(extra.reminderType||''); } }catch(e){} /* V364.189: reminder flag rides on the inbox entry. Redis restore parses whole objects, so the flag survives restarts. */ try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
 async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } const _rows = await redis.lrange('team_inbox_log', 0, -1); let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.85 inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364 inbox restored ${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
 // V364.164 INBOX SEPARATION - resolve any botPhoneId/number from HTML into the real phone_number_id.
 // Known: Company 1392695460599655, Malappuram 1481022538422254 (number 9995441970). HTML may send id OR number.
 // If nothing given: last stored chat for that customer, then __phoneIdByUid. Company PHONE_NUMBER_ID = last resort ONLY.
 function resolveBotPhoneId162(v, phone){ const _s=String(v||'').trim(); const _d=_s.replace(/[^0-9]/g,''); try{ const _map=globalThis.__botIdToNumber||new Map(); if(_d){ for(const [id,num] of _map){ if(num===_d) return id; } if(_d==='9995441970') return '1481022538422254'; if(_d==='9292440924') return '1469524916252807'; if(_d.length>10) return _d; } }catch(e){} if(phone){ try{ const _last=[...globalThis.__teamInboxLog].reverse().find(e=>String(e.phone)===String(phone)&&e.botPhoneId); if(_last) return _last.botPhoneId; }catch(e){} try{ const _u=globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(String(phone)); if(_u) return _u; }catch(e){} } return PHONE_NUMBER_ID; }
-// V364.188: team-inbox date filter - TOP LEVEL. In 184 this was nested inside teamInboxChats, so /team-inbox and /team-inbox-data could not see it ("__inboxByDate is not defined"). Records carry time = "YYYY-MM-DD HH:MM:SS IST" (getISTTime), so the date part is slice(0,10) - no Date parsing, no timezone drift.
+// V364.189: team-inbox date filter - TOP LEVEL. In 184 this was nested inside teamInboxChats, so /team-inbox and /team-inbox-data could not see it ("__inboxByDate is not defined"). Records carry time = "YYYY-MM-DD HH:MM:SS IST" (getISTTime), so the date part is slice(0,10) - no Date parsing, no timezone drift.
 function __inboxByDate(list, from, to){
   const f = String(from||''); const t = String(to||from||'');
   if(!f) return list;
   return (list||[]).filter(r => { const d = String(r.time||'').slice(0,10); return d >= f && d <= t; });
 }
 function teamInboxChats(filterBotPhoneId, list){
- const m={}; const _f = String(filterBotPhoneId||''); const _fd = _f.replace(/[^0-9]/g,''); for(const r of (list || globalThis.__teamInboxLog)){ /* V364.188: optional list = date-filtered log, same grouping */ const _effId = String(r.botPhoneId||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(r.phone||''))) || PHONE_NUMBER_ID; if(_f){ const _rNum = String(r.botNumber||'').replace(/[^0-9]/g,'') || ((globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(_effId)) || ''); if(_effId!==_f && _rNum!==_fd) continue; } const _gk = String(r.phone)+'|'+_effId; if(!m[_gk]) m[_gk]={phone:r.phone, botPhoneId:_effId, botNumber:String(r.botNumber||'')||((globalThis.__botIdToNumber&&globalThis.__botIdToNumber.get(_effId))||''), last:r, count:0, msgs:[]}; m[_gk].count++; m[_gk].msgs.push(r); m[_gk].last=r; } return Object.values(m).sort((a,b)=> b.last.time.localeCompare(a.last.time)); }
+ const m={}; const _f = String(filterBotPhoneId||''); const _fd = _f.replace(/[^0-9]/g,''); for(const r of (list || globalThis.__teamInboxLog)){ /* V364.189: optional list = date-filtered log, same grouping */ const _effId = String(r.botPhoneId||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(r.phone||''))) || PHONE_NUMBER_ID; if(_f){ const _rNum = String(r.botNumber||'').replace(/[^0-9]/g,'') || ((globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(_effId)) || ''); if(_effId!==_f && _rNum!==_fd) continue; } const _gk = String(r.phone)+'|'+_effId; if(!m[_gk]) m[_gk]={phone:r.phone, botPhoneId:_effId, botNumber:String(r.botNumber||'')||((globalThis.__botIdToNumber&&globalThis.__botIdToNumber.get(_effId))||''), last:r, count:0, msgs:[]}; m[_gk].count++; m[_gk].msgs.push(r); m[_gk].last=r; } for(const _c189 of Object.values(m)){ try{ const _rm189=(_c189.msgs||[]).filter(_r=>_r && _r.isReminder===true); _c189.reminderCount=_rm189.length; const _lr189=_rm189[_rm189.length-1]; _c189.lastReminderTime=_lr189?String(_lr189.time||''):null; _c189.lastReminderType=_lr189?String(_lr189.reminderType||''):null; }catch(e){ _c189.reminderCount=0; _c189.lastReminderTime=null; _c189.lastReminderType=null; } } return Object.values(m).sort((a,b)=> b.last.time.localeCompare(a.last.time)); }
 // ===== END V341 TEAM INBOX STORE =====
 
 
@@ -4078,8 +4079,8 @@ app.post('/webhook', async(req,res)=>{
     if(globalThis.__teamPaused && globalThis.__teamPaused.has(String(uid))){ try{ await saveToSheet('System_Logs',[getISTTime(),String(uid),'ml','V340 Team Paused','Maya paused - team handling','Paused',HELP_ADMIN,'V340 Paused',''],false); }catch(e){} return; }
     const txt = msg.text?.body||'';
     let btnId = msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
-    // V364.188 DOUBLE-CLICK DEDUP: same button tapped twice within 120s = ignore 2nd tap. In-memory only (120s window) - no extra Redis writes. Prevents 2 reminders / double sends from one double-click.
-    if(btnId){ const _dcMap = (globalThis.__v364_183_clickDedup ||= new Map()); const _dcKey = uid+':'+btnId; const _dcLast = _dcMap.get(_dcKey)||0; if(Date.now()-_dcLast < 120*1000){ console.log(`V364.188 DEDUP double-click ignored ${btnId} uid=${uid}`); return; } _dcMap.set(_dcKey, Date.now()); }
+    // V364.189 DOUBLE-CLICK DEDUP: same button tapped twice within 120s = ignore 2nd tap. In-memory only (120s window) - no extra Redis writes. Prevents 2 reminders / double sends from one double-click.
+    if(btnId){ const _dcMap = (globalThis.__v364_183_clickDedup ||= new Map()); const _dcKey = uid+':'+btnId; const _dcLast = _dcMap.get(_dcKey)||0; if(Date.now()-_dcLast < 120*1000){ console.log(`V364.189 DEDUP double-click ignored ${btnId} uid=${uid}`); return; } _dcMap.set(_dcKey, Date.now()); }
     // V364.174 P6: real user message -> idle cap resets (next session may send 1 idle again).
     try{ if(txt || btnId) idleCap174_reset(uid); }catch(e){}
     // ===== V364.85 EDIT 2 - FREE-TEXT + BUTTON STOP = TOP PRIORITY, ALL MESSAGE FORMS =====
@@ -5357,8 +5358,8 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       // ("high-payable users pick lower option, upgrade later") - meaningless for an exclusive top opportunity.
       // DISTRICT (5L-15L): only ONE person per District - top opportunity. CORP (2L-5L): only ONE person per
       // Corporation / Municipality. Each message now sells: exclusivity + specialties + assured supports + earning.
-      // V364.188: all 3 messages replaced with user's final shorter one-language-only versions (see Part A).
-      // V364.188 PART A: Opportunity selection messages - user's final shorter one-language-only versions, word-for-word. Old long texts deleted.
+      // V364.189: all 3 messages replaced with user's final shorter one-language-only versions (see Part A).
+      // V364.189 PART A: Opportunity selection messages - user's final shorter one-language-only versions, word-for-word. Old long texts deleted.
       const lvlMsg = btnId==='OPP_DISTRICT' ? (sl3==='ml' ? `👍 നല്ല തിരഞ്ഞെടുപ്പ്! ജില്ല തിരഞ്ഞെടുത്തു.
 
 ഒരു ജില്ലയിൽ നിന്ന് ഒരാൾക്ക് മാത്രം — വളരെ ആവശ്യക്കാരുള്ള അവസരം.
@@ -7096,7 +7097,7 @@ const FRANCHISE_PAYMENT_LINK_IDS = (process.env.FRANCHISE_PAYMENT_LINK_IDS || ''
 app.post('/razorpay-webhook', async(req,res)=>{
   try{
     const signature = req.headers['x-razorpay-signature'] || '';
-    // V364.188 OPTION-A FIX 1: Enforce Razorpay signature when secret is set.
+    // V364.189 OPTION-A FIX 1: Enforce Razorpay signature when secret is set.
     // If RAZORPAY_WEBHOOK_SECRET is NOT set, real payments still work (log only).
     // Once it is set, requests with missing/wrong signature get 401 and are NOT processed.
     try{
@@ -7220,7 +7221,7 @@ app.post('/razorpay-webhook', async(req,res)=>{
   }catch(e){ console.log('razorpay-webhook error', e.message, e.stack); res.sendStatus(200); }
 });
 
-// V364.188 OPTION-A FIX 2: Admin key for destructive / data routes.
+// V364.189 OPTION-A FIX 2: Admin key for destructive / data routes.
 // Uses ADMIN_KEY in Render, falls back to FIRE_KEY. If neither is set, routes stay open
 // (so Team Inbox keeps working until you set the key).
 // /team-inbox/reply is NOT locked here on purpose: Team Inbox HTML calls it without a key today.
@@ -7598,7 +7599,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.188', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.189', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7636,23 +7637,25 @@ app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets()
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
-// V364.188 - team-inbox date filter only, bot flow untouched. NOTE: /team-inbox is JSON in 183 (no HTML in server.js), so the date bar lives in the .htm file that opens this API. This route returns the SAME grouped chats shape as /team-inbox, date-filtered.
+// V364.189 - team-inbox date filter only, bot flow untouched. NOTE: /team-inbox is JSON in 183 (no HTML in server.js), so the date bar lives in the .htm file that opens this API. This route returns the SAME grouped chats shape as /team-inbox, date-filtered.
 app.get('/team-inbox-data', async(req,res)=>{ try{
   const from = String(req.query.from||''); const to = String(req.query.to||from||'');
   const filter = String(req.query.number||req.query.botPhoneId||'');
   const limit = Math.min(parseInt(req.query.limit||200)||200, 500);
   const dated = __inboxByDate(globalThis.__teamInboxLog||[], from, to);
   let chats = teamInboxChats(filter||null, dated);
-  // V364.188 - sort only, keep date + bot filters from 186. Sorts grouped chats: last = record {time,...}, count = msgs, phone = customer.
+  // V364.189 - next reminder per chat from Redis reminder:* (uid -> earliest due + type). Read-only. No bot flow touched.
+  try{ const _nmap189=new Map(); if(redisReady && redis){ const _rk189=await redis.keys('reminder:*'); for(const _k189 of _rk189){ try{ const _raw189=await redis.get(_k189); if(!_raw189) continue; const _d189=JSON.parse(_raw189); if(!_d189 || !_d189.uid) continue; const _prev189=_nmap189.get(String(_d189.uid)); if(!_prev189 || (_d189.due||0)<_prev189.due) _nmap189.set(String(_d189.uid), {due:_d189.due||0, type:String(_d189.type||'')}); }catch(e){} } } for(const _c189 of chats){ const _n189=_nmap189.get(String(_c189.phone||'')); _c189.nextReminderTime=_n189?new Date(_n189.due).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):null; _c189.nextReminderType=_n189?_n189.type:null; } }catch(e){ for(const _c189 of chats){ _c189.nextReminderTime=null; _c189.nextReminderType=null; } }
+  // V364.189 - sort only, keep date + bot filters from 186. Sorts grouped chats: last = record {time,...}, count = msgs, phone = customer.
   const sort = String(req.query.sort||'newest');
   if(sort==='oldest') chats.sort((a,b)=> String((a.last&&a.last.time)||'').localeCompare(String((b.last&&b.last.time)||'')));
   else if(sort==='most') chats.sort((a,b)=> (b.count||0)-(a.count||0));
   else if(sort==='name') chats.sort((a,b)=> String(a.phone||'').localeCompare(String(b.phone||'')));
   else chats.sort((a,b)=> String((b.last&&b.last.time)||'').localeCompare(String((a.last&&a.last.time)||''))); // newest
-  res.json({ok:true, live:true, version:'V364.188', time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, chats: chats.slice(0, limit)});
+  res.json({ok:true, live:true, version:'V364.189', time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, chats: chats.slice(0, limit)});
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
-// V364.188 - /team-inbox = full HTML inbox, no separate .htm needed. ?format=json keeps the old JSON API.
-// V364.188 - /team-inbox = WhatsApp Business theme + sorting. ?format=json keeps the old JSON API.
+// V364.189 - /team-inbox = full HTML inbox, no separate .htm needed. ?format=json keeps the old JSON API.
+// V364.189 - /team-inbox = WhatsApp Business theme + sorting. ?format=json keeps the old JSON API.
 app.get('/team-inbox', async(req,res)=>{ try{
   const _filter = String(req.query.number||req.query.botPhoneId||'');
   const _from = String(req.query.from||'');
@@ -7661,7 +7664,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   if(req.query.format === 'json'){
     const _bots={}; for(const _r of globalThis.__teamInboxLog){ const _k=String(_r.botPhoneId||'')+'|'+String(_r.botNumber||''); _bots[_k]=(_bots[_k]||0)+1; }
     const bots=Object.entries(_bots).map(([k,c])=>{ const [botPhoneId,botNumber]=k.split('|'); return {botPhoneId, botNumber, count:c}; });
-    return res.json({ok:true, live:true, version:'V364.188 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
+    return res.json({ok:true, live:true, version:'V364.189 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
   }
   // V364.186 - separate + combined, bot flow untouched. NUM = bot Phone ID, locked per page, URL only - the page UI can never change it. Digits-only: a raw query value inside the page would allow HTML/JS injection.
   const num = String(_filter||'').replace(/[^0-9]/g,''); const NUM = num;
@@ -7720,7 +7723,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   <div id="list">Loading...</div>
 </div>
 <div id="right">
-  <div id="chatHead">Select a chat</div>
+  <div id="chatHead">Select a chat</div>\n  <div id="remLine" style="font-size:12px;color:#667781;padding:4px 12px"></div>
   <div id="msgs"></div>
   <div id="replyBar" style="display:none">
     <input id="replyInput" placeholder="Type a message">
@@ -7754,7 +7757,7 @@ function renderList(){
     const last=c.last||{}; const txt=String(last.text||'').slice(0,60);
     const t=String(last.time||'').slice(11,16);
     const init=String(c.phone||'?').slice(-2);
-    return '<div class="chat" onclick="openChat('+idx+',this)"><div class="avatar">'+esc(init)+'</div><div class="chat-main"><div class="row"><span class="name">'+esc(c.phone)+'</span><span class="time">'+esc(t)+'</span></div><div class="bot">'+esc(c.botNumber||'')+' - '+c.count+' msgs</div><div class="last">'+esc(txt)+'</div></div></div>';
+    return '<div class="chat" onclick="openChat('+idx+',this)"><div class="avatar">'+esc(init)+'</div><div class="chat-main"><div class="row"><span class="name">'+esc(c.phone)+'</span><span class="time">'+esc(t)+'</span></div><div class="bot">'+esc(c.botNumber||'')+' - '+c.count+' msgs'+((c.reminderCount||0)>0 ? ' • 🔔 x'+c.reminderCount : ' • 🔔 -')+'</div><div class="last">'+esc(txt)+'</div></div></div>';
   }).join('');
 }
 function filterList(){renderList();}
@@ -7762,14 +7765,14 @@ function openChat(i,el){
   document.querySelectorAll('.chat').forEach(e=>e.classList.remove('active')); if(el) el.classList.add('active');
   _current=_chats[i]; _paused=false;
   document.getElementById('pauseBtn').textContent='Pause Maya';
-  document.getElementById('chatHead').innerHTML='<div class="avatar">'+esc(String(_current.phone).slice(-2))+'</div><b>'+esc(_current.phone)+'</b> <small>'+esc(_current.botNumber||'')+'</small>';
+  document.getElementById('chatHead').innerHTML='<div class="avatar">'+esc(String(_current.phone).slice(-2))+'</div><b>'+esc(_current.phone)+'</b> <small>'+esc(_current.botNumber||'')+'</small>';\n  const _remEl=document.getElementById('remLine'); if(_remEl){ _remEl.textContent='Reminders given: '+(_current.reminderCount||0)+' | Last: '+(_current.lastReminderTime?String(_current.lastReminderTime).slice(5,16):'-')+' | Next: '+(_current.nextReminderTime||'-')+(_current.nextReminderType?' ('+_current.nextReminderType+')':''); }
   const msgs=document.getElementById('msgs');
   const arr=_current.msgs||[];
   msgs.innerHTML=arr.map(m=>{
     const isOut=(m.who==='maya'||m.who==='team');
     const txt=m.text||'';
-    const tm=String(m.time||'').slice(11,16);
-    return '<div class="bubble '+(isOut?'out':'in')+'">'+esc(txt)+'<div class="mtime">'+esc(tm)+'</div></div>';
+    const tm=String(m.time||'').slice(11,16);\n    const remTag=m.isReminder?'<div style="font-size:11px;color:#008069">🔔 Reminder'+(m.reminderType?' • '+esc(String(m.reminderType)):'')+'</div>':'';
+    return '<div class="bubble '+(isOut?'out':'in')+'">'+remTag+esc(txt)+'<div class="mtime">'+esc(tm)+'</div></div>';
   }).join('');
   msgs.scrollTop=msgs.scrollHeight;
   document.getElementById('replyBar').style.display='flex';
@@ -7816,7 +7819,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.188';
+const V364_VERSION = 'V364.189';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7870,7 +7873,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.188 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.189 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
