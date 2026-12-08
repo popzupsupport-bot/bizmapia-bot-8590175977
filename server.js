@@ -1,4 +1,4 @@
-// V364.190 - 189 + /team-inbox HTML ONLY: blue ticks + date pill in chat. No bot flow change.
+// V364.191 - 190 + inbox-log fix only: Maya replies + reminders now saved to Team Inbox. No bot flow change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -2159,9 +2159,6 @@ async function sendWithDelay(msg){
   // V364.164 UNIVERSAL LAST-STEP MEMORY: every buttoned message IS the current step. Remember it so any free-text input can repeat exactly this step.
   // Reminder/Continue/Stop buttons are NOT steps - never let them overwrite the real last step.
   try{ if(msg && msg.to && msg.type==='interactive' && msg.interactive && msg.interactive.body && msg.interactive.action && msg.interactive.action.buttons){ const _b153 = msg.interactive.action.buttons.map(b=>({id: String(b.reply?.id||b.id||''), title: String(b.reply?.title||b.title||'')})).filter(b=>b.id); const _isRem153 = _b153.some(b=>/CONTINUE|STOP|BUSY|FOLLOWUP|TALK_LATER|TALK-LATER|NO_REPLY|NOREPLY|LATER|REMIND|ARE_YOU_THERE|GEN_BUSY|BUSY_CHECK/i.test(b.id) || /continue|stop|talk later|no reply|later|are you there/i.test(b.title)); if(_b153.length && !_isRem153){ globalThis.__lastButtoned = globalThis.__lastButtoned || {}; globalThis.__lastButtoned[String(msg.to)] = {text: String(msg.interactive.body.text||''), buttons: _b153, phoneId: msg._phoneId||'', at: Date.now()}; try{ if(redisReady && redis) redis.set('lastBtn:'+String(msg.to), JSON.stringify(globalThis.__lastButtoned[String(msg.to)])).catch(()=>{}); }catch(e){} } } }catch(e){}
-  // V342: Log Maya outgoing to Team Inbox so team can see what Maya replied
-  try{ if(!msg._fromTeam && msg.to){ let t=''; if(msg.type==='text') t=msg.text?.body||''; else if(msg.type==='interactive' && msg.interactive?.type==='cta_url') t=(msg.interactive?.body?.text||'')+' [Button: '+(msg.interactive?.action?.parameters?.display_text||'')+' -> '+(msg.interactive?.action?.parameters?.url||'')+']';
-      else if(msg.type==='interactive') t=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t='[Template: '+(msg.template?.name||'')+']'; else t='['+(msg.type||'message')+']'; if(t) teamInboxPush(String(msg.to),'maya',t,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || '', {isReminder:_isRem189, reminderType:_remType189}); } }catch(e){}
   const now = Date.now();
   if(now < blockUntil){ console.log(`BLOCKED till ${new Date(blockUntil)}`); return; }
   if(now - lastSendTime < 500){ await delay(500-(now-lastSendTime)); }
@@ -2180,6 +2177,9 @@ async function sendWithDelay(msg){
       msg.text={body:'Sorry, please tap button again.'};
     }
     const _wasFromTeam129 = !!msg._fromTeam; const _wasIdle129 = !!msg._isIdle; const _wasReminder189 = !!msg._isReminder; const _reminderType189 = String(msg._reminderType||''); let _rf189=null; try{ const _m189=globalThis.__remFiring189; if(_m189 && msg.to){ const _e189=_m189.get(String(msg.to)); if(_e189){ if(Date.now()-(_e189.at||0)<=30000) _rf189=_e189; _m189.delete(String(msg.to)); } } }catch(e){} /* V364.189: a send within 30s of a reminder firing for the same user IS that reminder. Consumed on use, so a later normal reply can never inherit the flag. */ const _isRem189 = _wasReminder189 || _wasIdle129 || !!_rf189; const _remType189 = _reminderType189 || (_rf189?String(_rf189.type||''):'') || (_wasIdle129?'idle':''); /* V364.164: capture BEFORE delete - next statement deletes both, so the re-arm check was always true */
+  // V364.191: Log Maya outgoing to Team Inbox AFTER _isRem189/_remType189 exist (was: before, threw, never saved)
+  try{ if(!msg._fromTeam && msg.to){ let t191=''; if(msg.type==='text') t191=msg.text?.body||''; else if(msg.type==='interactive' && msg.interactive?.type==='cta_url') t191=(msg.interactive?.body?.text||'')+' [Button: '+(msg.interactive?.action?.parameters?.display_text||'')+' -> '+(msg.interactive?.action?.parameters?.url||'')+']';
+      else if(msg.type==='interactive') t191=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t191='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t191='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t191='[Template: '+(msg.template?.name||'')+']'; else t191='['+(msg.type||'message')+']'; if(t191) teamInboxPush(String(msg.to),'maya',t191,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || '', {isReminder:_isRem189, reminderType:_remType189}); } }catch(e){}
     delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._isReminder; delete msg._reminderType; delete msg._is1988Welcome;
     const phoneIdToUse = msg._phoneId || PHONE_ID_OLD;
     delete msg._phoneId;
@@ -7600,7 +7600,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.190', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.191', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7828,7 +7828,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.190';
+const V364_VERSION = 'V364.191';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7882,7 +7882,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.190 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.191 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
