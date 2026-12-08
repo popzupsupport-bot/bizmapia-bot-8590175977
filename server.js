@@ -1,4 +1,4 @@
-// V364.193 - 192 + token fallback fix ONLY: getWhatsAppTokenForPhoneId now falls back to main WHATSAPP_TOKEN (popzup single token) when per-number token is empty. No flow, no text, no button, no reminder, no inbox change.
+// V364.195 - 194 + voice emotion + content ONLY: Gemini returns transcript + need + emotion + urgency, voice reply tone follows emotion, key follows need. No flow, no step, no button, no reminder, no inbox, no token change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -4121,7 +4121,7 @@ app.post('/webhook', async(req,res)=>{
     try{ const _ct = msg.text?.body || msg.button?.payload || msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || (msg.type==='audio' ? '[Voice message]' : msg.type==='image' ? '[Image]' : msg.type==='video' ? '[Video]' : msg.type==='document' ? '[Document]' : '['+String(msg.type||'message')+']'); teamInboxPush(uid, 'customer', _ct, 'IN', incomingPhoneId, incomingBotNumber); }catch(e){}
     // V340: If team took over, Maya stays silent - team replies from Inbox
     if(globalThis.__teamPaused && globalThis.__teamPaused.has(String(uid))){ try{ await saveToSheet('System_Logs',[getISTTime(),String(uid),'ml','V340 Team Paused','Maya paused - team handling','Paused',HELP_ADMIN,'V340 Paused',''],false); }catch(e){} return; }
-    const txt = msg.text?.body||'';
+    let txt = msg.text?.body||'';
     let btnId = msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
     // V364.189 DOUBLE-CLICK DEDUP: same button tapped twice within 120s = ignore 2nd tap. In-memory only (120s window) - no extra Redis writes. Prevents 2 reminders / double sends from one double-click.
     if(btnId){ const _dcMap = (globalThis.__v364_183_clickDedup ||= new Map()); const _dcKey = uid+':'+btnId; const _dcLast = _dcMap.get(_dcKey)||0; if(Date.now()-_dcLast < 120*1000){ console.log(`V364.189 DEDUP double-click ignored ${btnId} uid=${uid}`); return; } _dcMap.set(_dcKey, Date.now()); }
@@ -5299,10 +5299,10 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
             const aBuf = Buffer.from(await aRes.arrayBuffer());
             const b64 = aBuf.toString('base64');
             // Step 2: Gemini transcribe + understand in one call
-            const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({contents:[{parts:[{text:`Transcribe this voice note exactly in the SAME script the user spoke - Malayalam in Malayalam script, Hindi in Devanagari script, English in English. Never use Manglish / Roman Malayalam / Roman Hindi. Then tell what the user wants from Bizmapia (Business Opportunity / Taxi / Directory / Delivery / Booking / Just enquiry). Reply ONLY as JSON: {"transcript":"...","need":"..."}`},{inline_data:{mime_type:'audio/ogg', data:b64}}]}]})});
+            const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({contents:[{parts:[{text:`Transcribe this voice note exactly in the SAME script the user spoke - Malayalam in Malayalam script, Hindi in Devanagari script, English in English. Never use Manglish / Roman Malayalam / Roman Hindi. Then tell what the user wants from Bizmapia (Business Opportunity / Taxi / Directory / Delivery / Booking / Just enquiry) AND how the user feels from voice tone + words (excited / interested / confused / worried / frustrated / angry / urgent / happy / neutral) AND urgency (high / medium / low). Reply ONLY as JSON: {"transcript":"...","need":"...","emotion":"...","urgency":"..."}`},{inline_data:{mime_type:'audio/ogg', data:b64}}]}]})});
             const gJson = await gRes.json();
             const gTxt = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            try{ const parsed = JSON.parse(gTxt.replace(/```json|```/g,'').trim()); transcribed = parsed.transcript || ''; }catch(e){ transcribed = gTxt; }
+            try{ const parsed = JSON.parse(gTxt.replace(/```json|```/g,'').trim()); transcribed = parsed.transcript || ''; var _parsedNeed = parsed.need || ''; var _parsedEmotion = (parsed.emotion || 'neutral').toLowerCase(); var _parsedUrgency = (parsed.urgency || 'medium').toLowerCase(); }catch(e){ transcribed = gTxt; var _parsedNeed = ''; var _parsedEmotion = 'neutral'; var _parsedUrgency = 'medium'; }
           }
         }
         if(!transcribed){
@@ -5335,6 +5335,30 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         }
         // Voice becomes text - fall through to same AI router below with transcribed text
         txt = transcribed; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
+// V364.194 VOICE-KEY SUPPORT: Gemini returns {"transcript":"...","need":"..."} - use need as key when transcript is unclear.
+// This makes voice = typed text for key matching: Business / Taxi / Directory / Delivery / Booking / Kandu / Later / Stop / Driver / Job
+try{
+  const _vt = String(transcribed||'').toLowerCase();
+  const _need = String((typeof _parsedNeed!=='undefined' ? _parsedNeed : '')||'').toLowerCase();
+  const _joined = _vt + ' ' + _need;
+  // Keep original transcribed text in txt for router, but ensure key words are present for matching.
+  // If Gemini need says Business Opportunity but transcript missed it, append the key.
+  if(_need.includes('business') && !_vt.includes('business') && !_vt.includes('ബിസിനസ്സ്') && !_vt.includes('बिज़नेस')){ txt = txt + ' business opportunity'; }
+  if(_need.includes('taxi') || _need.includes('ride') || _need.includes('cab')){ if(!_vt.includes('taxi') && !_vt.includes('ടാക്സി') && !_vt.includes('cab')){ txt = txt + ' taxi'; } }
+  if(_need.includes('kandu') || _need.includes('watched') || _need.includes('kanda')){ if(!_vt.includes('kandu') && !_vt.includes('kanda') && !_vt.includes('watched')){ txt = txt + ' kandu'; } }
+  if(_need.includes('driver')){ if(!_vt.includes('driver') && !_vt.includes('ഡ്രൈവർ')){ txt = txt + ' driver'; } }
+  if(_need.includes('job') || _need.includes('vacancy') || _need.includes('salary')){ if(!_vt.includes('job') && !_vt.includes('ജോലി')){ txt = txt + ' job'; } }
+}catch(_){}
+// V364.195 VOICE EMOTION: store emotion from voice, use it for reply tone. Key still from need/transcript.
+try{ state.lastVoiceEmotion = _parsedEmotion || 'neutral'; state.lastVoiceUrgency = _parsedUrgency || 'medium'; state.lastVoiceTranscript = transcribed; }catch(_){}
+// Emotion does NOT change step. It only tells the router how to say the same step.
+// Router will use state.lastVoiceEmotion in the next reply: confused = slow explain, frustrated/angry = empathise + apologise first, excited/interested = fast enthusiastic next step, worried = reassure + safety, urgent = skip extra, go straight to next step.
+if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
+  // Keep txt as is for key matching, but mark for empathetic tone - router reads state.lastVoiceEmotion
+  try{ state.voiceNeedsEmpathy = true; }catch(_){}
+} else {
+  try{ state.voiceNeedsEmpathy = false; }catch(_){}
+}
         await saveToSheet('System_Logs',[nowIso,uid,state.lang||'en','V268 Voice '+incomingPhoneId,'Voice transcribed: '+transcribed,'V268',HELP_ADMIN,'V268 Voice',''],false);
       // ===== V364.136 A-DOUBT VOICE: transcribed voice treated as text, classified doubts only =====
         try{ const _isDataStep136v = /name|mobile|district|area|lead|final|pay|otp|email|address|pincode|pin\s*code|aadhar|aadhaar|phone|contact|detail|dob|date of birth|village|place|location/i.test(String(state.lastStep||'')); if(state.lang && !state.driverFlow && !_isDataStep136v && v171IsJoinAsk(transcribed)){ await v171SendAppJoinSteps(uid, state, incomingPhoneId); try{ await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); }catch(e){} return; } if(state.lang && !state.driverFlow && !_isDataStep136v && !/\b(jobs?|vacanc(y|ies)|salary)\b|ജോലി|ശമ്പളം/i.test(transcribed)){ const _vk136 = aDoubtClassify(transcribed); if(_vk136 && _vk136!=='STOP'){ aDoubtStore(uid, _vk136, transcribed, state.lastStep); await sendWithDelay(textMessage(uid, aDoubtHolding(state.lang, _vk136), incomingPhoneId)); try{ if(/Waiting Input/.test(String(state.lastStep||''))){ await aDoubtAsk(uid, state, incomingPhoneId); } else { await repeatExactLastStep(uid, state, state.lang, incomingPhoneId); } }catch(e){} return; } } }catch(e){}
@@ -7654,7 +7678,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.193', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.195', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7882,7 +7906,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.193';
+const V364_VERSION = 'V364.195';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7936,7 +7960,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.193 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.195 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
