@@ -1,3 +1,4 @@
+// V364.190 - 189 + /team-inbox HTML ONLY: blue ticks + date pill in chat. No bot flow change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -7599,7 +7600,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.189', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.190', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7652,7 +7653,7 @@ app.get('/team-inbox-data', async(req,res)=>{ try{
   else if(sort==='most') chats.sort((a,b)=> (b.count||0)-(a.count||0));
   else if(sort==='name') chats.sort((a,b)=> String(a.phone||'').localeCompare(String(b.phone||'')));
   else chats.sort((a,b)=> String((b.last&&b.last.time)||'').localeCompare(String((a.last&&a.last.time)||''))); // newest
-  res.json({ok:true, live:true, version:'V364.189', time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, chats: chats.slice(0, limit)});
+  res.json({ok:true, live:true, version:'V364.190', time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, chats: chats.slice(0, limit)});
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 // V364.189 - /team-inbox = full HTML inbox, no separate .htm needed. ?format=json keeps the old JSON API.
 // V364.189 - /team-inbox = WhatsApp Business theme + sorting. ?format=json keeps the old JSON API.
@@ -7664,7 +7665,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   if(req.query.format === 'json'){
     const _bots={}; for(const _r of globalThis.__teamInboxLog){ const _k=String(_r.botPhoneId||'')+'|'+String(_r.botNumber||''); _bots[_k]=(_bots[_k]||0)+1; }
     const bots=Object.entries(_bots).map(([k,c])=>{ const [botPhoneId,botNumber]=k.split('|'); return {botPhoneId, botNumber, count:c}; });
-    return res.json({ok:true, live:true, version:'V364.189 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
+    return res.json({ok:true, live:true, version:'V364.190 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
   }
   // V364.186 - separate + combined, bot flow untouched. NUM = bot Phone ID, locked per page, URL only - the page UI can never change it. Digits-only: a raw query value inside the page would allow HTML/JS injection.
   const num = String(_filter||'').replace(/[^0-9]/g,''); const NUM = num;
@@ -7699,6 +7700,8 @@ app.get('/team-inbox', async(req,res)=>{ try{
 .bubble{max-width:65%;padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.4;white-space:pre-wrap}
 .in{background:#fff;align-self:flex-start}.out{background:#d9fdd3;align-self:flex-end}
 .mtime{font-size:11px;color:#667781;text-align:right;margin-top:4px}
+.datehead{text-align:center;margin:12px 0}.datehead span{background:#fff;padding:6px 12px;border-radius:8px;font-size:12px;color:#54656f;box-shadow:0 1px 1px rgba(0,0,0,.1)}
+.tick{color:#53bdeb;font-weight:700}
 #replyBar{background:#f0f2f5;padding:10px;display:flex;gap:8px}
 #replyBar input{flex:1;padding:10px;border:none;border-radius:8px}
 #replyBar button{background:#00a884;color:#fff;border:none;padding:10px 16px;border-radius:8px;cursor:pointer}
@@ -7761,6 +7764,7 @@ function renderList(){
   }).join('');
 }
 function filterList(){renderList();}
+function _labelFor(d){ const now=new Date(); const t=new Date(now.getTime()+5.5*60*60*1000).toISOString().slice(0,10); const y=new Date(now.getTime()-86400000+5.5*60*60*1000).toISOString().slice(0,10); if(d===t) return 'Today — '+d; if(d===y) return 'Yesterday — '+d; return d||'No date'; }
 function openChat(i,el){
   document.querySelectorAll('.chat').forEach(e=>e.classList.remove('active')); if(el) el.classList.add('active');
   _current=_chats[i]; _paused=false;
@@ -7768,11 +7772,16 @@ function openChat(i,el){
   document.getElementById('chatHead').innerHTML='<div class="avatar">'+esc(String(_current.phone).slice(-2))+'</div><b>'+esc(_current.phone)+'</b> <small>'+esc(_current.botNumber||'')+'</small>';\n  const _remEl=document.getElementById('remLine'); if(_remEl){ _remEl.textContent='Reminders given: '+(_current.reminderCount||0)+' | Last: '+(_current.lastReminderTime?String(_current.lastReminderTime).slice(5,16):'-')+' | Next: '+(_current.nextReminderTime||'-')+(_current.nextReminderType?' ('+_current.nextReminderType+')':''); }
   const msgs=document.getElementById('msgs');
   const arr=_current.msgs||[];
+  let _lastDay='';
   msgs.innerHTML=arr.map(m=>{
     const isOut=(m.who==='maya'||m.who==='team');
     const txt=m.text||'';
-    const tm=String(m.time||'').slice(11,16);\n    const remTag=m.isReminder?'<div style="font-size:11px;color:#008069">🔔 Reminder'+(m.reminderType?' • '+esc(String(m.reminderType)):'')+'</div>':'';
-    return '<div class="bubble '+(isOut?'out':'in')+'">'+remTag+esc(txt)+'<div class="mtime">'+esc(tm)+'</div></div>';
+    const tm=String(m.time||'').slice(11,16);
+    const day=String(m.time||'').slice(0,10);
+    let head=''; if(day&&day!==_lastDay){ _lastDay=day; head='<div class="datehead"><span>'+esc(_labelFor(day))+'</span></div>'; }
+    const tick=isOut?' <span class="tick">✓✓</span>':'';
+    const remTag=m.isReminder?'<div style="font-size:11px;color:#008069">🔔 Reminder'+(m.reminderType?' • '+esc(String(m.reminderType)):'')+'</div>':'';
+    return head+'<div class="bubble '+(isOut?'out':'in')+'">'+remTag+esc(txt)+'<div class="mtime">'+esc(tm)+tick+'</div></div>';
   }).join('');
   msgs.scrollTop=msgs.scrollHeight;
   document.getElementById('replyBar').style.display='flex';
@@ -7819,7 +7828,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.189';
+const V364_VERSION = 'V364.190';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7873,7 +7882,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.189 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.190 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
