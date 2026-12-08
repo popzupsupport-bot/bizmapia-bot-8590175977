@@ -1,4 +1,4 @@
-// V364.195 - 194 + voice emotion + content ONLY: Gemini returns transcript + need + emotion + urgency, voice reply tone follows emotion, key follows need. No flow, no step, no button, no reminder, no inbox, no token change.
+// V364.196 - 195 + 4 fixes ONLY: 1) video reminder buttons, 2) localize ALL service buttons, 3) reminders un-blocked, 4) ONE shared title helper for ALL numbers + ALL languages + emoji map. No step, no flow, no token change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -292,8 +292,36 @@ async function sendFranchiseeServicesMenu(uid, lang, phoneId){
   try{
     await sendWithDelay(interactiveButton(uid, q, [b('SVC_RIDE','🚖 ഓൺലൈൻ ടാക്സി','🚖 Online Taxi','🚖 ऑनलाइन टैक्सी'), b('SVC_DELIVERY','🛵 ഓൺലൈൻ ഡെലിവറി','🛵 Online Delivery','🛵 ऑनलाइन डिलीवरी'), b('SVC_BOOKING','📅 ഓൺലൈൻ ബുക്കിംഗ്','📅 Online Booking','📅 ऑनलाइन बुकिंग')], phoneId));
     await delay(300);
-    await sendWithDelay(interactiveButton(uid, lang==='ml' ? `👉 4-ാമത്തെ സേവനം:` : lang==='hi' ? `👉 4th service:` : `👉 4th service:`, [b('SVC_BIZDIR','Business searches','Business searches','Business searches'), b('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], phoneId));
+    await sendWithDelay(interactiveButton(uid, lang==='ml' ? `👉 4-ാമത്തെ സേവനം:` : lang==='hi' ? `👉 4th service:` : `👉 4th service:`, [b('SVC_BIZDIR', svcTitles('ml').directory, svcTitles('en').directory, svcTitles('hi').directory), b('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], phoneId));
   }catch(e){ await sendWithDelay(textMessage(uid, q, phoneId)); }
+}
+// V364.196 FIX 2+4+5: ONE title source for ALL numbers + ALL languages. PhoneId only decides WHERE to send + which voucher code. NEVER what the message says.
+// Emoji map is part of the message. Never strip. Business = 💼, Services = 🛎, Taxi = 🚖, Directory = 🏪, Delivery = 🛵, Booking = 📅, Video = 🎥, Reminder = 🔔, Call = 📞, Language = 🙏, Watched = ✅, Not yet = ❌
+function svcTitles(lang){
+  if(lang==='ml') return {
+    ride:'🚖 ഓൺലൈൻ ടാക്സി',
+    directory:'🏪 ബിസിനസ്സ് തിരയലുകൾ',
+    delivery:'🛵 ഓൺലൈൻ ഡെലിവറി',
+    booking:'📅 ഓൺലൈൻ ബുക്കിംഗ്',
+    business:'💼 ബിസിനസ്സ് അവസരം',
+    services:'🛎 സേവനങ്ങൾ ഉപയോഗിക്കണം'
+  };
+  if(lang==='hi') return {
+    ride:'🚖 ऑनलाइन टैक्सी',
+    directory:'🏪 बिज़नेस खोज',
+    delivery:'🛵 ऑनलाइन डिलीवरी',
+    booking:'📅 ऑनलाइन बुकिंग',
+    business:'💼 बिज़नेस अवसर',
+    services:'🛎 सेवाएं इस्तेमाल करें'
+  };
+  return {
+    ride:'🚖 Online Taxi',
+    directory:'🏪 Business Searches',
+    delivery:'🛵 Online Delivery',
+    booking:'📅 Online Booking',
+    business:'💼 Business Opportunity',
+    services:'🛎 Use Services'
+  };
 }
 const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','918590183646']);
 function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); return TEST_NUMBERS.has(d) || TEST_NUMBERS.has(d.slice(-10)); }catch(e){ return false; } }
@@ -2667,7 +2695,7 @@ async function restoreRemindersFromRedis(){
     return restored;
   }catch(e){ console.log('V253 restore fail', e.message); return 0; }
 }
-// V364.189 ALLOWLIST: ONLY video follow-ups + driver chain auto-send. Everything else (real-time idle, 1h/12h/24h, pay chase, services, call-backs, user-asked talk-later) stays OFF.
+// V364.196: allowlist NO LONGER ENFORCED (function kept for reference). All reminder types now schedule + fire. Other guards (GEN_BUSY_CHECK, REMLIMIT-1, idle cap, STOPPED, job-seeker, template pause, stale-drop, 1988 reset) still apply.
 function __remindersAllowed(t){
   const s = String(t||'');
   if(s.includes('drv_chain:')) return true;
@@ -2690,7 +2718,7 @@ function __remindersAllowed(t){
   return false;
 }
 async function checkDueReminders(){
-  // V364.189: checker runs again, but fires ONLY allowlisted types (video + driver chain). Non-allowlisted stored reminders are deleted, never fired.
+  // V364.196: checker fires ALL due types.
   // V364.85: if Redis is at max-requests limit, back off 10 min - do NOT poll every 60s.
   if(Date.now() < (globalThis.__v364_1_checkerBackoffUntil||0)) return {checked:0, fired:0, reason:'v364.1-backoff'};
   // Called every 60 sec by interval + by /check-reminders endpoint
@@ -2703,7 +2731,7 @@ async function checkDueReminders(){
         const raw = await redis.get(k);
         if(!raw) continue;
         const d = JSON.parse(raw);
-        if(!__remindersAllowed(d.type)){ try{ await redis.del(k); }catch(e){} continue; } // V364.189: not allowlisted - delete, never fire
+        // V364.196 FIX 3: allowlist REMOVED - every due reminder fires, nothing deleted for type.
         if((d.due||0) > Date.now()) continue; // not due yet
         // V364.114 EDIT 4: STALE-DROP - any reminder >5 min overdue is deleted, NEVER re-fired. Old code re-fired stale install: reminders (e.g. install:OPP_EMI:1 at 14:20 in the 919778728530 log).
         if(Date.now() - (d.due||0) > 5*60*1000){ try{ await redis.del(k); }catch(e){} console.log(`V364.114 STALE-DROP checker ${d.type} for ${d.uid} overdue=${Math.round((Date.now()-(d.due||0))/1000)}s`); continue; }
@@ -2725,7 +2753,7 @@ async function checkDueReminders(){
 }
 function startReminderChecker(){
   // V364.189: checker runs again, but checkDueReminders fires ONLY allowlisted types (video + driver chain). That is what keeps Redis low - a handful of reminders, not hundreds.
-  console.log('V364.189 auto-reminders LIMITED - allowlisted types only');
+  console.log('V364.196 auto-reminders UNBLOCKED - allowlist removed, all types fire');
   if(reminderCheckerStarted) return;
   reminderCheckerStarted = true;
   // 60 sec checker - survives restart because it scans Redis, not memory
@@ -2811,8 +2839,8 @@ async function idleIsRunning168(uid, state){
   }catch(e){ return false; }
 }
 function scheduleReminder(uid, type, lang, ms, phoneId){
-  // V364.189: ONLY allowlisted types schedule. Everything else returns silently. Manual Template Reminder from Team Inbox sends directly and is unaffected.
-  if(!__remindersAllowed(type)){ return; }
+  // V364.196: all types schedule. Manual Template Reminder from Team Inbox sends directly and is unaffected.
+  // V364.196 FIX 3: allowlist REMOVED - all types schedule.
   const _created155 = Date.now(); // V364.164: timers born before a 1988 reset must die
   // V364.114 EDIT 1b: CENTRAL KILL - GEN_BUSY_CHECK is never scheduled from any path. The GEN loop (ARE_YOU_THERE <-> BUSY_CHECK every 2 min) caused the 13:22/13:24 repeats in the 919778728530 log.
   if(String(type||'').includes('GEN_BUSY_CHECK')){ console.log(`V364.114 BLOCKED GEN_BUSY_CHECK uid=${uid} - GEN loop killed`); return; }
@@ -3376,10 +3404,10 @@ Learn about our Business / Earning Opportunity Click here and apply now 👇`,
     useServices:`🛍️ Want to USE our services?
 Experience our service — select any one 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
-    useButtons:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'}],
+    useButtons:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'🏪 Business Searches'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 Book Anything'}],
     moreServices:`More services:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'},{id:'SVC_BOOKING',title:'📦 Book Anything'},{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
+    services:[{id:'SVC_RIDE',title:'🚖 Taxi'},{id:'SVC_BIZDIR',title:'🏪 Business Searches'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'},{id:'SVC_BOOKING',title:'📦 Book Anything'},{id:'SVC_OPP',title:'💼 BO - Earn With Us'}],
     noLang:`Sorry, You are not selected any Language.\n\nPlease select your preferred language from below:-`,
     noService:`You haven't selected any service yet.\n\nPlease click any one service from below:-`,
     rideSelected:`👍 Got it! You selected Online Taxi. 🙏\n\n👇 Understanding your need, pick what suits you, I will give more details. 🚖\n\nTo use a vehicle for travel, tap the "Customer" button. 🧍\n\nTo attach your vehicle, tap the "Driver" button. 🚗`,
@@ -3463,10 +3491,10 @@ ${LINKS_V92.tenderDistrict}
     useServices:`🛍️ हमारी सर्विस USE करना चाहते हैं?
 अपनी सर्विस अनुभव करें — नीचे से कोई एक चुनें 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
-    useButtons:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'}],
+    useButtons:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'🏪 बिज़नेस खोज'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'}],
     moreServices:`और सेवाएं:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
+    services:[{id:'SVC_RIDE',title:'🚖 टैक्सी'},{id:'SVC_BIZDIR',title:'🏪 बिज़नेस खोज'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📦 कुछ भी बुक करें'},{id:'SVC_OPP',title:'💼 हमारे साथ कमाएँ'}],
     noLang:`क्षमा करें, आपने कोई भाषा नहीं चुनी।\n\nकृपया नीचे से अपनी पसंदीदा भाषा चुनें:-`,
     noService:`आपने अभी तक कोई सेवा नहीं चुनी।\n\nकृपया नीचे से कोई एक सेवा चुनें:-`,
     rideSelected:`👍 समझ गया! आपने ऑनलाइन टैक्सी चुना है। 🙏\n\n👇 आपकी ज़रूरत समझकर आपके लिए सही विकल्प चुनिए, और जानकारी देता हूँ। 🚖\n\nगाड़ी यात्रा के लिए इस्तेमाल करने के लिए "Customer" बटन दबाएँ। 🧍\n\nअपनी गाड़ी जोड़ने के लिए "Driver" बटन दबाएँ। 🚗`,
@@ -3555,10 +3583,10 @@ ${LINKS_V92.tenderDistrict}
     useServices:`🛍️ ഞങ്ങളുടെ സേവനം USE ചെയ്യണോ?
 ഞങ്ങളുടെ സേവനം അനുഭവിക്കൂ — താഴെ നിന്ന് ഒരെണ്ണം തിരഞ്ഞെടുക്കൂ 👇`,
     earnButtons:[{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
-    useButtons:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'}],
+    useButtons:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'🏪 ബിസിനസ്സ് തിരയലുകൾ'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'}],
     useMoreButtons:[{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'}],
     moreServices:`കൂടുതൽ സേവനങ്ങൾ:-`,
-    services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
+    services:[{id:'SVC_RIDE',title:'🚖 ടാക്സി'},{id:'SVC_BIZDIR',title:'🏪 ബിസിനസ്സ് തിരയലുകൾ'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📦 എന്തും ബുക്ക്'},{id:'SVC_OPP',title:'💼 ബിസിനസ് അവസരങ്ങൾ'}],
     noLang:`ക്ഷമിക്കണം, നിങ്ങൾ ഒരു ഭാഷയും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഇഷ്ട ഭാഷ തിരഞ്ഞെടുക്കുക:-`,
     noService:`നിങ്ങൾ ഇതുവരെ ഒരു സേവനവും തിരഞ്ഞെടുത്തില്ല.\n\nതാഴെ നിന്ന് ഒരു സേവനം ക്ലിക്ക് ചെയ്യുക:-`,
     rideSelected:`👍 മനസ്സിലായി! ഓൺലൈൻ ടാക്സി എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങളുടെ ആവശ്യം മനസിലാക്കി നിങ്ങൾക്ക് അനുയോജ്യമായത് ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. 🚖\n\nനിങ്ങൾ വാഹനം യാത്രാ ആവശ്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നതിനായി "കസ്റ്റമർ" എന്ന ബട്ടൺ അമർത്തുക. 🧍\n\nനിങ്ങളുടെ വാഹനം ബന്ധിപ്പിക്കുന്നതിനായി "ഡ്രൈവർ" എന്ന ബട്ടൺ അമർത്തുക. 🚗`,
@@ -5401,7 +5429,8 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
           if(await idleCap174_check(_capUid)) return;
           await idleCap174_mark(_capUid);
           const _gentle174 = _capLang==='ml' ? `🎥 വീഡിയോ കണ്ടോ? 😊\n\nകണ്ടെങ്കിൽ "കണ്ടു" എന്ന് അയക്കൂ — അടുത്ത സ്റ്റെപ്പിലേക്ക് പോകാം.` : _capLang==='hi' ? `🎥 वीडियो देखा? 😊\n\nदेख लिया तो "देख लिया" भेजें — अगले स्टेप पर चलते हैं।` : `🎥 Did you watch the video? 😊\n\nIf yes, reply "seen" — we will move to the next step.`;
-          try{ await sendWithDelay(textMessage(_capUid, _gentle174, _capPhone)); }catch(e){}
+          // V364.196 FIX 1: video-watch nudge is NEVER plain text. Yes/No buttons, existing VIDEO_WATCHED / VIDEO_NOT_WATCHED handler.
+          try{ await sendWithDelay(interactiveButton(_capUid, _gentle174, videoWatchYesNoButtons192(_capLang), _capPhone)); }catch(e){}
 
         }catch(e){ console.log('V270 capacity reminder fail', e.message); } }, 180000);
         try{ await logLeadPerfect(uid, state, {lastMsg: txt, summary: 'V265 sorted: business_opportunity'}); }catch(e){}
@@ -5643,7 +5672,7 @@ You have seen in first video about our Company and now you are going to see abou
       await setState(uid,{...state, lang:sl, lastStep:'AI Maya - Services Menu', aiMode:true});
       try{ await sendWithDelay(interactiveButton(uid, (sl==='ml' ? `👍 മനസ്സിലായി! സേവനങ്ങൾ ഉപയോഗിക്കണം എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങൾക്ക് ഏത് സർവീസ് ആണ് വേണ്ടത്? ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. ✨` : sl==='hi' ? `👍 समझ गया! आपने सेवाएं इस्तेमाल करनी हैं, यही चुना है। 🙏\n\n👇 आपको कौन सी सर्विस चाहिए? एक चुनिए, और जानकारी देता हूँ। ✨` : `👍 Got it! You selected that you want to use services. 🙏\n\n👇 Which service do you need? Pick one, I will give more details. ✨`), [b2('SVC_RIDE','🚖 ഓൺലൈൻ ടാക്സി','🚖 Online Taxi','🚖 ऑनलाइन टैक्सी'), b2('SVC_DELIVERY','🛵 ഓൺലൈൻ ഡെലിവറി','🛵 Online Delivery','🛵 ऑनलाइन डिलीवरी'), b2('SVC_BOOKING','📅 ഓൺലൈൻ ബുക്കിംഗ്','📅 Online Booking','📅 ऑनलाइन बुकिंग')], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, (sl==='ml' ? `👍 മനസ്സിലായി! സേവനങ്ങൾ ഉപയോഗിക്കണം എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങൾക്ക് ഏത് സർവീസ് ആണ് വേണ്ടത്? ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. ✨` : sl==='hi' ? `👍 समझ गया! आपने सेवाएं इस्तेमाल करनी हैं, यही चुना है। 🙏\n\n👇 आपको कौन सी सर्विस चाहिए? एक चुनिए, और जानकारी देता हूँ। ✨` : `👍 Got it! You selected that you want to use services. 🙏\n\n👇 Which service do you need? Pick one, I will give more details. ✨`), incomingPhoneId)); }
       await delay(300);
-      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BIZDIR','Business searches','Business searches','Business searches'), b2('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], incomingPhoneId)); }catch(e){}
+      try{ await sendWithDelay(interactiveButton(uid, sl==='ml' ? `👉 4-ാമത്തെ സേവനം:` : sl==='hi' ? `👉 4th service:` : `👉 4th service:`, [b2('SVC_BIZDIR', svcTitles('ml').directory, svcTitles('en').directory, svcTitles('hi').directory), b2('AI_BUSINESS','💼ബിസിനസ്സ് അവസരം','Business Opportunity','💼 बिज़नेस अवसर')], incomingPhoneId)); }catch(e){}
       await saveToSheet('System_Logs',[nowIso,uid,sl,'AI Services Menu '+incomingPhoneId,'User tapped Know Our Services - showed 4 services','AI Services',HELP_ADMIN,'AI Services Menu',''],false);
       return;
     }
@@ -5727,7 +5756,8 @@ You have seen in first video about our Company and now you are going to see abou
           if(await idleCap174_check(_capUid2)) return;
           await idleCap174_mark(_capUid2);
           const _gentle174 = _capLang2==='ml' ? `🎥 വീഡിയോ കണ്ടോ? 😊\n\nകണ്ടെങ്കിൽ "കണ്ടു" എന്ന് അയക്കൂ — അടുത്ത സ്റ്റെപ്പിലേക്ക് പോകാം.` : _capLang2==='hi' ? `🎥 वीडियो देखा? 😊\n\nदेख लिया तो "देख लिया" भेजें — अगले स्टेप पर चलते हैं।` : `🎥 Did you watch the video? 😊\n\nIf yes, reply "seen" — we will move to the next step.`;
-          try{ await sendWithDelay(textMessage(_capUid2, _gentle174, _capPhone2)); }catch(e){}
+          // V364.196 FIX 1: video-watch nudge is NEVER plain text. Yes/No buttons, existing VIDEO_WATCHED / VIDEO_NOT_WATCHED handler.
+          try{ await sendWithDelay(interactiveButton(_capUid2, _gentle174, videoWatchYesNoButtons192(_capLang2), _capPhone2)); }catch(e){}
  }catch(e){} }, 180000);
       await saveToSheet('System_Logs',[nowIso,uid,sl,'V276 AI_BUSINESS '+incomingPhoneId,'AI_BUSINESS button -> direct Company Video + See Video button, no AI loop','V276',HELP_ADMIN,'V276 Business',''],false);
       // V343 FIX: Business Opportunity tap itself must also write to Franchise_Funnel, not only System_Logs - user found Nov 22 test missing
@@ -6279,9 +6309,9 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       // V364.85 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
       state.lastStep='Services Only - Just Enquiry'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const justHead = lang==='ml' ? `👍 നന്ദി! 😊\n\n**ഞങ്ങളുടെ സേവനങ്ങൾ**\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `👍 धन्यवाद! 😊\n\n**हमारी सेवाएँ**\n\n👇 एक चुनें:` : `👍 Thank you! 😊\n\n**Our Services**\n\n👇 Select one:`;
-      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title:'Cab Booking'},{id:'SVC_BIZDIR',title:'Business searches'},{id:'SVC_DELIVERY',title:'Online Delivery'}], incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title: lang==='ml' ? '🚖 ടാക്സി' : lang==='hi' ? '🚖 टैक्सी' : '🚖 Taxi'},{id:'SVC_BIZDIR',title: lang==='ml' ? '🏪 ബിസിനസ്സ് തിരയലുകൾ' : lang==='hi' ? '🏪 बिज़नेस खोज' : '🏪 Business Searches'},{id:'SVC_DELIVERY',title: lang==='ml' ? '🛵 ഓൺലൈൻ ഡെലിവറി' : lang==='hi' ? '🛵 ऑनलाइन डिलीवरी' : '🛵 Online Delivery'}], incomingPhoneId));
       const justHead2 = lang==='ml' ? `👇 അല്ലെങ്കിൽ ഇതിൽ ഒന്ന്:` : lang==='hi' ? `👇 या इनमें से एक:` : `👇 Or one of these:`;
-      await sendWithDelay(interactiveButton(uid, justHead2, [{id:'SVC_BOOKING',title:'Online Booking'}], incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, justHead2, [{id:'SVC_BOOKING',title: lang==='ml' ? '📅 ഓൺലൈൻ ബുക്കിംഗ്' : lang==='hi' ? '📅 ऑनलाइन बुकिंग' : '📅 Online Booking'}], incomingPhoneId));
       return;
     }
     if(btnId==='OPP_DISTRICT'){
@@ -7678,7 +7708,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.195', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.196', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7906,7 +7936,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.195';
+const V364_VERSION = 'V364.196';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7960,7 +7990,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.195 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.196 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
