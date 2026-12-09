@@ -1,4 +1,4 @@
-// V364.200 - 199 + Later fix + Business Searches Done idle STOP ONLY: Later = pause, never restart, never Language step; Done = no idle in both checkers. No step, no flow, no button, no token change.
+// V364.201 - 200 + Call Now fix ONLY: tap Call Now -> send locked "team never calls you" message only, never send contacts, never say team will call. No step, no flow, no button, no token change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -2145,11 +2145,6 @@ function getCallNowNumber(phoneId){
   if(isMalappuramPhoneId(phoneId)) return '+919995441970';
   if(isKasargodPhoneId(phoneId)) return '+919292440924';
   return HELP_MARKETING_FULL;
-}
-async function sendCallNowDialer(uid, phoneId, numOverride){
-  const full = String(numOverride || getCallNowNumber(phoneId)).replace(/[^0-9]/g,'');
-  const cName = isMalappuramPhoneId(phoneId) ? 'Bizmapia Malappuram' : isKasargodPhoneId(phoneId) ? 'Bizmapia Kasargod' : 'Bizmapia Team';
-  await sendWithDelay({ messaging_product:'whatsapp', to: uid, type:'contacts', contacts:[{name:{formatted_name:cName, first_name:cName}, phones:[{phone:'+'+full, type:'WORK'}]}], _phoneId: phoneId });
 }
 function getDialerText(lang, isOpp){
   if(lang==='ml') return isOpp ? `📞 ഫ്രാഞ്ചൈസി ടീമിനെ വിളിക്കൂ\n\n👇 താഴെയുള്ള Call Now ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ — ഡയലർ നേരിട്ട് തുറക്കും.\n\nനിങ്ങളുടെ Pay ലിങ്ക് ഇപ്പോഴും Active ആണ്.` : `📞 കസ്റ്റമർ കെയറിനെ വിളിക്കൂ\n\n👇 താഴെയുള്ള Call Now ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ — ഡയലർ നേരിട്ട് തുറക്കും.`;
@@ -5117,6 +5112,17 @@ app.post('/webhook', async(req,res)=>{
         if(btnId) console.log(`V288 step-aware free-text: last="${_ls}" text="${txt}" -> ${btnId}`);
       }
     }catch(_){}
+    // V364.201 CALL NOW FIX: tap Call Now / typed call now / call me -> ONLY locked message. NEVER contacts, NEVER "team will call".
+    if(btnId==='CALL_NOW' || btnId==='CONTACT_ME' || btnId==='CALL_ME' || (btnId||'').startsWith('CALL_DIALER_') || (btnId||'').startsWith('DIAL_') || btnId==='CALL_ADMIN' || btnId==='HELP_ADMIN' || (btnId||'').startsWith('CALL_'+HELP_ADMIN) || btnId==='CALL_MARKETING' || btnId==='HELP_MARKETING' || (btnId||'').startsWith('CALL_'+HELP_MARKETING) || (btnId||'').startsWith('CALL_8590') || (btnId||'').startsWith('CALL_91') || String(txt||'').toLowerCase().includes('call now') || String(txt||'').toLowerCase().includes('call me')){
+      const _callMsg = state.lang==='ml'
+        ? `🙏 ദയവായി വ്യക്തമായി ശ്രദ്ധിക്കൂ -\n\n**ഞങ്ങളുടെ ടീം നിങ്ങളെ ഒരിക്കലും വിളിക്കില്ല.**\n\nഈ അവസരത്തെക്കുറിച്ച് അറിയണമെങ്കിൽ, **തിങ്കൾ മുതൽ ശനി വരെ, രാവിലെ 11 മണി മുതൽ ഉച്ചയ്ക്ക് 3 മണി വരെ, നൽകിയിരിക്കുന്ന നമ്പറിലേക്ക് നിങ്ങൾ തന്നെ വിളിക്കണം.**\n\nവിളിക്കുമ്പോൾ, ദയവായി പറയണം:\n1. ഈ ചാറ്റിൽ നിങ്ങൾ അന്വേഷിച്ച അവസരം ഏതാണ്\n2. നിങ്ങളുടെ സംശയം എന്താണ്\n\n**രജിസ്ട്രേഷൻ ഫീസ് അടച്ചിട്ടില്ലാത്ത ആരെയും ടീം വിളിക്കില്ല.**`
+        : state.lang==='hi'
+        ? `🙏 कृपया साफ़ तौर पर ध्यान दें -\n\n**हमारी टीम आपको कभी कॉल नहीं करेगी।**\n\nइस अवसर के बारे में जानना है तो, **सोमवार से शनिवार, सुबह 11 बजे से दोपहर 3 बजे तक, दिए गए नंबर पर आपको ही कॉल करना होगा।**\n\nकॉल करते समय, कृपया बताएं:\n1. इस चैट में आपने किस अवसर के बारे में पूछा था\n2. आपका संदेह क्या है\n\n**जिसने रजिस्ट्रेशन फीस नहीं दी है, उसे टीम कभी कॉल नहीं करेगी।**`
+        : `🙏 Please note clearly -\n\n**Our team never calls you.**\n\nIf you want to know about this opportunity, **you need to dial to the given number between 11 AM to 3 PM, Mon - Sat.**\n\nWhile calling, you must specify:\n1. What opportunity you enquired about in this chat\n2. What is your doubt\n\n**Team never calls anyone who has not paid registration fee.**`;
+      await sendWithDelay(textMessage(uid, _callMsg, incomingPhoneId));
+      // DO NOT sendDialer. DO NOT send contacts. DO NOT say team will call. Return.
+      return;
+    }
         try{ state.lastReplyAt = Date.now(); }catch(_){}
     // V307 FIXED TERMS & CONDITIONS: ONCE LANGUAGE SELECTED, ALL CHATS DRAFT IN THAT LANGUAGE. NO SWITCH AFTER.
     // If selected = Malayalam, ALL drafts after = Malayalam script ONLY (except brand names Bizmapia/Taxi/App). No English sentences, no English bring-back, no English buttons.
@@ -6863,24 +6869,6 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
       return;
     }
     // V318 AUDIT FIX: CALL_DIALER_<num> / DIAL_<num> reply buttons (from call-button builders) had NO handler - tap fell through. Now = open dialer for that number.
-    // V364.114 CALL_NOW tap = dialer NOW. No re-sent button, no text. Contacts card -> tap contact -> Call -> dialer opens with the number.
-    if(btnId==='CALL_NOW'){
-      await sendCallNowDialer(uid, incomingPhoneId);
-      return;
-    }
-    if(btnId.startsWith('CALL_DIALER_')||btnId.startsWith('DIAL_')){
-      const _dialNum = btnId.replace('CALL_DIALER_','').replace('DIAL_','');
-      await sendCallNowDialer(uid, incomingPhoneId, _dialNum);
-      return;
-    }
-    if(btnId==='CALL_ADMIN'||btnId==='HELP_ADMIN'||btnId.startsWith('CALL_'+HELP_ADMIN)){
-      await sendCallNowDialer(uid, incomingPhoneId, HELP_ADMIN);
-      return;
-    }
-    if(btnId==='CALL_MARKETING'||btnId==='HELP_MARKETING'||btnId.startsWith('CALL_'+HELP_MARKETING)||btnId.startsWith('CALL_8590')||btnId.startsWith('CALL_91')){
-      await sendCallNowDialer(uid, incomingPhoneId, HELP_MARKETING);
-      return;
-    }
 
     if(state.flow==='LEAD' && txt){
       // V247 STRUCTURED DETAILS - NO free-type loophole - Validate each step, do NOT save wrong details
@@ -7715,7 +7703,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.200', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.201', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7943,7 +7931,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.200';
+const V364_VERSION = 'V364.201';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7997,7 +7985,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.200 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.201 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
