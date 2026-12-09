@@ -1,4 +1,4 @@
-// V364.205 - 204 + _2 ALIAS + TRIVANDRUM NAMED: PHONE_NUMBER_ID_2/SHEET_ID_2/WHATSAPP_TOKEN_2 now read for Kasaragod (were dead). Slot 3 = Trivandrum (was generic 'Franchisee 3'). routing never returns '' (was: SHEET FAIL, leads lost). Kasaragod falls to Company sheet until real Kasaragod sheet ID is set. Need-Time fix from 203 kept. typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
+// V364.206 - 205 + FIRED_LIST TDZ FIX + MALAPPURAM-PATTERN SUFFIX VARS (_40924 Kasaragod, _54918 Trivandrum) + Trivandrum helpers: 'set' was declared AFTER Malappuram/Kasaragod reads used it -> those fired lists never loaded, fired gate only knew Company numbers. Now declared first. PHONE_NUMBER_ID_2/SHEET_ID_2/WHATSAPP_TOKEN_2 now read for Kasaragod (were dead). Slot 3 = Trivandrum (was generic 'Franchisee 3'). routing never returns '' (was: SHEET FAIL, leads lost). Kasaragod falls to Company sheet until real Kasaragod sheet ID is set. Need-Time fix from 203 kept. typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -256,13 +256,13 @@ const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.en
 //   WHATSAPP_TOKEN_KASARGOD (or WHATSAPP_TOKEN_F2) = Permanent Token for that number
 //   SHEET_ID_KASARGOD (or SHEET_ID_F2) = Kasargod Google Sheet ID (share that Sheet with the Gmail used for Sheets)
 // Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
-const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_F2 || process.env.SHEET_ID_2 || '';
-const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || process.env.PHONE_NUMBER_ID_2 || '1469524916252807';
-const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || process.env.WHATSAPP_TOKEN_2 || '';
+const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_40924 || process.env.SHEET_ID_F2 || process.env.SHEET_ID_2 || '';
+const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_40924 || process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || process.env.PHONE_NUMBER_ID_2 || '1469524916252807';
+const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_40924 || process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || process.env.WHATSAPP_TOKEN_2 || '';
 // V364.205 TRIVANDRUM NAMED (was generic 'Franchisee 3'): named vars first, F3 as alias. No hardcoded phone ID - use Render env.
-const PHONE_NUMBER_ID_TRIVANDRUM = process.env.PHONE_NUMBER_ID_TRIVANDRUM || process.env.PHONE_NUMBER_ID_F3 || '';
-const SHEET_ID_TRIVANDRUM = process.env.SHEET_ID_TRIVANDRUM || process.env.SHEET_ID_F3 || '';
-const WHATSAPP_TOKEN_TRIVANDRUM = process.env.WHATSAPP_TOKEN_TRIVANDRUM || process.env.WHATSAPP_TOKEN_F3 || '';
+const PHONE_NUMBER_ID_TRIVANDRUM = process.env.PHONE_NUMBER_ID_54918 || process.env.PHONE_NUMBER_ID_TRIVANDRUM || process.env.PHONE_NUMBER_ID_F3 || '';
+const SHEET_ID_TRIVANDRUM = process.env.SHEET_ID_TRIVANDRUM || process.env.SHEET_ID_54918 || process.env.SHEET_ID_F3 || '';
+const WHATSAPP_TOKEN_TRIVANDRUM = process.env.WHATSAPP_TOKEN_54918 || process.env.WHATSAPP_TOKEN_TRIVANDRUM || process.env.WHATSAPP_TOKEN_F3 || '';
 
 // ===== V364.85 - GENERIC FRANCHISEE 10 SLOTS =====
 // Slot 1 = Malappuram (filled). Slots 2-10 = EMPTY - fill later via Render env, no code change to flows.
@@ -332,8 +332,9 @@ const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','91859018
 function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); return TEST_NUMBERS.has(d) || TEST_NUMBERS.has(d.slice(-10)); }catch(e){ return false; } }
 function isMalappuramPhoneId(pid){ return String(pid||'')==='1481022538422254'; }
 function isKasargodPhoneId(pid){ return !!(PHONE_NUMBER_ID_KASARGOD && String(pid||'')===String(PHONE_NUMBER_ID_KASARGOD)); }
-function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram / Kasargod / any franchisee when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
-function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)) return SHEET_ID_KASARGOD || SHEET_ID; }catch(e){} return SHEET_ID; }
+function isTrivandrumPhoneId(pid){ return !!(PHONE_NUMBER_ID_TRIVANDRUM && String(pid||'')===String(PHONE_NUMBER_ID_TRIVANDRUM)); }
+function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; if(isTrivandrumPhoneId(pid) && WHATSAPP_TOKEN_TRIVANDRUM) return WHATSAPP_TOKEN_TRIVANDRUM; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram / Kasargod / any franchisee when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
+function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)) return SHEET_ID_KASARGOD || SHEET_ID; if(isTrivandrumPhoneId(pid)) return SHEET_ID_TRIVANDRUM || SHEET_ID; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
@@ -1961,9 +1962,9 @@ async function getFiredList(force){
     const sheets = await getSheets();
     if(!sheets) return firedCache.set;
     const res = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID, range: `'Fired_Loser_List'!A:A`});
+    const set = new Set(); // V364.206 FIX: was declared AFTER use (TDZ) -> Malappuram/Kasaragod fired lists never loaded, only Company list did.
     try{ const res2 = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID_MALAPPURAM, range: `'Fired_Loser_List'!A:A`}); (res2.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); }); }catch(e){ console.log('FIRED_LIST Malappuram read fail (non-fatal)', e.message); }
     if(SHEET_ID_KASARGOD){ try{ const resK = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID_KASARGOD, range: `'Fired_Loser_List'!A:A`}); (resK.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); }); }catch(e){ console.log('FIRED_LIST Kasargod read fail (non-fatal)', e.message); } }
-    const set = new Set();
     (res.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); });
     firedCache = { at: Date.now(), set };
     return set;
@@ -7729,7 +7730,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.205', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.206', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7957,7 +7958,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.205';
+const V364_VERSION = 'V364.206';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8011,7 +8012,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.205 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.206 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
