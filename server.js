@@ -1,4 +1,4 @@
-// V364.203 - 202 + NEED-TIME Malayalam/Hindi script fix: typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
+// V364.205 - 204 + _2 ALIAS + TRIVANDRUM NAMED: PHONE_NUMBER_ID_2/SHEET_ID_2/WHATSAPP_TOKEN_2 now read for Kasaragod (were dead). Slot 3 = Trivandrum (was generic 'Franchisee 3'). routing never returns '' (was: SHEET FAIL, leads lost). Kasaragod falls to Company sheet until real Kasaragod sheet ID is set. Need-Time fix from 203 kept. typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -256,9 +256,13 @@ const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.en
 //   WHATSAPP_TOKEN_KASARGOD (or WHATSAPP_TOKEN_F2) = Permanent Token for that number
 //   SHEET_ID_KASARGOD (or SHEET_ID_F2) = Kasargod Google Sheet ID (share that Sheet with the Gmail used for Sheets)
 // Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
-const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_F2 || '';
-const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || '1469524916252807';
-const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || '';
+const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_F2 || process.env.SHEET_ID_2 || '';
+const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || process.env.PHONE_NUMBER_ID_2 || '1469524916252807';
+const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || process.env.WHATSAPP_TOKEN_2 || '';
+// V364.205 TRIVANDRUM NAMED (was generic 'Franchisee 3'): named vars first, F3 as alias. No hardcoded phone ID - use Render env.
+const PHONE_NUMBER_ID_TRIVANDRUM = process.env.PHONE_NUMBER_ID_TRIVANDRUM || process.env.PHONE_NUMBER_ID_F3 || '';
+const SHEET_ID_TRIVANDRUM = process.env.SHEET_ID_TRIVANDRUM || process.env.SHEET_ID_F3 || '';
+const WHATSAPP_TOKEN_TRIVANDRUM = process.env.WHATSAPP_TOKEN_TRIVANDRUM || process.env.WHATSAPP_TOKEN_F3 || '';
 
 // ===== V364.85 - GENERIC FRANCHISEE 10 SLOTS =====
 // Slot 1 = Malappuram (filled). Slots 2-10 = EMPTY - fill later via Render env, no code change to flows.
@@ -277,7 +281,8 @@ const FRANCHISEE_SLOTS = [
   try{ for(const k of Object.keys(process.env)){ const m = k.match(/^PHONE_NUMBER_ID_F(\d+)$/); if(m && Number(m[1]) > _frMax) _frMax = Number(m[1]); } }catch(e){}
   _frMax = Math.min(60, _frMax);
   for(let n = 3; n <= _frMax; n++){
-    FRANCHISEE_SLOTS.push({ slot:n, label:'Franchisee '+n, phoneId: process.env['PHONE_NUMBER_ID_F'+n] || '', sheetId: process.env['SHEET_ID_F'+n] || '', token: process.env['WHATSAPP_TOKEN_F'+n] || '' });
+    if(n===3) FRANCHISEE_SLOTS.push({ slot:3, label:'Trivandrum', phoneId: PHONE_NUMBER_ID_TRIVANDRUM, sheetId: SHEET_ID_TRIVANDRUM, token: WHATSAPP_TOKEN_TRIVANDRUM });
+    else FRANCHISEE_SLOTS.push({ slot:n, label:'Franchisee '+n, phoneId: process.env['PHONE_NUMBER_ID_F'+n] || '', sheetId: process.env['SHEET_ID_F'+n] || '', token: process.env['WHATSAPP_TOKEN_F'+n] || '' });
   }
 })();
 function getFranchiseeByPhoneId(pid){ try{ const p=String(pid||''); if(!p) return null; return FRANCHISEE_SLOTS.find(s=>s.phoneId && String(s.phoneId)===p) || null; }catch(e){ return null; } }
@@ -328,7 +333,7 @@ function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); 
 function isMalappuramPhoneId(pid){ return String(pid||'')==='1481022538422254'; }
 function isKasargodPhoneId(pid){ return !!(PHONE_NUMBER_ID_KASARGOD && String(pid||'')===String(PHONE_NUMBER_ID_KASARGOD)); }
 function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram / Kasargod / any franchisee when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
-function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)) return SHEET_ID_KASARGOD; }catch(e){} return SHEET_ID; }
+function getSheetIdForUid(uid){ try{ const pid = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)) return SHEET_ID_KASARGOD || SHEET_ID; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
@@ -7724,7 +7729,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.203', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.205', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7952,7 +7957,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.203';
+const V364_VERSION = 'V364.205';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8006,7 +8011,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.203 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.205 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
