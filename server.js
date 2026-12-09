@@ -1,4 +1,4 @@
-// V364.206 - 205 + FIRED_LIST TDZ FIX + MALAPPURAM-PATTERN SUFFIX VARS (_40924 Kasaragod, _54918 Trivandrum) + Trivandrum helpers: 'set' was declared AFTER Malappuram/Kasaragod reads used it -> those fired lists never loaded, fired gate only knew Company numbers. Now declared first. PHONE_NUMBER_ID_2/SHEET_ID_2/WHATSAPP_TOKEN_2 now read for Kasaragod (were dead). Slot 3 = Trivandrum (was generic 'Franchisee 3'). routing never returns '' (was: SHEET FAIL, leads lost). Kasaragod falls to Company sheet until real Kasaragod sheet ID is set. Need-Time fix from 203 kept. typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
+// V364.207 - 206 + SEND-RETRY SCOPE FIX: phoneIdToUse/_tok188 hoisted above try{} (catch retry crashed with 'phoneIdToUse is not defined'). Idle re-arm now uses phoneIdToUse (was Company always, msg._phoneId already deleted). (_40924 Kasaragod, _54918 Trivandrum) + Trivandrum helpers: 'set' was declared AFTER Malappuram/Kasaragod reads used it -> those fired lists never loaded, fired gate only knew Company numbers. Now declared first. PHONE_NUMBER_ID_2/SHEET_ID_2/WHATSAPP_TOKEN_2 now read for Kasaragod (were dead). Slot 3 = Trivandrum (was generic 'Franchisee 3'). routing never returns '' (was: SHEET FAIL, leads lost). Kasaragod falls to Company sheet until real Kasaragod sheet ID is set. Need-Time fix from 203 kept. typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -2263,6 +2263,7 @@ async function sendWithDelay(msg){
   if(now - lastSendTime < 500){ await delay(500-(now-lastSendTime)); }
   lastSendTime = Date.now();
   // V364: sanitize + log BEFORE send + retry once
+  let phoneIdToUse = PHONE_ID_OLD; let _tok188 = ''; // V364.207 FIX: catch{} retry could not see consts declared inside try{} -> 'phoneIdToUse is not defined', retry never ran.
   try{
     try{ console.log('SEND TO ' + (msg.to||'unknown') + ' : ' + (msg.type||'message')); }catch(e){}
     if(!msg.messaging_product) msg.messaging_product='whatsapp';
@@ -2280,9 +2281,9 @@ async function sendWithDelay(msg){
   try{ if(!msg._fromTeam && msg.to){ let t191=''; if(msg.type==='text') t191=msg.text?.body||''; else if(msg.type==='interactive' && msg.interactive?.type==='cta_url') t191=(msg.interactive?.body?.text||'')+' [Button: '+(msg.interactive?.action?.parameters?.display_text||'')+' -> '+(msg.interactive?.action?.parameters?.url||'')+']';
       else if(msg.type==='interactive') t191=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t191='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t191='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t191='[Template: '+(msg.template?.name||'')+']'; else t191='['+(msg.type||'message')+']'; if(t191) teamInboxPush(String(msg.to),'maya',t191,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || '', {isReminder:_isRem189, reminderType:_remType189}); } }catch(e){}
     delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._isReminder; delete msg._reminderType; delete msg._is1988Welcome;
-    const phoneIdToUse = msg._phoneId || PHONE_ID_OLD;
+    phoneIdToUse = msg._phoneId || PHONE_ID_OLD;
     delete msg._phoneId;
-    const _tok188 = getWhatsAppTokenForPhoneId(phoneIdToUse);
+    _tok188 = getWhatsAppTokenForPhoneId(phoneIdToUse);
     if(!_tok188){ console.log(`V364.189 NO TOKEN FOR ${phoneIdToUse}, NOT SENT to ${msg.to}`); return; }
     const url = `https://graph.facebook.com/v20.0/${phoneIdToUse}/messages`;
     const res = await httpClient.post(url, msg, {headers:{Authorization:`Bearer ${_tok188}`, 'Content-Type':'application/json'}});
@@ -2291,7 +2292,7 @@ async function sendWithDelay(msg){
     // V345: Every Maya message schedules Are-you-there from its own reading time, in ALL steps. Skip team msgs and skip idle reminders themselves (avoid loop).
     try{ if(!_wasFromTeam129 && !_wasIdle129 && msg.to) /* V364.164: idle reminders + team msgs never re-arm */{ let _t=''; if(msg.type==='text') _t=msg.text?.body||''; else if(msg.type==='interactive') _t=msg.interactive?.body?.text||''; const _isIdle=/Are you there|Yahan hain|Still interested|Abhi bhi interest|Shall I remind|Thodi der baad|One last check|Aakhri baar|ഇവിടെ ഉണ്ടോ|ഇപ്പോഴും താല്പര്യം|ഓർമ്മിപ്പിക്കട്ടെ|അവസാനമായി|തുടരട്ടെ|Are you still there|Still you not replied|Do you really want to stop|Talk later|1 hour ho gaya|12 hours|24 hours|1 hour ആയി|12 hours ആയി|24 hours ആയി/i.test(_t); if(!_isIdle && _t){ let _lang='ml'; try{ const _s2=await getState(msg.to); if(_s2 && _s2.lang) _lang=_s2.lang; }catch(e){}
       // V364.126: NO 90s throttle. scheduleIdleNudges already clears the old chain before arming, so re-arming on every bot reply cannot duplicate. Every step gets a fresh chain: Stage 3 names the latest step, Stage 4 fires 1h after the latest step.
-      try{ globalThis.__v364_113_lastArm[msg.to]=Date.now(); console.log(`V364.164 RE-ARM idle chain uid=${msg.to} (fresh chain, old cleared)`); scheduleIdleNudges(msg.to, _lang, msg._phoneId||PHONE_NUMBER_ID, readingWaitMs(_t)); }catch(e){ scheduleIdleNudges(msg.to, _lang, msg._phoneId||PHONE_NUMBER_ID, readingWaitMs(_t)); }
+      try{ globalThis.__v364_113_lastArm[msg.to]=Date.now(); console.log(`V364.164 RE-ARM idle chain uid=${msg.to} (fresh chain, old cleared)`); scheduleIdleNudges(msg.to, _lang, phoneIdToUse, readingWaitMs(_t)); }catch(e){ scheduleIdleNudges(msg.to, _lang, phoneIdToUse, readingWaitMs(_t)); }
     } } }catch(e){}
     return res.data;
   }catch(e){
@@ -7730,7 +7731,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.206', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.207', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7958,7 +7959,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.206';
+const V364_VERSION = 'V364.207';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8012,7 +8013,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.206 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.207 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
