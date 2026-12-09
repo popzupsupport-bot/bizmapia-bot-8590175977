@@ -1,4 +1,4 @@
-// V364.198 - 197 + Business Directory Done idle STOP ONLY: Done user gets NO idle / hourly / any reminder; re-tap Business Directory re-arms. No step, no flow, no button, no token change.
+// V364.200 - 199 + Later fix + Business Searches Done idle STOP ONLY: Later = pause, never restart, never Language step; Done = no idle in both checkers. No step, no flow, no button, no token change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -2957,7 +2957,8 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // V364.168 CAP: post-cycle hourly nudge - 1/hour, max 3, step line + Continue. Never re-arms 1-2-3.
         if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
         // V364.198: Business Directory Done -> NO hourly nudge. 2-min reminder already fired + stopped.
-        if(String(state.lastStep||'').trim()==='Business searches - Done'){ console.log(`V364.198 SKIP hourly idle - Business searches Done uid=${uid}`); return; }
+        // V364.200: Business Searches Done = STOP. No idle after Done.
+        if(String(state.lastStep||'').includes('Business searches - Done') || String(state.lastStep||'').includes('Business Directory - Done')){ try{ clearReminders(uid); }catch(_){} return; }
         // V364.197 Hunk 2: Test Trip date picked -> NO idle nudges. 24h-after-DATE check (drv_chain) is separate, NOT blocked.
         if(String(state.lastStep||'').includes('Test Trip - Day Selected') || String(state.lastStep||'').includes('Test Trip - Date Picked')){ console.log(`V364.197 SKIP hourly idle - Test Trip date picked uid=${uid} last=${state.lastStep}`); return; }
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.168 SKIP hourly - service intro uid=${uid} last=${state.lastStep}`); return; }
@@ -2977,7 +2978,8 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // V364.164: service intro = NO idle nudges at all. Only the 5-min Install Confirm speaks here.
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.164 SKIP idle - service intro uid=${uid} last=${state.lastStep}`); return; }
         // V364.198: Business Directory Done -> NO idle nudge. Covers users who reached Done before this fix (noReminder not set on them).
-        if(String(state.lastStep||'').trim()==='Business searches - Done'){ console.log(`V364.198 SKIP idle - Business searches Done uid=${uid}`); return; }
+        // V364.200: Business Searches Done = STOP. No idle after Done.
+        if(String(state.lastStep||'').includes('Business searches - Done') || String(state.lastStep||'').includes('Business Directory - Done')){ try{ clearReminders(uid); }catch(_){} return; }
         // V364.197 Hunk 2: Test Trip date picked -> NO idle nudges. 24h-after-DATE check (drv_chain) is separate, NOT blocked.
         if(String(state.lastStep||'').includes('Test Trip - Day Selected') || String(state.lastStep||'').includes('Test Trip - Date Picked')){ console.log(`V364.197 SKIP idle - Test Trip date picked uid=${uid} last=${state.lastStep}`); return; }
         // V362: test number NEVER gets idle. 918590175977 is team test number.
@@ -5252,21 +5254,15 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       return;
     }
     if(btnId==='AI_NEED_TIME'){
-      // V364.128 draft rule: Need Time -> DIRECTLY starts 1h (4th) reminder, then 12h/24h. No choose-time question.
-      // NO ack send here: any bot send re-arms a fresh 1-6 idle chain (sendWithDelay wrapper), which would undo the jump to Stage 4.
-      try{ for(let k of [...reminders.keys()]){ if(k.startsWith(uid+':maya_idle')){ try{ clearTimeout(reminders.get(k)); }catch(_){} reminders.delete(k); } } }catch(e){}
-      try{ if(redisReady && redis){ const _rk=await redis.keys(`reminder:${uid}:maya_idle*`); if(_rk.length) await redis.del(..._rk); } }catch(e){}
-      const _cid128 = state.idleChainId || Date.now();
-      try{ globalThis.__idleStageSent = globalThis.__idleStageSent||{}; globalThis.__idleStageSent[uid]=3; if(redisReady && redis){ await redis.set(`idleStage:${uid}`,'3'); } }catch(e){}
-      // V364.172 FIX I: mark need-time pending so the NEXT free text is captured as needTimeText from ANY lastStep.
-      // V364.174 P5: NEED TIME = PAUSE (merged with FIX I: needTimePending stays, so the NEXT typed time is still captured + 1 reminder).
-      const _prev174 = state.lastStep;
-      await setState(uid,{...state, lastStep:'Paused - Need Time', phoneId: incomingPhoneId, idleChainId:_cid128, lead:{...(state.lead||{}), needTimePending:true, pausedFrom:_prev174, pausedAt:getISTTime()}});
-      try{ clearIdleNudges(uid); }catch(e){}
-      const _pm174 = (state.lang||'ml')==='ml' ? `ശരി 😊 ധൃതി ഇല്ല. പിന്നീട് വരുമ്പോൾ ഇവിടെ നിന്ന് തുടരാം.` : (state.lang||'ml')==='hi' ? `ठीक है 😊 कोई जल्दी नहीं। बाद में यहीं से जारी रखेंगे।` : `Okay 😊 No rush. We will continue from here later.`;
-      const _pmMsg174 = textMessage(uid,_pm174,incomingPhoneId); _pmMsg174._isIdle=true; await sendWithDelay(_pmMsg174);
-      try{ scheduleReminder(uid,'maya_idle_4:'+_cid128, state.lang||'ml', 60*60*1000, incomingPhoneId); scheduleReminder(uid,'maya_idle_5:'+_cid128, state.lang||'ml', 12*60*60*1000, incomingPhoneId); scheduleReminder(uid,'maya_idle_6:'+_cid128, state.lang||'ml', 24*60*60*1000, incomingPhoneId); }catch(e){}
-      try{ await saveToSheet('System_Logs',[nowIso,uid,state.lang||'ml','V364.164 Need Time '+incomingPhoneId,'Need Time -> jumped to 1h (4th) reminder, 12h/24h re-armed','V364.164 Need Time',HELP_ADMIN,'V364.164 Need Time',''],false); }catch(e){}
+      // V364.200 LATER FIX: Later = PAUSE. Never send Language step, never restart.
+      // User already confirmed language. Keep lang, keep lastStep, clear reminders, stop.
+      try{ clearReminders(uid); await setState(uid,{...state, lang:state.lang||'ml', lastStep:state.lastStep, paused:true, noReminder:true}); }catch(_){}
+      await sendWithDelay(textMessage(uid,
+        state.lang==='ml' ? `ശരി, സമയം എടുത്തോളൂ. 🙏\n\nതയ്യാറാകുമ്പോൾ reply ചെയ്യൂ, ഞാൻ ഇവിടെയുണ്ട്.` :
+        state.lang==='hi' ? `Theek hai, samay le lijiye. 🙏\n\nTaiyaar hone par reply kijiye, main yahin hoon.` :
+        `Okay, take your time. 🙏\n\nReply when you are ready, I am here.`,
+        incomingPhoneId));
+      // DO NOT send Language step after Later. DO NOT send any buttons after Later. Return.
       return;
     }
     if(btnId==='TALK_1H' || btnId==='TALK_2H'){
@@ -5673,7 +5669,7 @@ You have seen in first video about our Company and now you are going to see abou
       const msg = sl==='ml' ? (isAnd ? `📱 Android - Bizmapia App install ചെയ്യാം 💛\n\nPlay Store > Bizmapia search > Install > OTP login.\nOTP വരുന്നില്ലെങ്കിൽ 60 sec wait ചെയ്ത് Resend നോക്കൂ.\n\nApp തുറന്നാൽ 4 സേവനങ്ങളും കാണാം - Taxi, Directory, Delivery, Booking. എന്താണ് ആദ്യം വേണ്ടത്?` : `📱 iPhone - Bizmapia App install ചെയ്യാം 💛\n\nApp Store > Bizmapia search > Get > OTP login.\nOTP വരുന്നില്ലെങ്കിൽ 60 sec wait ചെയ്ത് Resend നോക്കൂ.\n\nApp തുറന്നാൽ 4 സേവനങ്ങളും കാണാം - Taxi, Directory, Delivery, Booking. എന്താണ് ആദ്യം വേണ്ടത്?`) : (isAnd ? `📱 Android - install Bizmapia App 💛\n\nPlay Store > Search Bizmapia > Install > OTP login.\nNo OTP? Wait 60s, tap Resend.\n\nIn the App you will see all 4 services - Taxi, Directory, Delivery, Booking. What do you need first?` : `📱 iPhone - install Bizmapia App 💛\n\nApp Store > Search Bizmapia > Get > OTP login.\nNo OTP? Wait 60s, tap Resend.\n\nIn the App you will see all 4 services - Taxi, Directory, Delivery, Booking. What do you need first?`);
       const url = isAnd ? 'https://play.google.com/store/apps/details?id=com.panditprogrammer.bizmapia' : 'https://apps.apple.com/in/app/bizmapia/id6761577245';
       try{ await sendWithDelay(singleCta(uid, msg, {title: isAnd?'📱 Android App':'🍎 iPhone App', url}, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, msg, incomingPhoneId)); }
-      await setState(uid,{...state, lang:sl, lastStep:'V316 - App Link '+btnId, aiMode:true});
+      try{ clearReminders(uid); }catch(_){} await setState(uid,{...state, lang:sl, noReminder:true, lastStep:'Customer - App Link Sent', aiMode:true}); // V364.199 Hunk 4 setter: app link with message given -> NO reminders after this. New enquiry clears noReminder.
       return;
     }
     // ===== V257: AI_SERVICES -> show 4 services (3+1, WhatsApp max 3 per msg) =====
@@ -7719,7 +7715,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.198', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.200', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7947,7 +7943,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.198';
+const V364_VERSION = 'V364.200';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8001,7 +7997,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.198 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.200 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
