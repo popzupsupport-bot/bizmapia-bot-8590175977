@@ -1,4 +1,4 @@
-// V364.208 - 207 + A-D: A autoFire skips if last send failed (lastSendFailAt/lastSendOkAt on state). B getSheetIdForUid(uid, explicitPid) - explicit wins, __phoneIdByUid last-resort only (full map deletion = 209 re-baseline, NOT faked here). C no silent fallback - KASARGOD/TRIVANDRUM SHEET MISSING logged once, FALLBACK-KASARGOD row tag, SEND BLOCKED if no phoneId. D boot proof per slot. No flow/text/reminder change except A/C guards. phoneIdToUse/_tok188 hoisted above try{} (catch retry crashed with 'phoneIdToUse is not defined'). Idle re-arm now uses phoneIdToUse (was Company always, msg._phoneId already deleted). (_40924 Kasaragod, _54918 Trivandrum) + Trivandrum helpers: 'set' was declared AFTER Malappuram/Kasaragod reads used it -> those fired lists never loaded, fired gate only knew Company numbers. Now declared first. PHONE_NUMBER_ID_2/SHEET_ID_2/WHATSAPP_TOKEN_2 now read for Kasaragod (were dead). Slot 3 = Trivandrum (was generic 'Franchisee 3'). routing never returns '' (was: SHEET FAIL, leads lost). Kasaragod falls to Company sheet until real Kasaragod sheet ID is set. Need-Time fix from 203 kept. typed 'സമയം വേണം' / 'പിന്നീട്' / 'കണ്ടു' now maps in the earliest global mapper, before any Welcome gate. Sheets unchanged from 202.
+// V364.209 - 208 + REMOVE 2 franchisee numbers. Only Company + Malappuram remain. No other flow change.
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
@@ -54,8 +54,7 @@
 // V364.85 MALAPPURAM-DRIVER-NEW-ORDER - Built from V364.85 - Step1 Greeting, Step2 Voucher+App, Step3 Demo Video reminder, Step4 Yes/No, Step5 Test Trip. Malappuram only, other numbers unchanged.
 // V364.85 MALAPPURAM-VOUCHER-NO-TRACKING - Built from V364.85 - Voucher: no sheet tracking, one-time 'did you paste?' reminder on next driver message.
 // V364.85 MALAPPURAM-VOUCHER - Built from V364.85 - Only change: DFMALCHEOM26 as copyable voucher before app link on Malappuram number.
-// V364.85 KASARGOD-SAME-AS-MALAPPURAM - Kasargod now uses SAME driver code as Malappuram: franchisee gate (not Malappuram-only ID), same new order Step2 voucher+app first, Step3 video as reminder, Step4 Yes/No check, Step5 date, same 1h/12h/24h reminders. Voucher code for Kasargod ONLY from Render env KASARGOD_VOUCHER_CODE - if empty, no voucher line sent, order still same. Services-first menu was already generic for all franchisees.
-// V364.85 KASARGOD-SLOT2 - Built from V364.85 - Slot 2 = Kasargod 9292440924. Same pattern as Malappuram. Fill via Render env only.
+// V364.85 - Driver flow: franchisee gate, Step2 voucher+app first, Step3 video as reminder, Step4 Yes/No check, Step5 date, same 1h/12h/24h reminders. Services-first menu is generic for franchisee numbers.
 // V364.85 HEADER/BOOT-FIX ONLY - Built from V364.85 LINK-WHITELIST-GATE - Boot + /health + root + team-inbox now all say V364.85. No logic change.
 // V364.85 LINK-WHITELIST-GATE - Built from V364.85 - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
 // V364.85 WEBHOOK-AMOUNT-GATE - Built from V364.85 FINAL - ONLY 100/150/250 verify + Tender. Other amounts = UNMATCHED, no verify, no Tender, admin notified.
@@ -250,41 +249,16 @@ const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8
 const SHEET_ID_MALAPPURAM = process.env.SHEET_ID_MALAPPURAM || process.env.SHEET_ID_99954 || '1EyY_TB84wGnctyr_7K786NGS6hBoWpP82ttm2C85DUE';
 const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022538422254';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
-// ===== V364.85 KASARGOD 9292440924 - SLOT 2 - SAME PATTERN AS MALAPPURAM =====
-// Env first, hard-coded fallback '1469524916252807' if env empty/wrong (V364.175 FIX):
-//   PHONE_NUMBER_ID_KASARGOD (or PHONE_NUMBER_ID_F2) = Phone Number ID from Meta WhatsApp Manager for 9292440924
-//   WHATSAPP_TOKEN_KASARGOD (or WHATSAPP_TOKEN_F2) = Permanent Token for that number
-//   SHEET_ID_KASARGOD (or SHEET_ID_F2) = Kasargod Google Sheet ID (share that Sheet with the Gmail used for Sheets)
 // Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
-const SHEET_ID_KASARGOD = process.env.SHEET_ID_KASARGOD || process.env.SHEET_ID_40924 || process.env.SHEET_ID_F2 || process.env.SHEET_ID_2 || '';
-const PHONE_NUMBER_ID_KASARGOD = process.env.PHONE_NUMBER_ID_40924 || process.env.PHONE_NUMBER_ID_KASARGOD || process.env.PHONE_NUMBER_ID_F2 || process.env.PHONE_NUMBER_ID_2 || '1469524916252807';
-const WHATSAPP_TOKEN_KASARGOD = process.env.WHATSAPP_TOKEN_40924 || process.env.WHATSAPP_TOKEN_KASARGOD || process.env.WHATSAPP_TOKEN_F2 || process.env.WHATSAPP_TOKEN_2 || '';
-// V364.205 TRIVANDRUM NAMED (was generic 'Franchisee 3'): named vars first, F3 as alias. No hardcoded phone ID - use Render env.
-const PHONE_NUMBER_ID_TRIVANDRUM = process.env.PHONE_NUMBER_ID_54918 || process.env.PHONE_NUMBER_ID_TRIVANDRUM || process.env.PHONE_NUMBER_ID_F3 || '';
-const SHEET_ID_TRIVANDRUM = process.env.SHEET_ID_TRIVANDRUM || process.env.SHEET_ID_54918 || process.env.SHEET_ID_F3 || '';
-const WHATSAPP_TOKEN_TRIVANDRUM = process.env.WHATSAPP_TOKEN_54918 || process.env.WHATSAPP_TOKEN_TRIVANDRUM || process.env.WHATSAPP_TOKEN_F3 || '';
 
-// ===== V364.85 - GENERIC FRANCHISEE 10 SLOTS =====
-// Slot 1 = Malappuram (filled). Slots 2-10 = EMPTY - fill later via Render env, no code change to flows.
-// For each new franchisee, set 3 Render env vars, e.g. Slot 2:
-//   PHONE_NUMBER_ID_F2, WHATSAPP_TOKEN_F2, SHEET_ID_F2
-// Then fill its label below (or leave label, env alone is enough for routing).
+// ===== V364.209 - ONLY Company + Malappuram remain. =====
+// FRANCHISEE_SLOTS = Malappuram only. No auto-build for F3+ slots.
+
+
+
 const FRANCHISEE_SLOTS = [
   { slot:1, label:'Malappuram', phoneId: PHONE_NUMBER_ID_MALAPPURAM, sheetId: SHEET_ID_MALAPPURAM, token: WHATSAPP_TOKEN_MALAPPURAM },
-  { slot:2, label:'Kasargod', phoneId: PHONE_NUMBER_ID_KASARGOD, sheetId: SHEET_ID_KASARGOD, token: WHATSAPP_TOKEN_KASARGOD },
 ];
-// REMSLOT-1: slots F3, F4, F5 ... are built automatically from the Render env (PHONE_NUMBER_ID_Fn / WHATSAPP_TOKEN_Fn / SHEET_ID_Fn).
-// A new franchisee needs only those 3 env vars. No code edit. Every number from 3 up to the highest one found gets a slot (gaps stay empty),
-// so the position of each slot never changes (FRANCHISEE_NUMBER_<n> lookups keep working). Minimum 10 slots, maximum 60.
-(function(){
-  let _frMax = 10;
-  try{ for(const k of Object.keys(process.env)){ const m = k.match(/^PHONE_NUMBER_ID_F(\d+)$/); if(m && Number(m[1]) > _frMax) _frMax = Number(m[1]); } }catch(e){}
-  _frMax = Math.min(60, _frMax);
-  for(let n = 3; n <= _frMax; n++){
-    if(n===3) FRANCHISEE_SLOTS.push({ slot:3, label:'Trivandrum', phoneId: PHONE_NUMBER_ID_TRIVANDRUM, sheetId: SHEET_ID_TRIVANDRUM, token: WHATSAPP_TOKEN_TRIVANDRUM });
-    else FRANCHISEE_SLOTS.push({ slot:n, label:'Franchisee '+n, phoneId: process.env['PHONE_NUMBER_ID_F'+n] || '', sheetId: process.env['SHEET_ID_F'+n] || '', token: process.env['WHATSAPP_TOKEN_F'+n] || '' });
-  }
-})();
 function getFranchiseeByPhoneId(pid){ try{ const p=String(pid||''); if(!p) return null; return FRANCHISEE_SLOTS.find(s=>s.phoneId && String(s.phoneId)===p) || null; }catch(e){ return null; } }
 function isFranchiseePhoneId(pid){ return !!getFranchiseeByPhoneId(pid); }
 // Services-first menu for franchisee numbers: WhatsApp max 3 buttons/msg, so 5 buttons = 3 + 2 messages.
@@ -331,16 +305,12 @@ function svcTitles(lang){
 const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','918590183646']);
 function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); return TEST_NUMBERS.has(d) || TEST_NUMBERS.has(d.slice(-10)); }catch(e){ return false; } }
 function isMalappuramPhoneId(pid){ return String(pid||'')==='1481022538422254'; }
-function isKasargodPhoneId(pid){ return !!(PHONE_NUMBER_ID_KASARGOD && String(pid||'')===String(PHONE_NUMBER_ID_KASARGOD)); }
-function isTrivandrumPhoneId(pid){ return !!(PHONE_NUMBER_ID_TRIVANDRUM && String(pid||'')===String(PHONE_NUMBER_ID_TRIVANDRUM)); }
-function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(isKasargodPhoneId(pid) && WHATSAPP_TOKEN_KASARGOD) return WHATSAPP_TOKEN_KASARGOD; if(isTrivandrumPhoneId(pid) && WHATSAPP_TOKEN_TRIVANDRUM) return WHATSAPP_TOKEN_TRIVANDRUM; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram / Kasargod / any franchisee when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
-function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.208 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; if(isKasargodPhoneId(pid)){ if(SHEET_ID_KASARGOD) return SHEET_ID_KASARGOD; if(!globalThis.__kasSheetWarned){ globalThis.__kasSheetWarned=true; console.log('KASARGOD SHEET MISSING - falling back to Company sheet, tag FALLBACK-KASARGOD'); } return SHEET_ID; } if(isTrivandrumPhoneId(pid)){ if(!SHEET_ID_TRIVANDRUM && !globalThis.__tvmSheetWarned){ globalThis.__tvmSheetWarned=true; console.log('TRIVANDRUM SHEET MISSING - falling back to Company sheet for', uid); } return SHEET_ID_TRIVANDRUM || SHEET_ID; } }catch(e){} return SHEET_ID; }
+function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
+function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.208 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.208 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.208 BOOT Kasaragod phone=' + PHONE_NUMBER_ID_KASARGOD + ' sheet=' + (SHEET_ID_KASARGOD?'present':'MISSING'));
-console.log('V364.208 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.209 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.209 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -1900,7 +1870,7 @@ const ALLOWED_SHEETS = ['System_Logs','Master_Leads','Franchise_Funnel','Payment
 const OLD_TABS_MAP = {
   'Leads':'System_Logs','No_Language':'System_Logs','HI_Reset':'System_Logs','Franchise_Leads':'Master_Leads','Franchise_Submit':'Franchise_Funnel','Franchise_Benefits':'Franchise_Funnel','Franchise_Support':'Franchise_Funnel','Franchise_Requirements':'Franchise_Funnel','Franchise_CorpCheck':'Franchise_Funnel','Franchise_EMI':'Franchise_Funnel','Franchise_EMI_Selected':'Franchise_Funnel','Franchise_NotPaid':'Franchise_Funnel','Franchise_Ready15L':'Franchise_Funnel','Franchise_Occupation':'Master_Leads','Franchise_Date':'Master_Leads','Franchise_PayDone':'Payments','Franchise_PayDone_VERIFIED':'Payments','Payment_Failed':'Payments','Unverified_Payments':'Payments','OPP_District':'Franchise_Funnel','OPP_Corp':'Franchise_Funnel','OPP_Center':'Franchise_Funnel','App_Install':'System_Logs','Attach_Cab':'Ride_Hailing','Book_Cab':'Ride_Hailing','Book_Rooms':'Booking','Book_Appointments':'Booking','Book_Movie':'Booking','Order_Stores':'Delivery','Delivery_Partner':'Delivery','Register_Business':'Business_Directory','Start_Advertising':'Business_Directory','Book_Apartments':'Booking'
 };
-// V364.202 SIMPLE ALL SHEETS + ALL NUMBERS: max 6 cols, 1 row per phone/payment, update not append. No idle / duplicate / debug rows. Sheet chosen by getSheetIdForUid -> Company / Malappuram / Kasaragod / any F3+ franchisee sheet.
+// V364.202 SIMPLE ALL SHEETS + ALL NUMBERS: max 6 cols, 1 row per phone/payment, update not append. No idle / duplicate / debug rows. Sheet chosen by getSheetIdForUid -> Company / Malappuram sheet.
 const V202_BANNED_LOGS = ['Idle Check Stage','Idle Hourly','Soft Reminder','Talk Later Fired','Language Selected','First Input:','Clicked - Admin','Rem:0 Avoid:0','Last:[IDLE]','V296','V275','V301'];
 function v202_samePhone(a,b){ const da=String(a||'').replace(/[^0-9]/g,''); const db=String(b||'').replace(/[^0-9]/g,''); if(!da||!db) return false; return da.slice(-10)===db.slice(-10); }
 function v202_normStatus(st, isPay){ const t=String(st||'').toLowerCase(); if(isPay){ if(/verif|paid|success/.test(t)) return 'Paid'; return 'Pending'; } if(/fired/.test(t)) return 'Fired'; if(/stop|leave/.test(t)) return 'Stop'; if(/done|complet|verif|activ/.test(t)) return 'Done'; return 'Talking'; }
@@ -1927,7 +1897,6 @@ async function saveToSheet(tab, row, isNew){
     if(/SVC_[A-Z_]+/.test(rawTxt) && /Clicked/.test(rawTxt)){ console.log('V364.202 SKIP SVC click log'); return; }
   }
   const cols = v202_normRow(cleanTab, row);
-  try{ if(cleanTab!=='System_Logs' && cols.length>=6){ const _pidF = (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(cols[1]))) || ''; if(_pidF && isKasargodPhoneId(_pidF) && !SHEET_ID_KASARGOD && !String(cols[5]||'').includes('FALLBACK-KASARGOD')) cols[5] = String(cols[5]||'') + ' FALLBACK-KASARGOD'; } }catch(_){}
   for(let attempt=0; attempt<2; attempt++){
     try{
       const sheets = await getSheets();
@@ -1969,7 +1938,6 @@ async function getFiredList(force){
     const res = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID, range: `'Fired_Loser_List'!A:A`});
     const set = new Set(); // V364.206 FIX: was declared AFTER use (TDZ) -> Malappuram/Kasaragod fired lists never loaded, only Company list did.
     try{ const res2 = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID_MALAPPURAM, range: `'Fired_Loser_List'!A:A`}); (res2.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); }); }catch(e){ console.log('FIRED_LIST Malappuram read fail (non-fatal)', e.message); }
-    if(SHEET_ID_KASARGOD){ try{ const resK = await sheets.spreadsheets.values.get({spreadsheetId: SHEET_ID_KASARGOD, range: `'Fired_Loser_List'!A:A`}); (resK.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); }); }catch(e){ console.log('FIRED_LIST Kasargod read fail (non-fatal)', e.message); } }
     (res.data.values||[]).forEach(r=>{ firedVariants(r[0]).forEach(v=>set.add(v)); });
     firedCache = { at: Date.now(), set };
     return set;
@@ -2002,7 +1970,7 @@ async function autoFireLoser(uid, reason){
     if(await isFiredPhone(phone)) return;
     const st = await getState(uid);
     if(st && (st.flow==='DONE' || st.firedGate==='ALLOWED' || st.firedGate==='STOPPED')) return;
-    if(st && st.lastSendFailAt && (Date.now() - Number(st.lastSendFailAt) < 24*60*60*1000)){ console.log('SKIP autoFire - last send failed', uid, st.lastSendFailCode); return; }
+if(st && st.lastSendFailAt && Number(st.lastSendFailAt) > Number(st.lastSendOkAt||0) && (Date.now() - Number(st.lastSendFailAt) < 24*60*60*1000)){ console.log('SKIP autoFire - last send failed', uid, st.lastSendFailCode); return; }
     await saveFiredRow([phone, '', 'Auto - After 3 Reminders', 'Bot - No Response After 3 Reminders', 'FIRED - New - No Response After 3 Reminders', 'FIRED - New - '+reason, 'NO - Fresh - Auto Added', getISTTime()]);
     try{ const s2 = await getState(uid); s2.firedGate='FIRED_AUTO'; await setState(uid, s2); }catch{}
     console.log('AUTO-FIRED', phone, reason);
@@ -2182,7 +2150,6 @@ async function sendDialer(to, bodyText, phoneFull, phoneId){
 // V364.114 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
 function getCallNowNumber(phoneId){
   if(isMalappuramPhoneId(phoneId)) return '+919995441970';
-  if(isKasargodPhoneId(phoneId)) return '+919292440924';
   return HELP_MARKETING_FULL;
 }
 function getDialerText(lang, isOpp){
@@ -2288,7 +2255,7 @@ async function sendWithDelay(msg){
       else if(msg.type==='interactive') t191=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t191='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t191='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t191='[Template: '+(msg.template?.name||'')+']'; else t191='['+(msg.type||'message')+']'; if(t191) teamInboxPush(String(msg.to),'maya',t191,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || '', {isReminder:_isRem189, reminderType:_remType189}); } }catch(e){}
     delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._isReminder; delete msg._reminderType; delete msg._is1988Welcome;
     phoneIdToUse = msg._phoneId || PHONE_ID_OLD;
-    if(!phoneIdToUse){ console.log('SEND BLOCKED - PHONE ID MISSING (Trivandrum/Company phoneId empty) for', msg.to); return; }
+    if(!phoneIdToUse){ console.log('SEND BLOCKED - PHONE ID MISSING (Company phoneId empty) for', msg.to); return; }
     delete msg._phoneId;
     _tok188 = getWhatsAppTokenForPhoneId(phoneIdToUse);
     if(!_tok188){ console.log(`V364.189 NO TOKEN FOR ${phoneIdToUse}, NOT SENT to ${msg.to}`); return; }
@@ -2434,7 +2401,7 @@ function oppLearnQ(lang){
 
 
 // ===== V364.122 DRIVER FLOW - LOCKED (15 answers + PDF D10) =====
-function drvVoucherCode(phoneId){ try{ if(isKasargodPhoneId(phoneId) && KASARGOD_VOUCHER_CODE) return KASARGOD_VOUCHER_CODE; }catch(e){} return MALAPPURAM_VOUCHER_CODE; }
+function drvVoucherCode(phoneId){ return MALAPPURAM_VOUCHER_CODE; }
 function drvCallNowNumber(phoneId){ try{ const nums = drvSupportNumbers(phoneId); const last = nums[nums.length-1]; return String(last.phone||HELP_ADMIN_FULL).replace(/[^0-9]/g,''); }catch(e){ return String(HELP_ADMIN_FULL).replace(/[^0-9]/g,''); } }
 async function drvSendStep(uid, lang, phoneId, step){
   // 3B VIDEO / 3C VOUCHER / 3D APP / 3E FINISH / 3F TESTTRIP / 3G DATE / 3H SUBMITTED
@@ -3735,12 +3702,12 @@ globalThis.__teamPaused = globalThis.__teamPaused || new Set();
 globalThis.__templatePaused = globalThis.__templatePaused || new Set(); // V364.138: Template Reminder pause
 // V362: Inbox persistence - every entry also saved to Redis list team_inbox_log (kept 2000). Memory alone was wiped on every deploy - cause of "old chats will NOT show".
 function teamInboxSaveRedis(entry){ try{ if(redisReady && redis){ redis.rpush('team_inbox_log', JSON.stringify(entry)).then(()=>redis.ltrim('team_inbox_log', -20000, -1).catch(()=>{})).catch(()=>{}); } }catch(e){} }
-function teamInboxPush(phone, who, text, step, botPhoneId, botNumber, extra){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid==='1469524916252807' && !_bn) _bn='9292440924'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ if(extra && extra.isReminder){ _e.isReminder=true; _e.reminderType=String(extra.reminderType||''); } }catch(e){} /* V364.189: reminder flag rides on the inbox entry. Redis restore parses whole objects, so the flag survives restarts. */ try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
+function teamInboxPush(phone, who, text, step, botPhoneId, botNumber, extra){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ if(extra && extra.isReminder){ _e.isReminder=true; _e.reminderType=String(extra.reminderType||''); } }catch(e){} /* V364.189: reminder flag rides on the inbox entry. Redis restore parses whole objects, so the flag survives restarts. */ try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); }catch(e){} }
 async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } const _rows = await redis.lrange('team_inbox_log', 0, -1); let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.85 inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364 inbox restored ${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
 // V364.164 INBOX SEPARATION - resolve any botPhoneId/number from HTML into the real phone_number_id.
 // Known: Company 1392695460599655, Malappuram 1481022538422254 (number 9995441970). HTML may send id OR number.
 // If nothing given: last stored chat for that customer, then __phoneIdByUid. Company PHONE_NUMBER_ID = last resort ONLY.
-function resolveBotPhoneId162(v, phone){ const _s=String(v||'').trim(); const _d=_s.replace(/[^0-9]/g,''); try{ const _map=globalThis.__botIdToNumber||new Map(); if(_d){ for(const [id,num] of _map){ if(num===_d) return id; } if(_d==='9995441970') return '1481022538422254'; if(_d==='9292440924') return '1469524916252807'; if(_d.length>10) return _d; } }catch(e){} if(phone){ try{ const _last=[...globalThis.__teamInboxLog].reverse().find(e=>String(e.phone)===String(phone)&&e.botPhoneId); if(_last) return _last.botPhoneId; }catch(e){} try{ const _u=globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(String(phone)); if(_u) return _u; }catch(e){} } return PHONE_NUMBER_ID; }
+function resolveBotPhoneId162(v, phone){ const _s=String(v||'').trim(); const _d=_s.replace(/[^0-9]/g,''); try{ const _map=globalThis.__botIdToNumber||new Map(); if(_d){ for(const [id,num] of _map){ if(num===_d) return id; } if(_d==='9995441970') return '1481022538422254'; if(_d.length>10) return _d; } }catch(e){} if(phone){ try{ const _last=[...globalThis.__teamInboxLog].reverse().find(e=>String(e.phone)===String(phone)&&e.botPhoneId); if(_last) return _last.botPhoneId; }catch(e){} try{ const _u=globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(String(phone)); if(_u) return _u; }catch(e){} } return PHONE_NUMBER_ID; }
 // V364.189: team-inbox date filter - TOP LEVEL. In 184 this was nested inside teamInboxChats, so /team-inbox and /team-inbox-data could not see it ("__inboxByDate is not defined"). Records carry time = "YYYY-MM-DD HH:MM:SS IST" (getISTTime), so the date part is slice(0,10) - no Date parsing, no timezone drift.
 function __inboxByDate(list, from, to){
   const f = String(from||''); const t = String(to||from||'');
@@ -4001,8 +3968,6 @@ function v364_7_continueText(lang, friendlyStep){
 // Benefit: 3 months to 1 year FREE recharge (duration decided by franchisee/app, bot does NOT invent a duration).
 // Shown BEFORE the app link, on Malappuram number only. No other flow changed.
 const MALAPPURAM_VOUCHER_CODE = 'DFMALCHEOM26';
-// V364.85 KASARGOD-SAME-AS-MALAPPURAM - Kasargod voucher code comes ONLY from Render env KASARGOD_VOUCHER_CODE. If empty, Kasargod driver flow keeps Malappuram ORDER (voucher-step first, app first, video as reminder) but sends NO voucher code line.
-const KASARGOD_VOUCHER_CODE = (process.env.KASARGOD_VOUCHER_CODE || 'FRKASKASFY25').trim().toUpperCase(); // V364.85 KASARGOD VOUCHER - hardcoded like Malappuram DFMALCHEOM26. Env can override if ever needed.
 // V364.121 PDF D10 helpers: 3-language picker + exact voucher message + exact 3-step registration.
 function drvT(lang, ml, hi, en){ return lang==='ml' ? ml : lang==='hi' ? hi : en; }
 async function drvSendVoucherExact(uid, lang, phoneId, code){
@@ -4021,7 +3986,7 @@ function drvDriver3Steps(lang){
     `📱 Driver App Registration - 3 Steps:\n\n✅ Step 1 - Install:\nWhatsApp लिंक से ही ऐप install करें -> Open करें -> सभी permissions बिना चूके दें: Location + Phone / In-app Call + Notifications ALLOW -> Continue with Google.\n\n✅ Step 2 - Account:\nName / Mobile / Password दो बार -> Save -> फिर से Login करें -> OTP verification. OTP गलती से बचाता है।\n\n✅ Step 3 - Documents:\nDriver photo (सबसे नई साफ़ फोटो - यही फोटो booking में दिखती है) -> Valid Driving Licence front + back + expiry -> PCC MANDATORY (पहले Aadhaar approval, PCC update नहीं किया तो account cancelled).\nVehicle: Vehicle front photo -> Yellow board, black letters -> RC / Insurance / Permit photos + expiry -> Save.\n\n💰 फिर: One-time registration fee -> Free daily recharge 3 months to 1 year (offer के अनुसार) -> WhatsApp comment: Test Trip.\n\n📅 Test Trip in app: 48 घंटे बाद की Test Trip date चुनें -> उस दिन ऑनलाइन रहें -> Check Online / Cash in app. Trip start पर और trip end पर OTP ज़रूरी है। Trip के बाद app में positive Review / Rating दें।\n\n💵 Income: Income screen पर कभी भी income देख सकते हैं। Withdraw - 24 घंटे बाद ही। Incentives उसी Income screen पर।\n📞 Passenger को कॉल करने के लिए App Call button ही इस्तेमाल करें। वाहन साफ़ रखें और व्यवहार अच्छा रखें। Personal number share न करें।`,
     `📱 Driver App Registration - 3 Steps:\n\n✅ Step 1 - Install:\nInstall the app ONLY via the WhatsApp link -> Open -> Give ALL permissions without fail: Location + Phone / In-app Call + Notifications ALLOW -> Continue with Google.\n\n✅ Step 2 - Account:\nName / Mobile / Password twice -> Save -> Login again -> OTP verification. OTP avoids mistakes.\n\n✅ Step 3 - Documents:\nDriver photo (latest clear photo - this photo shows in booking) -> Valid Driving Licence front + back + expiry -> PCC MANDATORY (Aadhaar approval first, update PCC or account cancelled).\nVehicle: Vehicle front photo -> Yellow board, black letters -> RC / Insurance / Permit photos + expiry -> Save.\n\n💰 Then: One-time registration fee -> Free daily recharge 3 months to 1 year (as per offer) -> WhatsApp comment: Test Trip.\n\n📅 Test Trip in app: Select Test Trip date after 48 hours -> Stay online that day -> Check Online / Cash in app. OTP at trip start + OTP at trip end - both mandatory. After trip: Leave positive Review / Rating in app.\n\n💵 Income: Income any time on Income screen. Withdraw after 24 hours ONLY. Incentives on same Income screen.\n📞 Use App Call button ONLY to call passenger. Clean vehicle, polite behaviour. No personal number sharing.`);
 }
-async function drvSendFranchiseeVoucher(uid, lang, phoneId){ if(String(phoneId||'')==='1481022538422254'){ await drvSendVoucherExact(uid, lang, phoneId, 'DFMALCHEOM26'); return; } if(isKasargodPhoneId(phoneId) && KASARGOD_VOUCHER_CODE){ await drvSendVoucherExact(uid, lang, phoneId, KASARGOD_VOUCHER_CODE); return; } return; }
+async function drvSendFranchiseeVoucher(uid, lang, phoneId){ if(String(phoneId||'')==='1481022538422254'){ await drvSendVoucherExact(uid, lang, phoneId, 'DFMALCHEOM26'); return; } return; }
 async function drvSendMalappuramVoucher(uid, lang, phoneId){ await drvSendVoucherExact(uid, lang, phoneId, 'DFMALCHEOM26'); }
 function drvLookupReferral(code){
   try{
@@ -4036,7 +4001,6 @@ function drvLookupReferral(code){
     if(process.env.MALAPPURAM_REFERRAL_CODE) norm[String(process.env.MALAPPURAM_REFERRAL_CODE).toUpperCase().replace(/[^A-Z0-9]/g,'')]='Malappuram';
     // V364.85 Malappuram voucher - locked in code, no env needed: DFMALCHEOM26 = Malappuram
     norm['DFMALCHEOM26']='Malappuram';
-norm['FRKASKASFY25']='Kasargod'; // V364.85 - Kasaragod driver voucher / referral code
     if(norm[raw]) return {code:raw, franchisee:norm[raw]};
     return null;
   }catch(e){ return null; }
@@ -4060,7 +4024,6 @@ function drvSupportNumbers(phoneId){
   const list=[{label:'Team', phone:'+918590183646'}];
   try{
     if(String(phoneId)==='1481022538422254') list.push({label:'Malappuram Franchisee', phone:'+919995441970'});
-    if(isKasargodPhoneId(phoneId)) list.push({label:'Kasargod Franchisee', phone:'+919292440924'});
     else {
       const envMap={};
       const v=process.env['FRANCHISEE_NUMBER_'+(FRANCHISEE_SLOTS.findIndex(s=>String(s.phoneId)===String(phoneId))+1)]||'';
@@ -4481,7 +4444,6 @@ app.post('/webhook', async(req,res)=>{
     }catch(_){}
 
     // ===== V364.85 OUTER-OPPORTUNITY - BEFORE ALL ROUTERS =====
-    // Bug (screenshot 24 Nov 11:34am, 918547854771): user at Step 2 (Video Seen, waiting price range)
     // asked for professional college admission office opportunity - NOT in Bizmapia options.
     // Maya reset to Step 1, repeated Balance Steps twice, resent Company Video - misleading.
     // Fix: detect outer opportunity, say NOT in Bizmapia, give right direction (contact that
@@ -4708,7 +4670,6 @@ app.post('/webhook', async(req,res)=>{
     }catch(_){}
 
     // ===== V364.85 OUTER-OPPORTUNITY - BEFORE ALL ROUTERS =====
-    // Bug (screenshot 24 Nov 11:34am, 918547854771): user at Step 2 (Video Seen, waiting price range)
     // asked for professional college admission office opportunity - NOT in Bizmapia options.
     // Maya reset to Step 1, repeated Balance Steps twice, resent Company Video - misleading.
     // Fix: detect outer opportunity, say NOT in Bizmapia, give right direction (contact that
@@ -7738,7 +7699,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.208', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.209', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7809,11 +7770,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   const num = String(_filter||'').replace(/[^0-9]/g,''); const NUM = num;
   const TITLES = {
     '1392695460599655': 'Bizmapia Team Inbox - COMPANY',
-    '1469524916252807': 'Bizmapia Team Inbox - KASARAGOD',
-    '1609110065612528': 'Bizmapia Team Inbox - TRIVANDRUM',
     '1481022538422254': 'Bizmapia Team Inbox - MALAPPURAM',
-    // Kadalundi Phone ID not yet known - add same pattern when you have it:
-    // 'KADALUNDI_PHONE_ID': 'Bizmapia Team Inbox - KADALUNDI',
   };
   const TITLE = NUM ? (TITLES[NUM] || ('Bizmapia Team Inbox - ' + NUM)) : 'Bizmapia Team Inbox - ALL NUMBERS - FOR CHECKING';
   const from = _from; const to = _to;
@@ -7966,7 +7923,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.208';
+const V364_VERSION = 'V364.209';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8020,7 +7977,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.208 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.208 BOOT PROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Kasaragod',phone:PHONE_NUMBER_ID_KASARGOD,sheet:!!SHEET_ID_KASARGOD,token:!!WHATSAPP_TOKEN_KASARGOD},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM||'MISSING',sheet:!!SHEET_ID_TRIVANDRUM,token:!!WHATSAPP_TOKEN_TRIVANDRUM}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.209 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.209-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
