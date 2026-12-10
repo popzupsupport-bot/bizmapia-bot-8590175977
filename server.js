@@ -1,8 +1,10 @@
-// V364.209 - 208 + REMOVE 2 franchisee numbers. Only Company + Malappuram remain. No other flow change.
+// V364.212 - 211 + SHEET RULES: Franchise_Funnel restored for Business Opportunity (Company + all franchisees). Deploy 212, skip 211. No step, no button, no reminder, no message text changed.
+// V364.212: (1) V202 redirect removed - Franchise_Funnel saves go to funnel sheet again, not Master_Leads. (2) Funnel saves added: Q1, Income Level, Opportunity Video Sent (was saving nothing), Off-topic, Not-Interested/Stop Confirm (funnel users only). (3) System_Logs = pre-selection users; Services = service sheets; Fired = Fired_Loser_List (unchanged).
+// V364.212 (included): typed NOT-INTERESTED sentence = typed stop -> Stop-confirm. V364.210 (included): P0 security (ADMIN_KEY, webhook signature, team-inbox lock).
 // V364.189 - 178 + OPTION-A SECURITY ONLY. Company + Franchisees, all 3 languages.
 // V364.189 FIX 1: Razorpay webhook signature ENFORCED when RAZORPAY_WEBHOOK_SECRET is set (401 on missing/wrong signature). If secret not set, payments still work (log only).
 // V364.189 FIX 2: ADMIN_KEY (fallback FIRE_KEY) required on destructive/data routes: /verify/ /clear/ /clear-all /check/ /cleanup-old-tabs /wipe-all-sheets /replay-last-4-days /all-chats /export-chats /sheet-data. If no key set, routes stay open so Team Inbox keeps working.
-// /team-inbox/reply NOT locked here on purpose - Team Inbox HTML calls it without a key today.
+// V364.212: /team-inbox/reply IS locked now (requireAdminKey). Team Inbox HTML sends ?key= from its own URL.
 // No bot flow, no step, no text, no reminder changed.
 // V364.178 FIX: 1 global typed-intent mapper before the step-aware mapper. Universal intents (Later / Need Time / Kandu-on-Video-steps) win in EVERY step. Step-specific Yes/No (Corp Check, Agreement Date, etc.) still use their own mapper. Typed plain 'stop' still asks Stop-confirm first (locked V364.174/177); 'Plz leave me' still final-stops above. Button taps UNCHANGED. No new reminder, no new text, no language switch. No other step, no other flow, no other text touched.
 // V364.177 FIX: typed 'അതേ' / 'Yes' / 'हाँ' while lastStep = Stop - Confirm now = tapping STOP_FINAL (bye + STOPPED, no Welcome, no idle). Typed 'പിന്നീട്' / 'Later' / 'बाद में' while in Stop - Confirm now = tapping STOP_LATER. Before: typed Stop-confirm answers fell through to generic handler -> Welcome restart + idle nudges (screenshot bug). Button taps UNCHANGED. No other step, no other flow, no other text touched.
@@ -239,6 +241,7 @@ const PHONE_ID_OLD = PHONE_NUMBER_ID;
 const PHONE_ID_NEW = PHONE_NUMBER_ID;
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || process.env.WHATSAPP_ACCESS_TOKEN;
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN || 'bizmapia_verify_2024';
+const WHATSAPP_APP_SECRET = process.env.WHATSAPP_APP_SECRET || ''; // V364.212: set in Render BEFORE deploy, else signature check is skipped (fail-open).
 const REDIS_URL = process.env.REDIS_URL;
 const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8nRELto';
 // ===== V364.85 - MALAPPURAM 99954 + FIRED DATE + TEST-NO-REMINDER + 2-TYPE REMINDERS =====
@@ -251,7 +254,7 @@ const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
 // Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
 
-// ===== V364.209 - ONLY Company + Malappuram remain. =====
+// ===== V364.212 - ONLY Company + Malappuram remain. =====
 // FRANCHISEE_SLOTS = Malappuram only. No auto-build for F3+ slots.
 
 
@@ -309,8 +312,8 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.209 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.209 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.212 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.212 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -486,7 +489,7 @@ async function readSheetTab(tab){
 }
 function feeRowPhone(r){
   const c0 = String(r[0]||'').trim();
-  if(/^\\d{10,13}$/.test(c0)) return c0; // old rows: phone first
+  if(/^\d{10,13}$/.test(c0)) return c0; // old rows: phone first
   return String(r[1]||'').trim(); // new rows: timestamp first, phone second
 }
 async function buildDayEndFromSheet(){
@@ -1882,13 +1885,13 @@ function v202_normRow(tab, row){ const r=Array.isArray(row)?row:[]; const date=r
 async function upsertSheetRow(tab, cols, keyCols){ const sheets=await getSheets(); if(!sheets) return false; const sheetId=getSheetIdForUid(cols[1]); const range=`'${tab}'!A:F`; const res=await sheets.spreadsheets.values.get({spreadsheetId: sheetId, range}); const rows=res.data.values||[]; let found=-1; for(let i=1;i<rows.length;i++){ const r=rows[i]; let m=true; for(const k of keyCols){ if(k===1){ if(!v202_samePhone(r[k], cols[k])){ m=false; break; } } else if(String(r[k]||'')!==String(cols[k]||'')){ m=false; break; } } if(m){ found=i; break; } } if(found>=0){ await sheets.spreadsheets.values.update({spreadsheetId: sheetId, range:`'${tab}'!A${found+1}:F${found+1}`, valueInputOption:'USER_ENTERED', requestBody:{values:[cols]}}); } else { await sheets.spreadsheets.values.append({spreadsheetId: sheetId, range, valueInputOption:'USER_ENTERED', insertDataOption:'INSERT_ROWS', requestBody:{values:[cols]}}); } return true; }
 async function saveToSheet(tab, row, isNew){
   let cleanTab = String(tab||'').trim();
-  if(cleanTab==='Franchise_Funnel') cleanTab='Master_Leads'; // V364.202: funnel merged into Master_Leads, stop writing
+  // V364.212: Franchise_Funnel RESTORED - Business Opportunity writes go to funnel sheet (Company + all franchisees). V202 merge reversed per sheet rules. Registration_Fee -> Payments redirect below stays.
   if(cleanTab==='Registration_Fee') cleanTab='Payments'; // V364.202: fee merged into Payments, stop writing
   if(!ALLOWED_SHEETS.includes(cleanTab)){
     const redirected = OLD_TABS_MAP[cleanTab] || 'Master_Leads';
     console.log(`⚠ BLOCKED old tab ${cleanTab} -> Redirecting to ${redirected}`);
     cleanTab = redirected;
-    if(cleanTab==='Franchise_Funnel') cleanTab='Master_Leads';
+    // V364.212: no Franchise_Funnel redirect (see above).
     if(cleanTab==='Registration_Fee') cleanTab='Payments';
   }
   if(cleanTab==='System_Logs'){
@@ -2253,7 +2256,7 @@ async function sendWithDelay(msg){
   // V364.191: Log Maya outgoing to Team Inbox AFTER _isRem189/_remType189 exist (was: before, threw, never saved)
   try{ if(!msg._fromTeam && msg.to){ let t191=''; if(msg.type==='text') t191=msg.text?.body||''; else if(msg.type==='interactive' && msg.interactive?.type==='cta_url') t191=(msg.interactive?.body?.text||'')+' [Button: '+(msg.interactive?.action?.parameters?.display_text||'')+' -> '+(msg.interactive?.action?.parameters?.url||'')+']';
       else if(msg.type==='interactive') t191=(msg.interactive?.body?.text||'')+' [Buttons: '+(msg.interactive?.action?.buttons||[]).map(b=>b.reply?.title||b.title||'').join(' | ')+']'; else if(msg.type==='image') t191='[Image] '+(msg.image?.caption||''); else if(msg.type==='video') t191='[Video] '+(msg.video?.caption||''); else if(msg.type==='template') t191='[Template: '+(msg.template?.name||'')+']'; else t191='['+(msg.type||'message')+']'; if(t191) teamInboxPush(String(msg.to),'maya',t191,'V342 Maya Reply', msg._phoneId||'', (globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(String(msg._phoneId||''))) || '', {isReminder:_isRem189, reminderType:_remType189}); } }catch(e){}
-    delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._isReminder; delete msg._reminderType; delete msg._is1988Welcome;
+    delete msg._ctaList; delete msg._fromTeam; delete msg._isIdle; delete msg._isReminder; delete msg._reminderType; delete msg._is1988Welcome; delete msg._queuedAt; // V364.212: never send internal _queuedAt to WhatsApp
     phoneIdToUse = msg._phoneId || PHONE_ID_OLD;
     if(!phoneIdToUse){ console.log('SEND BLOCKED - PHONE ID MISSING (Company phoneId empty) for', msg.to); return; }
     delete msg._phoneId;
@@ -4067,6 +4070,20 @@ async function aDoubtAsk(uid, state, phoneId){ const lang = state.lang || 'ml'; 
 // V364.136 fee sender - SAME fee step as READY_15L / EMI handlers, no new text, no new buttons.
 async function aDoubtSendFee(uid, state, phoneId){ try{ globalThis.__aDoubts.delete(String(uid)); if(redisReady && redis) await redis.del('adoubt:'+String(uid)); }catch(e){} const fee = state.fee || 15; const _st = {...state, lastStep:`Pay Reg Fee Rs${getTokenFee(state.sub)} - ${fee}L`, aDoubtDone:true, aDoubtPendingFee:'', phoneId}; await setState(uid, _st); try{ clearReminders(uid); }catch(e){} const payText = getPayText(state.lang||'ml', fee, state.sub); try{ saveRegistrationFee(uid, state.sub, fee); }catch(e){} try{ await createRazorpayPaymentLink(uid, state.sub, fee); }catch(e){} await sendStep5Exact(uid, state.lang||'ml', fee, state.sub, phoneId, payText); try{ await saveToSheet('Franchise_Funnel', [getISTTime(), uid, state.lang||'ml', 'Business Opportunity '+phoneId, `Ready ${fee}L`, 'Clicked', HELP_MARKETING, _st.lastStep, `Fee:${fee}L`], true); }catch(e){} try{ scheduleReminder(uid,'install:OPP_READY:1',state.lang||'ml',1*60*60*1000, phoneId); scheduleReminder(uid,'install:OPP_READY:12',state.lang||'ml',12*60*60*1000, phoneId); scheduleReminder(uid,'install:OPP_READY:24',state.lang||'ml',24*60*60*1000, phoneId); }catch(e){} }
 app.post('/webhook', async(req,res)=>{
+  // V364.212 P0: WhatsApp webhook signature (X-Hub-Signature-256). Fail-open if WHATSAPP_APP_SECRET not set in Render.
+  try{
+    if(WHATSAPP_APP_SECRET){
+      if(!req.rawBody){ console.log('WEBHOOK SIGNATURE SKIP - no rawBody'); }
+      else{
+        const _sig = String(req.headers['x-hub-signature-256']||'');
+        const _exp = 'sha256=' + crypto.createHmac('sha256', WHATSAPP_APP_SECRET).update(req.rawBody).digest('hex');
+        if(!_sig || _sig.length !== _exp.length || !crypto.timingSafeEqual(Buffer.from(_sig), Buffer.from(_exp))){
+          console.log('WEBHOOK SIGNATURE INVALID - dropped');
+          return res.sendStatus(200);
+        }
+      }
+    }
+  }catch(_sigErr){ console.log('WEBHOOK SIGNATURE CHECK ERROR', _sigErr.message); }
   res.sendStatus(200);
   // ===== V364.164 PART A - 1988 ABSOLUTE TOP, BEFORE dedupe + in-flight wait =====
   // 148 block was after inbox push, so 1988 waited behind the old handler and stale timers fired. Now 1988 never waits.
@@ -4178,6 +4195,8 @@ app.post('/webhook', async(req,res)=>{
       const _isStopBtn36414 = /STOP/i.test(_stopBtn36414) && !/STOP_FINAL|STOP_LATER|FIRED_STOP/.test(_stopBtn36414);
       const _isStopText36414 = /^(stop|nirthu|nirthuka|nirthu\s*cheyyu|stop\s*cheyyu|stop\s*cheyyanam|vend|niruthu)[\s.!]*$/i.test(_stopText36414);
       const _isLeaveMe36414 = /(leave\s*me|plz\s*leave|please\s*leave|leave\s*me\s*alone|enn*e\s*vitt|vitt*ekk|upeshikk)/i.test(_stopText36414);
+      // V364.212: NOT-INTERESTED SENTENCE = STOP-CONFIRM. Screenshot 918921278194: customer typed full sentence "ഈ ബിസിനസിൽ പങ്കാളിയാകാൻ എനിക്ക് താല്പര്യമില്ല" - anchored ^...$ checks above missed it (only bare stop/vend matched), so it fell to V302 generic handler which replied "കിട്ടി - തുടരാം" + next step. SUBSTRING check (not anchored) for natural sentences in ml/hi/en + Manglish. Routes to SAME Stop-confirm as typed stop (locked flow), NOT final - a false positive can tap പിന്നീട്.
+      const _isNotInterested36414 = /(താല്പര്യമില്ല|താല്പര്യം\s*ഇല്ല|ഇഷ്ടമില്ല|thalparyam\s*illa|thalparyamilla|ishtam\s*illa|ishtamilla|not\s+interested|no\s+interest|not\s+keen|don'?t\s+want|रुचि\s*नहीं|दिलचस्पी\s*नहीं|नहीं\s*चाहिए|मन\s*नहीं)/i.test(_stopText36414);
       if(_isLeaveMe36414){
         // V364.174 P1: LEAVE ME = FINAL STOP. No confirm, no Annexure, no idle.
         state.lastStep='Stopped - Leave Me'; state.stopped=true; state.phoneId=incomingPhoneId;
@@ -4187,8 +4206,9 @@ app.post('/webhook', async(req,res)=>{
         try{ await saveToSheet('System_Logs',[getISTTime(),uid,state.lang||'ml','V364.174 Leave Me '+incomingPhoneId,'Leave-me text -> FINAL STOP','Leave Me',HELP_ADMIN,'Leave Me - Stopped',''],false); }catch(e){}
         return;
       }
-      if(_isStopText36414 || _isStopBtn36414){
+      if(_isStopText36414 || _isStopBtn36414 || _isNotInterested36414){
         const _lang36414 = (state.lang||'ml');
+        try{ if(/Company Video|Q1|Income Level|Capacity|Opportunity Video|Benefits|Support|Requirements|Corp Check|Pay Token|V280|V270|V300|Submit Application|Business Opportunity/.test(state.lastStep||'')){ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,_lang36414,'Business Opportunity '+incomingPhoneId,(_isNotInterested36414?'Not Interested - Stop Confirm':'Stop - Stop Confirm'),'Clicked',HELP_MARKETING,'Stop Confirm',''],true); } }catch(e){} // V364.212: funnel drop logged (gated - funnel users only, service users never go to funnel sheet)
         // V364.85: if this was already a button tap (IDLE_STOP / BUSY_STOP), still ask the same confirm -
         // one consistent Stop flow, no direct jump, no step resend.
         await setState(uid,{...state, lastStep:'V364.85 - Stop - Confirm', phoneId: incomingPhoneId});
@@ -5605,6 +5625,7 @@ You have seen in first video about our Company and now you are going to see abou
       // V280 FIX: Nobody replies after watching a video - same as Company Video. Schedule Opportunity Video reminder after 5 min.
       // Without this, Maya waited forever after Opportunity Video. Reminder asks [Watched] / [Not Watched], no raw link.
       await setState(uid, {...state, sub: btnId, lastStep: 'V280 - Opportunity Video Sent ' + btnId, aiMode: true, lead: {...(state.lead||{}), level: btnId, intent: 'business_opportunity'}});
+      try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,sl3,'Business Opportunity '+incomingPhoneId,'V280 - Opportunity Video Sent '+btnId,'Clicked',HELP_MARKETING,'V280',''],true); }catch(e){} // V364.212: Opportunity Video Sent to funnel sheet (was saving nothing)
       scheduleReminder(uid, 'install:VIDEO_5MIN_' + btnId + ':5', sl3, 5*60*1000, incomingPhoneId);
       return;
     }
@@ -5752,6 +5773,7 @@ You have seen in first video about our Company and now you are going to see abou
           await sendWithDelay(interactiveButton(uid, oppProgress(sl,3)+'\n\n'+oppCongrats(sl,3)+'\n\n📄 3 Clicks — 1 of 3: Benefits\n\n'+_ben170b+_q170b, [{id:'UNDERSTOOD_BEN',title: sl==='ml' ? 'ആനുകൂല്യം മനസ്സിലായി' : sl==='hi' ? 'लाभ समझा' : 'Understood Benefit'},{id:'SKIP_3CLICKS',title: sl==='ml' ? '⏭️ Skip - അടുത്തത്' : sl==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], incomingPhoneId));
         } else {
           state.lastStep='Q1 - After Company Video'; state.phoneId=incomingPhoneId; await setState(uid,state);
+          try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,sl,'Business Opportunity '+incomingPhoneId,'Q1 - After Company Video','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.212: Q1 to funnel sheet
           await sendWithDelay(interactiveButton(uid, q1KnowText(sl), sl==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : sl==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
         }
         return;
@@ -6209,6 +6231,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
             await sendWithDelay(interactiveButton(uid, oppProgress(lang,3)+'\n\n'+oppCongrats(lang,3)+'\n\n📄 3 Clicks — 1 of 3: Benefits\n\n'+_ben170+_q170, [{id:'UNDERSTOOD_BEN',title: lang==='ml' ? 'ആനുകൂല്യം മനസ്സിലായി' : lang==='hi' ? 'लाभ समझा' : 'Understood Benefit'},{id:'SKIP_3CLICKS',title: lang==='ml' ? '⏭️ Skip - അടുത്തത്' : lang==='hi' ? '⏭️ Skip - आगे' : '⏭️ Skip - Go Next'}], incomingPhoneId));
           } else {
             state.lastStep='Q1 - After Company Video'; state.phoneId=incomingPhoneId; await setState(uid,state);
+            try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,lang,'Business Opportunity '+incomingPhoneId,'Q1 - After Company Video','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.212: Q1 to funnel sheet
             await sendWithDelay(interactiveButton(uid, q1KnowText(lang), lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
           }
           return;
@@ -6295,6 +6318,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       state.lastStep='Income Level - After Company Video Watched'; state.companyVideoWatched=true; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
       const incomeMsg = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thanks for watching Company video!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
       state.lastStep='Q1 - After Company Video'; await setState(uid,state);
+      try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,lang,'Business Opportunity '+incomingPhoneId,'Q1 - After Company Video','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.212: Q1 to funnel sheet
       const q1Msg = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\nനിങ്ങൾക്ക് ചേരുന്ന ശരിയായ അവസരം കണ്ടുപിടിക്കാൻ, നിങ്ങളുടെ ആവശ്യവും കഴിവും മനസ്സിലാക്കാനാണ് ഇത് ചോദിക്കുന്നത്.\n\n🏢 ബിസിനസ്സിനൊപ്പം — ഇപ്പോൾ നടത്തുന്ന ബിസിനസ്സിനൊപ്പം തുടങ്ങുന്നതിന്\n🚀 പുതുതായി തുടങ്ങാം — പുതിയ ബിസിനസ് തുടങ്ങാൻ പ്ലാൻ ചെയ്യുന്നു\n👀 വെറുതെ അന്വേഷണം — വെറുതെ വിവരങ്ങൾ അറിയാൻ വന്നതാണ്\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\nआपके लिए सही अवसर चुनने के लिए, आपकी ज़रूरत और क्षमता समझने के लिए यह पूछ रहे हैं।\n\n🏢 Business kar raha — अभी एक business चला रहे हैं\n🚀 Naya shuru karna — नया business शुरू करने की योजना है\n👀 Bas enquiry — सिर्फ जानकारी जानने आए हैं\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\nThis helps me understand your requirement and ability, so I can suggest the right opportunity for you.\n\n🏢 Running Business — you already run a business\n🚀 Start New — you plan to start a new business\n👀 Just Enquiry — you just came to know the details\n\n👇 Select one:`;
       await sendWithDelay(interactiveButton(uid, q1Msg, lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
       return;
@@ -6310,6 +6334,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
         if(btnId==='Q1_BIZ' || btnId==='Q1_NEW'){
       // V364.85 Q1 - Running / New -> Income Level (Capacity). Q2 NEVER asked.
       state.lastStep='Income Level - After Q1'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
+      try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,lang,'Business Opportunity '+incomingPhoneId,'Income Level - After Q1','Clicked',HELP_MARKETING,'Income Level',''],true); }catch(e){} // V364.212: Income Level to funnel sheet
       const q1Income = lang==='ml' ? `✅ നന്ദി! 🙏\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ धन्यवाद! 🙏\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thank you! 🙏\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
       await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+q1Income, L.oppButtons, incomingPhoneId));
       return;
@@ -6545,6 +6570,7 @@ Let's check Business Center details.
           state.lastStep='Income Level - After Company Video Watched'; state.companyVideoWatched=true; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
           const incomeMsg2 = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി!\n\nനിങ്ങൾ Bizmapia-യിൽ നിന്ന് വരുമാന സ്ലോട്ട് ബുക്ക് ചെയ്യാൻ പോകുന്നു.\n\n👉 ഇപ്പോൾ ചെയ്യേണ്ടത്: താഴെ നിന്ന് നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കുക:-` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद!\n\nआप Bizmapia से आय स्लॉट बुक करने जा रहे हैं।\n\n👉 अब क्या करें: नीचे से निवेश क्षमता चुनें:-` : `✅ Thanks for watching Company video!\n\nYou are going to book an income slot from Bizmapia.\n\n👉 👇 What to do now: Select investing capacity from below:-`;
           state.lastStep='Q1 - After Company Video'; await setState(uid,state);
+          try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,lang,'Business Opportunity '+incomingPhoneId,'Q1 - After Company Video','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.212: Q1 to funnel sheet
           const q1MsgV = lang==='ml' ? `✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏\n\n**നിങ്ങൾ ഏത് വിഭാഗത്തിലാണ്?**\n\nനിങ്ങൾക്ക് ചേരുന്ന ശരിയായ അവസരം കണ്ടുപിടിക്കാൻ, നിങ്ങളുടെ ആവശ്യവും കഴിവും മനസ്സിലാക്കാനാണ് ഇത് ചോദിക്കുന്നത്.\n\n🏢 ബിസിനസ്സിനൊപ്പം — ഇപ്പോൾ നടത്തുന്ന ബിസിനസ്സിനൊപ്പം തുടങ്ങുന്നതിന്\n🚀 പുതുതായി തുടങ്ങാം — പുതിയ ബിസിനസ് തുടങ്ങാൻ പ്ലാൻ ചെയ്യുന്നു\n👀 വെറുതെ അന്വേഷണം — വെറുതെ വിവരങ്ങൾ അറിയാൻ വന്നതാണ്\n\n👇 ഒരെണ്ണം തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏\n\n**आप किस श्रेणी में हैं?**\n\nआपके लिए सही अवसर चुनने के लिए, आपकी ज़रूरत और क्षमता समझने के लिए यह पूछ रहे हैं।\n\n🏢 Business kar raha — अभी एक business चला रहे हैं\n🚀 Naya shuru karna — नया business शुरू करने की योजना है\n👀 Bas enquiry — सिर्फ जानकारी जानने आए हैं\n\n👇 एक चुनें:` : `✅ Thanks for watching Company video! 🙏\n\n**Which category are you in?**\n\nThis helps me understand your requirement and ability, so I can suggest the right opportunity for you.\n\n🏢 Running Business — you already run a business\n🚀 Start New — you plan to start a new business\n👀 Just Enquiry — you just came to know the details\n\n👇 Select one:`;
           await sendWithDelay(interactiveButton(uid, q1MsgV, lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
           return;
@@ -7024,6 +7050,7 @@ function v350DoubtAnswer(low, L){
             if(_idx===1) _btn.splice(0,1,{id:'OPP_CENTER',title:'30K - 1L'},{id:'OPP_CORP',title:'2L - 5L'},{id:'OPP_DISTRICT',title:'5L - 15L'});
             try{ await sendWithDelay(interactiveButton(uid, _msg, _btn.slice(0,3), incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, _msg, incomingPhoneId)); }
             await saveToSheet('System_Logs',[nowIso,uid,_L2,'V302 OffTopic Finalization '+incomingPhoneId,'Off-topic at '+_cur.key+': '+String(txt||'').slice(0,80),'V302',HELP_ADMIN,'V302 Final',''],false);
+            try{ await saveToSheet('Franchise_Funnel',[nowIso,uid,_L2,'Business Opportunity '+incomingPhoneId,'Off-topic at '+_cur.key,'Clicked',HELP_MARKETING,'V302 OffTopic',''],true); }catch(e){} // V364.212: off-topic also to funnel sheet - funnel shows drop point
             // V308 REMINDER RE-ARM: free-text reply cleared old reminder (V290). Re-arm for THIS step, in locked language. Opp Video=5min, Company=3min, else GEN 2min.
             try{ const _rt = _cur.key==='Opportunity Video' ? 'install:OPP_CENTER_VIDEO_5MIN:5' : _cur.key==='Company Video' ? 'install:COMPANY_VIDEO_3MIN:3' : 'install:GEN_ARE_YOU_THERE:10'; const _rm = _cur.key==='Opportunity Video' ? 5*60*1000 : _cur.key==='Company Video' ? 3*60*1000 : 2*60*1000; scheduleReminder(uid,_rt,_L2,_rm,incomingPhoneId); }catch(_){}
     // V364.98 TEXT-CONTINUE: user typed/quoted "ഉണ്ട്, തുടരാം" / "continue" as TEXT (not button tap). V303 above only advances Continue inside finalization. Outside finalization, Continue = resume EXACT stuck step via ONE shared pattern. Tight pattern only - bare yes/ok stay as step answers.
@@ -7324,13 +7351,25 @@ app.post('/razorpay-webhook', async(req,res)=>{
 // V364.189 OPTION-A FIX 2: Admin key for destructive / data routes.
 // Uses ADMIN_KEY in Render, falls back to FIRE_KEY. If neither is set, routes stay open
 // (so Team Inbox keeps working until you set the key).
-// /team-inbox/reply is NOT locked here on purpose: Team Inbox HTML calls it without a key today.
+// V364.212: /team-inbox/data + reply + pause + template-reminder ARE locked via requireAdminKey. Team Inbox HTML sends ?key= from its own URL.
 const ADMIN_KEY = process.env.ADMIN_KEY || process.env.FIRE_KEY || '';
 function requireAdminKey(req,res,next){
   if(!ADMIN_KEY){ console.log('ADMIN_KEY not set - admin route allowed'); return next(); }
   const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
   if(k === ADMIN_KEY) return next();
   return res.status(401).send('Unauthorized - admin key required');
+}
+// V364.212 P0: strict admin check for DESTRUCTIVE routes - FAIL-CLOSED. If ADMIN_KEY is not set in Render, destructive routes deny.
+function adminKeyStrict(req){
+  if(!ADMIN_KEY) return false;
+  const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
+  return k === ADMIN_KEY;
+}
+// V364.212 P0: same rule as requireAdminKey (fail-open when no key set) for read-only checks inside routes.
+function adminKeyOk(req){
+  if(!ADMIN_KEY) return true;
+  const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
+  return k === ADMIN_KEY;
 }
 app.use(['/verify/','/clear/','/clear-all','/check/','/cleanup-old-tabs','/wipe-all-sheets','/replay-last-4-days','/all-chats','/export-chats','/sheet-data'], requireAdminKey);
 
@@ -7376,8 +7415,8 @@ app.get('/cleanup-old-tabs', async(req,res)=>{
 app.get('/wipe-all-sheets', async(req,res)=>{
   try{
     const key = req.query.key || '';
-    if(key !== '95677'){
-      return res.send(`<h2>⚠️ WARNING: DELETE ALL RECORDS from 8 sheets?</h2><p>Keeps 8 tabs but deletes all rows (fresh start).</p><p><a href="/wipe-all-sheets?key=95677"><b>CLICK TO CONFIRM WIPE ALL</b></a></p>`);
+    if(!adminKeyStrict(req)){
+      return res.send(`<h2>⚠️ WARNING: DELETE ALL RECORDS from 8 sheets?</h2><p>Keeps 8 tabs but deletes all rows (fresh start).</p><p>Open this URL with ?key=YOUR_ADMIN_KEY (the ADMIN_KEY value set in Render), then click confirm.</p><p><a href="/wipe-all-sheets?key=${encodeURIComponent(key)}"><b>CLICK TO CONFIRM WIPE ALL</b></a></p>`);
     }
     const sheets = await getSheets();
     if(!sheets) return res.send('Sheets client not ready');
@@ -7396,8 +7435,8 @@ app.get('/wipe-all-sheets', async(req,res)=>{
 app.get('/replay-last-4-days', async(req,res)=>{
   try{
     const key = req.query.key || '';
-    if(key !== '95677'){
-      return res.send(`<h2>🔄 Replay last 4 days WhatsApp chats from Render to Google Sheet</h2><p>This reads all chats stored in Redis (7 days) + Memory and writes them to 8 sheets correctly.</p><p><a href="/replay-last-4-days?key=95677"><b>CLICK TO REPLAY LAST 4 DAYS</b></a></p><p>Use after wipe to restore history.</p>`);
+    if(!adminKeyStrict(req)){
+      return res.send(`<h2>🔄 Replay last 4 days WhatsApp chats from Render to Google Sheet</h2><p>This reads all chats stored in Redis (7 days) + Memory and writes them to 8 sheets correctly.</p><p>Open this URL with ?key=YOUR_ADMIN_KEY (the ADMIN_KEY value set in Render), then click confirm.</p><p><a href="/replay-last-4-days?key=${encodeURIComponent(key)}"><b>CLICK TO REPLAY LAST 4 DAYS</b></a></p><p>Use after wipe to restore history.</p>`);
     }
     let allStates = [];
     // Memory
@@ -7503,7 +7542,7 @@ async function wipeAllSheets(){
 }
 
 app.get('/wipe-and-replay-4-days', async(req,res)=>{
-  if(req.query.key!=='95677') return res.status(403).json({error:'Invalid key'});
+  if(!adminKeyStrict(req)) return res.status(403).json({error:'Invalid key - set ADMIN_KEY in Render and pass ?key=ADMIN_KEY'});
   try{
     const chats = await getAllChatsFromMemory();
     const last4 = chats.filter(c=>{ const age = c.state?.lastActive ? (Date.now()-c.state.lastActive) : 0; return age <= 4*24*60*60*1000; });
@@ -7526,7 +7565,7 @@ app.get('/wipe-and-replay-4-days', async(req,res)=>{
 
 
 app.get('/wipe-and-replay-7-days', async(req,res)=>{
-  if(req.query.key!=='95677') return res.status(403).json({error:'Invalid key'});
+  if(!adminKeyStrict(req)) return res.status(403).json({error:'Invalid key - set ADMIN_KEY in Render and pass ?key=ADMIN_KEY'});
   try{
     const chats = await getAllChatsFromMemory();
     const last7 = chats.filter(c=>{ const age = c.state?.lastActive ? (Date.now()-c.state.lastActive) : 0; return age <= 7*24*60*60*1000; });
@@ -7550,7 +7589,7 @@ app.get('/wipe-and-replay-7-days', async(req,res)=>{
 
 app.get('/replay-7-days', async(req,res)=>{
   // Non-wipe version - adds 7 days to existing sheets
-  if(req.query.key!=='95677') return res.status(403).json({error:'Invalid key'});
+  if(!adminKeyStrict(req)) return res.status(403).json({error:'Invalid key - set ADMIN_KEY in Render and pass ?key=ADMIN_KEY'});
   try{
     const chats = await getAllChatsFromMemory();
     const last7 = chats.filter(c=>{ const age = c.state?.lastActive ? (Date.now()-c.state.lastActive) : 0; return age <= 7*24*60*60*1000; });
@@ -7699,7 +7738,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.209', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.212', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -7727,7 +7766,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.166 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=95677'});
+    res.json({version: 'V364.166 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
@@ -7738,7 +7777,7 @@ try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
 // V364.189 - team-inbox date filter only, bot flow untouched. NOTE: /team-inbox is JSON in 183 (no HTML in server.js), so the date bar lives in the .htm file that opens this API. This route returns the SAME grouped chats shape as /team-inbox, date-filtered.
-app.get('/team-inbox-data', async(req,res)=>{ try{
+app.get('/team-inbox-data', requireAdminKey, async(req,res)=>{ try{
   const from = String(req.query.from||''); const to = String(req.query.to||from||'');
   const filter = String(req.query.number||req.query.botPhoneId||'');
   const limit = Math.min(parseInt(req.query.limit||200)||200, 500);
@@ -7762,6 +7801,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   const _to = String(req.query.to||_from||'');
   const _dated = __inboxByDate(globalThis.__teamInboxLog||[], _from, _to);
   if(req.query.format === 'json'){
+    if(!adminKeyOk(req)) return res.status(401).json({ok:false, error:'Unauthorized - admin key required'});
     const _bots={}; for(const _r of globalThis.__teamInboxLog){ const _k=String(_r.botPhoneId||'')+'|'+String(_r.botNumber||''); _bots[_k]=(_bots[_k]||0)+1; }
     const bots=Object.entries(_bots).map(([k,c])=>{ const [botPhoneId,botNumber]=k.split('|'); return {botPhoneId, botNumber, count:c}; });
     return res.json({ok:true, live:true, version:'V364.190 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
@@ -7805,6 +7845,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
 <body>
 <div id="left">
   <div id="top"><span id="pageTitle">${TITLE}</span><br><small id="fCount"></small></div>
+  <div id="keyWarn" style="display:none;background:#fff3cd;color:#856404;padding:8px 12px;font-size:13px">If ADMIN_KEY is set in Render, add ?key=YOUR_ADMIN_KEY to this page URL to enable reply / pause. Without it, chats load but reply is blocked.</div>
   <div id="dateBar">
     <input type="date" id="fFrom"><input type="date" id="fTo">
     <button onclick="loadByDate()">Load</button>
@@ -7832,13 +7873,17 @@ app.get('/team-inbox', async(req,res)=>{ try{
 <script>
 const NUM = "${num}";
 let _chats=[]; let _current=null; let _paused=false;
+const KEY = new URLSearchParams(location.search).get('key') || '';
+function keyParam(){ return KEY ? '&key='+encodeURIComponent(KEY) : ''; }
+function keyQuery(){ return KEY ? '?key='+encodeURIComponent(KEY) : ''; }
+if(!KEY){ const _kw=document.getElementById('keyWarn'); if(_kw) _kw.style.display='block'; }
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function loadByDate(){
   const from=document.getElementById('fFrom').value;
   const to=document.getElementById('fTo').value||from;
   const sort=document.getElementById('sortSel').value;
   if(!from) return;
-  fetch('/team-inbox-data?from='+from+'&to='+to+'&limit=500&number='+encodeURIComponent(NUM)+'&sort='+encodeURIComponent(sort))
+  fetch('/team-inbox-data?from='+from+'&to='+to+'&limit=500&number='+encodeURIComponent(NUM)+'&sort='+encodeURIComponent(sort)+keyParam())
   .then(r=>r.json()).then(d=>{
     _chats=d.chats||[];
     document.getElementById('fCount').textContent='Showing '+d.total+' chats for '+d.from+' to '+d.to;
@@ -7883,26 +7928,26 @@ function openChat(i,el){
 }
 function sendReply(){
   const txt=document.getElementById('replyInput').value.trim(); if(!txt||!_current) return;
-  fetch('/team-inbox/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',text:txt})})
+  fetch('/team-inbox/reply'+keyQuery(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',text:txt})})
   .then(r=>r.json()).then(()=>{document.getElementById('replyInput').value=''; loadByDate();});
 }
 function togglePause(){
   if(!_current) return;
-  fetch('/team-inbox/pause',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',paused:!_paused})})
+  fetch('/team-inbox/pause'+keyQuery(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',paused:!_paused})})
   .then(r=>r.json()).then(d=>{_paused=!!d.paused; document.getElementById('pauseBtn').textContent=_paused?'Resume Maya':'Pause Maya';});
 }
 function loadDay(back){ const d=new Date(); d.setDate(d.getDate()-back); const local=new Date(d.getTime()+5.5*60*60*1000).toISOString().slice(0,10); document.getElementById('fFrom').value=local; document.getElementById('fTo').value=local; loadByDate(); }
 loadDay(0);
 </script></body></html>`);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
-app.post('/team-inbox/pause', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.post('/team-inbox/reply', express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
+app.post('/team-inbox/pause', requireAdminKey, express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
+app.post('/team-inbox/reply', requireAdminKey, express.json(), async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
   // POST /team-inbox/template-reminder {phone, lang?, phoneId?}
-  app.post('/team-inbox/template-reminder', express.json(), async(req,res)=>{ try{
+  app.post('/team-inbox/template-reminder', requireAdminKey, express.json(), async(req,res)=>{ try{
     const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'});
     try{ clearReminders(phone); globalThis.__templatePaused = globalThis.__templatePaused || new Set(); globalThis.__templatePaused.add(String(phone)); if(redisReady && redis) redis.sadd('template_reminder_paused', String(phone)).catch(()=>{}); }catch(e){} // V364.138: Template Reminder -> clear pending + pause all reminders until user replies
     const st=await getState(phone); const L2=String(req.body.lang||st?.lang||'en');
@@ -7923,7 +7968,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.166', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.209';
+const V364_VERSION = 'V364.212';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -7977,7 +8022,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.209 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.209-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.212 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.212-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
