@@ -252,7 +252,7 @@ const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8
 // M5 Paused must NOT block reminders. noLang reminders fire even if language not selected / inbox Paused.
 const SHEET_ID_MALAPPURAM = process.env.SHEET_ID_MALAPPURAM || process.env.SHEET_ID_99954 || '1EyY_TB84wGnctyr_7K786NGS6hBoWpP82ttm2C85DUE';
 const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022538422254';
-const SHEET_ID_CALICUT = process.env.SHEET_ID_CALICUT || process.env.SHEET_ID_75111 || '1qKIPKZwLwvt7mz2IFBzNtd3PUL61oP5ILXHjQUMfX00';
+const SHEET_ID_CALICUT = process.env.SHEET_ID_CALICUT || process.env.SHEET_ID_75111 || '1qKlPKZwLwvt7mz2lFBzNtd3PUL61oP5lLXHjQUMfX00';
 const PHONE_NUMBER_ID_CALICUT = process.env.PHONE_NUMBER_ID_75111 || '1593985863787724';
 const WHATSAPP_TOKEN_CALICUT = process.env.WHATSAPP_TOKEN_75111 || process.env.WHATSAPP_TOKEN_CALICUT || '';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
@@ -317,9 +317,9 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.223 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.223 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.223 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.224 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.224 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.224 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -1976,7 +1976,19 @@ function v202_normRow(tab, row){ const r=Array.isArray(row)?row:[]; const date=r
   if(tab==='Payments') return [date, phone, r[3]||'', r[4]||'', v202_normStatus(r[5], true), r[7]||r[8]||''];
   if(tab==='Master_Leads') return [date, phone, lang, r[3]||r[5]||'', r[4]||r[9]||'', v202_normStatus(r[5]||r[9]||r[10]||'', false)];
   return [date, phone, lang, r[3]||'', v202_normStatus(r[5]||r[6]||'', false)]; }
-async function upsertSheetRow(tab, cols, keyCols){ const sheets=await getSheets(); if(!sheets) return false; const sheetId=getSheetIdForUid(cols[1]); const range=`'${tab}'!A:F`; const res=await sheets.spreadsheets.values.get({spreadsheetId: sheetId, range}); const rows=res.data.values||[]; let found=-1; for(let i=1;i<rows.length;i++){ const r=rows[i]; let m=true; for(const k of keyCols){ if(k===1){ if(!v202_samePhone(r[k], cols[k])){ m=false; break; } } else if(String(r[k]||'')!==String(cols[k]||'')){ m=false; break; } } if(m){ found=i; break; } } if(found>=0){ await sheets.spreadsheets.values.update({spreadsheetId: sheetId, range:`'${tab}'!A${found+1}:F${found+1}`, valueInputOption:'USER_ENTERED', requestBody:{values:[cols]}}); } else { await sheets.spreadsheets.values.append({spreadsheetId: sheetId, range, valueInputOption:'USER_ENTERED', insertDataOption:'INSERT_ROWS', requestBody:{values:[cols]}}); } return true; }
+// V364.224 SHEET-WRITE FIX: sheet routing must never depend on the volatile __phoneIdByUid map alone.
+// That map is in-memory only (wiped on every Render restart) and was set only by 1988 Part A,
+// so after a restart every Calicut/Malappuram write fell back to the Company sheet.
+// ensurePhoneIdMap restores pid from persisted state.phoneId (Redis) before any sheet write.
+async function ensurePhoneIdMap(uid){
+  try{
+    if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
+    if(globalThis.__phoneIdByUid.get(String(uid))) return;
+    const st = await getState(String(uid));
+    if(st && st.phoneId) globalThis.__phoneIdByUid.set(String(uid), String(st.phoneId));
+  }catch(e){}
+}
+async function upsertSheetRow(tab, cols, keyCols){ const sheets=await getSheets(); if(!sheets) return false; await ensurePhoneIdMap(cols[1]); const sheetId=getSheetIdForUid(cols[1]); const range=`'${tab}'!A:F`; const res=await sheets.spreadsheets.values.get({spreadsheetId: sheetId, range}); const rows=res.data.values||[]; let found=-1; for(let i=1;i<rows.length;i++){ const r=rows[i]; let m=true; for(const k of keyCols){ if(k===1){ if(!v202_samePhone(r[k], cols[k])){ m=false; break; } } else if(String(r[k]||'')!==String(cols[k]||'')){ m=false; break; } } if(m){ found=i; break; } } if(found>=0){ await sheets.spreadsheets.values.update({spreadsheetId: sheetId, range:`'${tab}'!A${found+1}:F${found+1}`, valueInputOption:'USER_ENTERED', requestBody:{values:[cols]}}); } else { await sheets.spreadsheets.values.append({spreadsheetId: sheetId, range, valueInputOption:'USER_ENTERED', insertDataOption:'INSERT_ROWS', requestBody:{values:[cols]}}); } return true; }
 // V364.222: users who selected BEFORE 222 have no sheetChoice saved - infer it from funnel state so their writes don't fall back to System_Logs.
 function v222_inferSheet(st){
   try{
@@ -1993,6 +2005,7 @@ function v222_inferSheet(st){
 }
 async function saveToSheet(tab, row, isNew){
   let cleanTab = String(tab||'').trim();
+  await ensurePhoneIdMap(Array.isArray(row)?row[1]:''); // V364.224 SHEET-WRITE FIX
   // V364.222: Franchise_Funnel RESTORED - Business Opportunity writes go to funnel sheet (Company + all franchisees). V202 merge reversed per sheet rules. Registration_Fee -> Payments redirect below stays.
   if(cleanTab==='Registration_Fee') cleanTab='Payments'; // V364.202: fee merged into Payments, stop writing
   if(!ALLOWED_SHEETS.includes(cleanTab)){
@@ -2901,7 +2914,7 @@ function startReminderChecker(){
   // 60 sec checker - survives restart because it scans Redis, not memory
   setInterval(async()=>{ try{ await checkDueReminders(); }catch(e){} }, 60*1000);
   console.log('V253 reminder checker started - every 60 sec');
-  console.log('V364.223 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
+  console.log('V364.224 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
 }
 
 function clearReminders(uid){
@@ -4345,11 +4358,12 @@ app.post('/webhook', async(req,res)=>{
     try{ if(state){ state.lastUserTextAt = Date.now(); if(!state.lastUserText) state.lastUserText = (msg.text && msg.text.body) || (msg.interactive && msg.interactive.button_reply && msg.interactive.button_reply.title) || (msg.interactive && msg.interactive.list_reply && msg.interactive.list_reply.title) || (msg.button && msg.button.payload) || ''; await setState(uid, state); } }catch(_){}
     // V364.222: user messaged again = thread ownership may be back. Clear THREAD_TAKEN flag so bot resumes.
     if(state && state.threadTakenByOtherApp){ try{ state.threadTakenByOtherApp = false; state.threadTakenAt = 0; await setState(uid, state); console.log('V364.222 THREAD_RETURNED - user messaged again, bot resumes', uid); }catch(e){} }
-    const incomingPhoneId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID; const incomingBotNumber = String(value?.metadata?.display_phone_number||'').replace(/[^0-9]/g,''); try{ globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); if(incomingPhoneId && incomingBotNumber) globalThis.__botIdToNumber.set(String(incomingPhoneId), incomingBotNumber); }catch(e){} try{ if(uid && incomingPhoneId) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){}
-    // V364.223 BOT ISOLATION: one bot = one state, same rule for Company / Malappuram / Calicut. If saved state belongs to another bot number, treat as FRESH for THIS bot - no Welcome back, no Continue from other bot, no other bot sheetChoice. Old states with no phoneId are stamped, not reset, so existing Company/Malappuram chats keep continuity.
+    const incomingPhoneId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID;
+    try{ if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map(); if(uid) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){} // V364.224 SHEET-WRITE FIX: every inbound message pins uid->phoneId const incomingBotNumber = String(value?.metadata?.display_phone_number||'').replace(/[^0-9]/g,''); try{ globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); if(incomingPhoneId && incomingBotNumber) globalThis.__botIdToNumber.set(String(incomingPhoneId), incomingBotNumber); }catch(e){} try{ if(uid && incomingPhoneId) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){}
+    // V364.224 BOT ISOLATION: one bot = one state, same rule for Company / Malappuram / Calicut. If saved state belongs to another bot number, treat as FRESH for THIS bot - no Welcome back, no Continue from other bot, no other bot sheetChoice. Old states with no phoneId are stamped, not reset, so existing Company/Malappuram chats keep continuity.
     try{
       if(state && state.phoneId && String(state.phoneId)!==String(incomingPhoneId)){
-        console.log('V364.223 BOT ISOLATION reset uid='+uid+' oldBot='+state.phoneId+' newBot='+incomingPhoneId);
+        console.log('V364.224 BOT ISOLATION reset uid='+uid+' oldBot='+state.phoneId+' newBot='+incomingPhoneId);
         try{ clearReminders(uid); clearIdleNudges(uid); }catch(_){}
         state = { phoneId: String(incomingPhoneId) };
         await setState(uid, state);
@@ -6097,9 +6111,10 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       try{ if(globalThis.__templatePaused) globalThis.__templatePaused.delete(String(uid)); }catch(e){}
       try{ clearReminders(uid); }catch(e){}
       try{
-        const fresh = { lang: state.lang||'ml', aiHistory: [], lead: {}, lastStep: 'AI Maya - Fresh', aiMode: true, createdAt: Date.now() };
+        const fresh = { lang: state.lang||'ml', aiHistory: [], lead: {}, lastStep: 'AI Maya - Fresh', aiMode: true, createdAt: Date.now(), phoneId: incomingPhoneId };
         await setState(uid, fresh); clearReminders(uid);
         await sendWithDelay(textMessage(uid, (state.lang||'ml')==='ml' ? `🔄 ശരി, പുതിയത് തുടങ്ങാം. 🙏\n\nഞാൻ Maya ആണ്. Bizmapia-യിൽ നിന്ന് എന്താണ് വേണ്ടത്? Business opportunity ആണോ?` : `🔄 Okay, fresh start. 🙏\n\nI am Maya. What do you need from Bizmapia? Business opportunity?`, incomingPhoneId));
+        try{ await saveToSheet('System_Logs',[getISTTime(),uid,state.lang||'ml','1988 Reset to AI '+incomingPhoneId,'1988 - Reset to AI Maya','Clicked',HELP_ADMIN,'1988 Reset AI',''],false); }catch(e){}
       }catch(e){}
       return;
     }
@@ -7953,7 +7968,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.222', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.224', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8239,7 +8254,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.223 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.223-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.224 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.224-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
