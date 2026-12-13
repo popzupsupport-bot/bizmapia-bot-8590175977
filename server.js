@@ -252,7 +252,7 @@ const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8
 // M5 Paused must NOT block reminders. noLang reminders fire even if language not selected / inbox Paused.
 const SHEET_ID_MALAPPURAM = process.env.SHEET_ID_MALAPPURAM || process.env.SHEET_ID_99954 || '1EyY_TB84wGnctyr_7K786NGS6hBoWpP82ttm2C85DUE';
 const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022538422254';
-const SHEET_ID_CALICUT = process.env.SHEET_ID_CALICUT || process.env.SHEET_ID_75111 || '1qKlPKZwLwvt7mz2lFBzNtd3PUL61oP5lLXHjQUMfX00';
+const SHEET_ID_CALICUT = process.env.SHEET_ID_CALICUT || process.env.SHEET_ID_75111 || '1qKIPKZwLwvt7mz2IFBzNtd3PUL61oP5ILXHjQUMfX00';
 const PHONE_NUMBER_ID_CALICUT = process.env.PHONE_NUMBER_ID_75111 || '1593985863787724';
 const WHATSAPP_TOKEN_CALICUT = process.env.WHATSAPP_TOKEN_75111 || process.env.WHATSAPP_TOKEN_CALICUT || '';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
@@ -317,9 +317,9 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.224 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.224 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.224 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.225 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.225 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.225 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -2914,7 +2914,7 @@ function startReminderChecker(){
   // 60 sec checker - survives restart because it scans Redis, not memory
   setInterval(async()=>{ try{ await checkDueReminders(); }catch(e){} }, 60*1000);
   console.log('V253 reminder checker started - every 60 sec');
-  console.log('V364.224 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
+  console.log('V364.225 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
 }
 
 function clearReminders(uid){
@@ -4308,7 +4308,7 @@ app.post('/webhook', async(req,res)=>{
       await setState(_uidA,{lang:'', lastStep:'1988 - Waiting Language', phoneId: _pidA, aiMode:true, aiHistory:[], lead:{}, firedGate:null, stopConfirmPending:false, aDoubtDone:false, aDoubtPendingFee:'', resetAt149: Date.now()});
       const _welcome149 = `Welcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱\n\n👇 To continue, please tap your language below:`;
       try{ const _w150 = interactiveButton(_uidA, _welcome149, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], _pidA); _w150._is1988Welcome = true; await sendWithDelay(_w150); }catch(e){ const _w150b = textMessage(_uidA, _welcome149, _pidA); _w150b._is1988Welcome = true; await sendWithDelay(_w150b); }
-      try{ await saveToSheet('System_Logs', [nowIso, _uidA, '', '1988 Reset to AI '+_pidA, '1988 - Reset to AI Maya (V364.164 Part A absolute top)', 'Clicked', HELP_ADMIN, '1988 Reset AI', ''], false); }catch(e){}
+      try{ await saveToSheet('System_Logs', [getISTTime(), _uidA, '', '1988 Reset to AI '+_pidA, '1988 - Reset to AI Maya (V364.164 Part A absolute top)', 'Clicked', HELP_ADMIN, '1988 Reset AI', ''], false); }catch(e){}
       return;
     }
   }catch(e){}
@@ -4360,10 +4360,10 @@ app.post('/webhook', async(req,res)=>{
     if(state && state.threadTakenByOtherApp){ try{ state.threadTakenByOtherApp = false; state.threadTakenAt = 0; await setState(uid, state); console.log('V364.222 THREAD_RETURNED - user messaged again, bot resumes', uid); }catch(e){} }
     const incomingPhoneId = value?.metadata?.phone_number_id || PHONE_NUMBER_ID;
     try{ if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map(); if(uid) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){} // V364.224 SHEET-WRITE FIX: every inbound message pins uid->phoneId const incomingBotNumber = String(value?.metadata?.display_phone_number||'').replace(/[^0-9]/g,''); try{ globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); if(incomingPhoneId && incomingBotNumber) globalThis.__botIdToNumber.set(String(incomingPhoneId), incomingBotNumber); }catch(e){} try{ if(uid && incomingPhoneId) globalThis.__phoneIdByUid.set(String(uid), String(incomingPhoneId)); }catch(e){}
-    // V364.224 BOT ISOLATION: one bot = one state, same rule for Company / Malappuram / Calicut. If saved state belongs to another bot number, treat as FRESH for THIS bot - no Welcome back, no Continue from other bot, no other bot sheetChoice. Old states with no phoneId are stamped, not reset, so existing Company/Malappuram chats keep continuity.
+    // V364.225 BOT ISOLATION: one bot = one state, same rule for Company / Malappuram / Calicut. If saved state belongs to another bot number, treat as FRESH for THIS bot - no Welcome back, no Continue from other bot, no other bot sheetChoice. Old states with no phoneId are stamped, not reset, so existing Company/Malappuram chats keep continuity.
     try{
       if(state && state.phoneId && String(state.phoneId)!==String(incomingPhoneId)){
-        console.log('V364.224 BOT ISOLATION reset uid='+uid+' oldBot='+state.phoneId+' newBot='+incomingPhoneId);
+        console.log('V364.225 BOT ISOLATION reset uid='+uid+' oldBot='+state.phoneId+' newBot='+incomingPhoneId);
         try{ clearReminders(uid); clearIdleNudges(uid); }catch(_){}
         state = { phoneId: String(incomingPhoneId) };
         await setState(uid, state);
@@ -5663,7 +5663,7 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
       const bizTitle = clang==='ml' ? 'ബിസിനസ്സ് അവസരം' : clang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity';
       const svcTitle = clang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : clang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
       if(isFranchiseePhoneId(incomingPhoneId)){ try{ await sendFranchiseeServicesMenu(uid, clang, incomingPhoneId); }catch(e){ await sendWithDelay(textMessage(uid, q2, incomingPhoneId)); } } else { try{ await sendWithDelay(interactiveButton(uid, q2, [{id:'AI_BUSINESS',title:bizTitle},{id:'AI_SERVICES',title:svcTitle}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, q2 + (clang==='ml' ? `\n\n👉 ടൈപ്പ് ചെയ്യൂ: Business അല്ലെങ്കിൽ Service` : clang==='hi' ? `\n\n👉 टाइप करें: Business या Service` : `\n\n👉 Type: Business or Service`), incomingPhoneId)); } }
-      await saveToSheet('System_Logs',[nowIso,uid,clang,'V275 Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','V275',HELP_ADMIN,'V275 Lang',''],false);
+      await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','Lang',HELP_ADMIN,'Lang',''],false); // V364.225: was 'V275...' which the V202 banned-log filter dropped
       return;
     }
     if(!btnId && msg.type==='text' && txt && state.lang){
@@ -7968,7 +7968,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.224', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.225', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8254,7 +8254,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.224 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.224-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.225 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.225-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
