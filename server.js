@@ -1,3 +1,4 @@
+// V364.222 + CALICUT SLOT ONLY: added Calicut 75111 57065 / 1593985863787724 with its own Sheet + Inbox, same PopzUp token fallback as Malappuram. No message text, button, step, video, or pay flow changed.
 // V364.222 - 220 + FIX: paged Team Inbox restore. Deploy 221, skip nothing. No message text, button, step, video, or pay flow changed.
 // V364.222: 220 boot showed "V362 inbox restore fail ERR max request size exceeded ... Actual: 11528375 bytes". Cause: restore did ONE redis.lrange(team_inbox_log, 0, -1) = 11.5 MB in one response, over Upstash 10 MB limit. Old chats then stayed empty in memory (no data lost - the Redis list is intact). Fix: restore in pages of 2000 (~1.1 MB each), same entries, same order, same dedupe.
 // V364.220 (included): mark user-replied at webhook top (button taps count as replies). V364.219 (included): QUALITY-LOW 7-day recovery until 19 Dec 2026.
@@ -251,6 +252,9 @@ const SHEET_ID = process.env.SHEET_ID || '1p_A3F_ie2JLguQTmn9WaJqFgNHNn_52B2Vuk8
 // M5 Paused must NOT block reminders. noLang reminders fire even if language not selected / inbox Paused.
 const SHEET_ID_MALAPPURAM = process.env.SHEET_ID_MALAPPURAM || process.env.SHEET_ID_99954 || '1EyY_TB84wGnctyr_7K786NGS6hBoWpP82ttm2C85DUE';
 const PHONE_NUMBER_ID_MALAPPURAM = process.env.PHONE_NUMBER_ID_99954 || '1481022538422254';
+const SHEET_ID_CALICUT = process.env.SHEET_ID_CALICUT || process.env.SHEET_ID_75111 || '1qKIPKZwLwvt7mz2IFBzNtd3PUL61oP5ILXHjQUMfX00';
+const PHONE_NUMBER_ID_CALICUT = process.env.PHONE_NUMBER_ID_75111 || '1593985863787724';
+const WHATSAPP_TOKEN_CALICUT = process.env.WHATSAPP_TOKEN_75111 || process.env.WHATSAPP_TOKEN_CALICUT || '';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
 // Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
 
@@ -261,6 +265,7 @@ const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.en
 
 const FRANCHISEE_SLOTS = [
   { slot:1, label:'Malappuram', phoneId: PHONE_NUMBER_ID_MALAPPURAM, sheetId: SHEET_ID_MALAPPURAM, token: WHATSAPP_TOKEN_MALAPPURAM },
+  { slot:2, label:'Calicut', phoneId: PHONE_NUMBER_ID_CALICUT, sheetId: SHEET_ID_CALICUT, token: WHATSAPP_TOKEN_CALICUT },
 ];
 function getFranchiseeByPhoneId(pid){ try{ const p=String(pid||''); if(!p) return null; return FRANCHISEE_SLOTS.find(s=>s.phoneId && String(s.phoneId)===p) || null; }catch(e){ return null; } }
 function isFranchiseePhoneId(pid){ return !!getFranchiseeByPhoneId(pid); }
@@ -314,6 +319,7 @@ if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
 console.log('V364.222 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.222 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.222 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -8010,6 +8016,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   const TITLES = {
     '1392695460599655': 'Bizmapia Team Inbox - COMPANY',
     '1481022538422254': 'Bizmapia Team Inbox - MALAPPURAM',
+    '1593985863787724': 'Bizmapia Team Inbox - CALICUT',
   };
   const TITLE = NUM ? (TITLES[NUM] || ('Bizmapia Team Inbox - ' + NUM)) : 'Bizmapia Team Inbox - ALL NUMBERS - FOR CHECKING';
   const from = _from; const to = _to;
