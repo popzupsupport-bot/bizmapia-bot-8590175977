@@ -1,4 +1,3 @@
-// V364.228 CALICUT VOUCHER FRKOZKADMR26 ONLY: Calicut driver flow sends FRKOZKADMR26 (timed chain + next-message hook), pasted code maps to Calicut. Malappuram DFMALCHEOM26 untouched. No message text, button, step, video, or pay flow changed.
 // V364.222 + CALICUT SLOT ONLY: added Calicut 75111 57065 / 1593985863787724 with its own Sheet + Inbox, same PopzUp token fallback as Malappuram. No message text, button, step, video, or pay flow changed.
 // V364.222 - 220 + FIX: paged Team Inbox restore. Deploy 221, skip nothing. No message text, button, step, video, or pay flow changed.
 // V364.222: 220 boot showed "V362 inbox restore fail ERR max request size exceeded ... Actual: 11528375 bytes". Cause: restore did ONE redis.lrange(team_inbox_log, 0, -1) = 11.5 MB in one response, over Upstash 10 MB limit. Old chats then stayed empty in memory (no data lost - the Redis list is intact). Fix: restore in pages of 2000 (~1.1 MB each), same entries, same order, same dedupe.
@@ -318,9 +317,9 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.228 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.228 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.228 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.227 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.227 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.227 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -690,24 +689,24 @@ function getIdleCheckText(lang, stage){
   // V364.124: 6-stage chain = shared draft, exact. Stage 3 {{STEP}} is filled by the idle sender with the real step.
   if(lang==='ml'){
     if(stage===1) return `👋 താങ്കൾ അവിടെയുണ്ടോ ? 😊\n\nഞാൻ ഇവിടെയുണ്ട്. മെസ്സേജ് കണ്ടോ? 👀\n\nതുടരട്ടെ?`;
-    if(stage===2) return `👋 താങ്കൾ ഇപ്പോഴും അവിടെയുണ്ടോ? 😊\n\nഞാൻ ഇവിടെയുണ്ട്, Bizmapia-യിൽ നിങ്ങൾക്ക് ശരിയായ അവസരം കണ്ടെത്താൻ സഹായിക്കാൻ. 🤝\n\nമെസ്സേജ് കണ്ടോ? 👀\n\nതുടരട്ടെ?\n\nനിങ്ങളുടെ അന്വേഷണത്തെക്കുറിച്ച് എന്തും ചാറ്റ് ചെയ്യൂ, ഞാൻ ഉടൻ മറുപടി തരാം. 💬`;
-    if(stage===3) return `🙏 താങ്കൾ ഇതുവരെയും മറുപടികൾ ഒന്നും നൽകിയിട്ടില്ല.\n\n📍 നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: {{STEP}}\n\nഇപ്പോൾ തിരക്കാണെങ്കിൽ കുറച്ചു സമയങ്ങൾക്ക് ശേഷം ഞാൻ താങ്കളെ ഓർമ്മപ്പെടുത്തട്ടേ? ⏰\n\n👉 ഉണ്ട് തുടരാം = ഇപ്പോൾ ചാറ്റ് തുടരാം, സമയം വേണം = 1 മണിക്കൂറിന് ശേഷം ഓർമ്മിപ്പിക്കാം, നിർത്തുക = നിർത്താം:`;
-    if(stage===4) return `👋 Hi, താങ്കളുടെ ചാറ്റ് എത്തിയിട്ട് 1 മണിക്കൂർ പിന്നിടുന്നു. ⏰ താങ്കൾ ഇതുവരെയും മറുപടി നൽകിയിട്ടില്ല.\n\nBizmapia അവസരം നോക്കുകയായിരുന്നല്ലോ. തുടരട്ടെ? ഞാൻ ഇവിടെയുണ്ട്. 🤝`;
+    if(stage===2) return longReminderText229('ml','24H','{{STEP}}'); // V364.229 Stage2=24H
+    if(stage===3) return longReminderText229('ml','48H','{{STEP}}'); // V364.229 Stage3=48H
+    if(stage===4) return longReminderText229('ml','72H','{{STEP}}'); // V364.229 Stage4=72H FINAL
     if(stage===5) return `👋 Hi, താങ്കളുടെ ചാറ്റ് എത്തിയിട്ട് 13 മണിക്കൂറുകൾ പിന്നിടുന്നു. ⏰ താങ്കൾ ഇതുവരെയും മറുപടി നൽകിയിട്ടില്ല.\n\nBizmapia അവസരം നോക്കുകയായിരുന്നല്ലോ. തുടരട്ടെ? ഞാൻ ഇവിടെയുണ്ട്. 🤝`;
     return `👋 Hi, താങ്കളുടെ ചാറ്റ് എത്തിയിട്ട് 24 മണിക്കൂറുകൾ പിന്നിടുന്നു. ⏰\n\nBizmapia അവസരം നോക്കുകയായിരുന്നല്ലോ. താങ്കൾ ഇതുവരെയും മറുപടി നൽകിയിട്ടില്ല. ആയതിനാൽ താങ്കൾ ഒരുപക്ഷേ മറുപടി നൽകാൻ സാധിക്കുന്ന അവസ്ഥയിലല്ലെന്ന് അനുമാനിക്കുന്നു. 😔\n\nതാങ്കളുടെ ബുദ്ധിമുട്ട് മനസ്സിലാക്കി താങ്കളുടെ അന്വേഷണം താൽകാലികമായി നിർത്തലാക്കുന്നു. ⏸️ തുടർന്ന് എപ്പോൾ വേണമെങ്കിലും ചാറ്റ് തുടരുന്നതിന് മറുപടി നൽകിയാൽ മതി, ഞാൻ സഹായിക്കാം. 🤝\n\n📂 താങ്കളുടെ ചാറ്റ് ഇപ്പോൾ ഞങ്ങളുടെ നോൺ-റെസ്പോണ്ടിങ് ലിസ്റ്റിൽ സൂക്ഷിക്കുന്നു. മറുപടി നൽകിയാൽ താങ്കളുടെ അവസാന സ്റ്റെപ്പിലേക്ക് ഞാൻ തിരികെ കൊണ്ടുവരാം. ✅`;
   }
   if(lang==='hi'){
     if(stage===1) return `👋 क्या आप वहाँ हैं? 😊\n\nमैं यहीं हूँ। मैसेज देखा? 👀\n\nआगे बढ़ें?`;
-    if(stage===2) return `👋 क्या आप अभी भी वहाँ हैं? 😊\n\nमैं यहीं हूँ, Bizmapia में आपके लिए सही अवसर खोजने में मदद करने के लिए। 🤝\n\nमैसेज देखा? 👀\n\nआगे बढ़ें?\n\nअपनी पूछताछ के बारे में कुछ भी चैट कीजिए, मैं तुरंत जवाब दूँगा। 💬`;
-    if(stage===3) return `🙏 आपने अभी तक कोई जवाब नहीं दिया।\n\n📍 आप यहाँ रुके थे: {{STEP}}\n\nअभी व्यस्त हैं तो कुछ समय बाद मैं आपको याद दिलाऊँ? ⏰\n\n👉 हाँ, जारी रखें = अभी चैट जारी रखें, समय चाहिए = 1 घंटे बाद याद दिलाऊँगा, रोकें = रोकें:`;
-    if(stage===4) return `👋 Hi, आपकी चैट आए 1 घंटा हो गया। ⏰ आपने अभी तक जवाब नहीं दिया।\n\nआप Bizmapia अवसर देख रहे थे। आगे बढ़ें? मैं यहीं हूँ। 🤝`;
+    if(stage===2) return longReminderText229('hi','24H','{{STEP}}');
+    if(stage===3) return longReminderText229('hi','48H','{{STEP}}');
+    if(stage===4) return longReminderText229('hi','72H','{{STEP}}');
     if(stage===5) return `👋 Hi, आपकी चैट आए 13 घंटे हो गए। ⏰ आपने अभी तक जवाब नहीं दिया।\n\nआप Bizmapia अवसर देख रहे थे। आगे बढ़ें? मैं यहीं हूँ। 🤝`;
     return `👋 Hi, आपकी चैट आए 24 घंटे हो गए। ⏰\n\nआप Bizmapia अवसर देख रहे थे। आपने अभी तक जवाब नहीं दिया। इसलिए मानता हूँ कि शायद आप जवाब देने की स्थिति में नहीं हैं। 😔\n\nआपकी कठिनाई समझकर आपकी पूछताछ को अस्थायी रूप से रोक रहा हूँ। ⏸️ आगे कभी भी चैट जारी रखने के लिए जवाब दीजिए, मैं मदद करूँगा। 🤝\n\n📂 आपकी चैट अभी हमारी non-responding सूची में रखी गई है। जवाब देते ही मैं आपको आपके आखिरी स्टेप पर वापस ले आऊँगा। ✅`;
   }
   if(stage===1) return `👋 Are you there? 😊\n\nI am here. Did you see the message? 👀\n\nShall we continue?`;
-  if(stage===2) return `👋 Are you still there? 😊\n\nI am here, to help you find the right opportunity in Bizmapia. 🤝\n\nDid you see the message? 👀\n\nShall we continue?\n\nChat anything about your enquiry, I will reply soon. 💬`;
-  if(stage===3) return `🙏 You have not given any reply yet.\n\n📍 You stopped here: {{STEP}}\n\nIf you are busy now, shall I remind you after some time? ⏰\n\n👉 Yes, Continue = continue chat now, Need Time = remind after 1 hour, Stop = stop:`;
-  if(stage===4) return `👋 Hi, it has been 1 hour since your chat arrived. ⏰ You have not replied yet.\n\nYou were checking the Bizmapia opportunity. Shall we continue? I am here. 🤝`;
+  if(stage===2) return longReminderText229('en','24H','{{STEP}}');
+  if(stage===3) return longReminderText229('en','48H','{{STEP}}');
+  if(stage===4) return longReminderText229('en','72H','{{STEP}}');
   if(stage===5) return `👋 Hi, it has been 13 hours since your chat arrived. ⏰ You have not replied yet.\n\nYou were checking the Bizmapia opportunity. Shall we continue? I am here. 🤝`;
   return `👋 Hi, it has been 24 hours since your chat arrived. ⏰\n\nYou were checking the Bizmapia opportunity. You have not replied yet. So I assume you may not be in a position to reply. 😔\n\nUnderstanding your difficulty, I am pausing your enquiry temporarily. ⏸️ To continue the chat anytime later, just reply, I will help. 🤝\n\n📂 Your chat is now kept in our non-responding list. When you reply, I will bring you back to your last step. ✅`;
 }
@@ -765,6 +764,77 @@ function isVideoWatchWindow(ls){
 // V364.164: SERVICE-INTRO window - after a service intro (Cab etc.) the ONLY reminder is the 5-min Install Confirm.
 // Idle "are you there?" nudges must never fire there. 1h final still comes via install: chain, not maya_idle.
 function isSvcIntroStep158(s){ const v=String(s||''); return v==='Book a Cab' || v.startsWith('SVC') || v.startsWith('Book a ') || v.startsWith('Register '); }
+
+// ================= V364.229 PATCH =================
+// P1 First msg | P2 After-lang | P3 24/48/72H | P4 Language+Emoji | P5 Sheet rule
+// P3: real-time (Stage1, video 3/5-min, Busy/GEN 2-min) UNCHANGED. Long: 1H->24H, 12H->48H, 24H->72H FINAL.
+// 72H FINAL: all-service buttons (3+2), then noReminder=true, wait for user input.
+// P4: ONE selected language only, no Manglish, no mixing. Every new reply has emoji. Locked ML texts verbatim.
+// P5: direct writing -> Company=Franchise_Funnel, Franchisee=Ride_Hailing. After 72H, button tap -> that selection's sheet.
+function firstMessage229(phoneId){
+  if(typeof isFranchiseePhoneId==='function' && isFranchiseePhoneId(phoneId)){
+    return `Welcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou came for Business Opportunity or Need a Taxi or to attach your vehicle as a Driver. 🤝\n\n👇 To continue, please tap your language below:`;
+  }
+  return `Welcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou came for Business Opportunity or to use our services, Need a Taxi, Online Delivery, Online Booking and business searches. 🤝\n\n👇 To continue, please tap your language below:`;
+}
+function companyVideoAfterLang229(lang){
+  if(lang==='ml') return `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 *താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:*\n\n🎥 വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.\n\n📋 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം എന്തൊക്കെ സേവനങ്ങളാണ് നൽകുന്നത്.\n🏢 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം ഏത് കമ്പനിയുടേതാണ്.\n\n💡 തുടങ്ങിയ വിവരങ്ങൾ മനസ്സിലാക്കൂ\n\n👇 വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:\n\nവീഡിയോ കണ്ട ശേഷം മറക്കാതെ "കണ്ടു" എന്ന് റിപ്ലൈ ചെയ്യൂ. ✅\n\nഅതിന് ശേഷം Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳`;
+  if(lang==='hi') return `🙏 हिन्दी चुनने के लिए धन्यवाद! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगी। 🤝\n\nबिज़मैपिया में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या बिज़मैपिया के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:\n\n🎥 वीडियो देखें, कंपनी को समझें।\n\n📋 बिज़मैपिया प्लेटफॉर्म कौन-सी सेवाएँ देता है।\n🏢 बिज़मैपिया प्लेटफॉर्म किस कंपनी का है।\n\n💡 ऐसी जानकारियाँ समझें।\n\n👇 वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:\n\nवीडियो देखने के बाद भूलिएगा मत, "देख लिया" लिखकर रिप्लाई करें। ✅\n\nउसके बाद बिज़मैपिया से आपके लिए सही अवसर चुनने में मैं मदद करूँगी। 🤝 ⏳`;
+  return `🙏 Thank you for selecting English! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:\n\n🎥 Watch the video, understand the company.\n\n📋 What services does the Bizmapia platform provide.\n🏢 Which company owns the Bizmapia platform.\n\n💡 Understand details like these.\n\n👇 Click the See Video button below to watch the video right now:\n\nAfter watching the video, do not forget to reply "Seen". ✅\n\nAfter that I will help you choose the right opportunity from Bizmapia. 🤝 ⏳`;
+}
+function franchiseeRideAfterLang229(lang){
+  if(lang==='ml') return `👍 മനസ്സിലായി! ഓൺലൈൻ ടാക്സി എന്നതാണ് തിരഞ്ഞെടുത്തത്. 🙏\n\n👇 നിങ്ങളുടെ ആവശ്യം മനസിലാക്കി നിങ്ങൾക്ക് അനുയോജ്യമായത് ഒന്ന് തിരഞ്ഞെടുക്കൂ: കൂടുതൽ വിവരങ്ങൾ നൽകാം. 🚖\n\nനിങ്ങൾ വാഹനം യാത്രാ ആവശ്യങ്ങൾക്കായി ഉപയോഗിക്കുന്നതിനായി "കസ്റ്റമർ" എന്ന ബട്ടൺ അമർത്തുക. 🧍\n\nനിങ്ങളുടെ വാഹനം ബന്ധിപ്പിക്കുന്നതിനായി "ഡ്രൈവർ" എന്ന ബട്ടൺ അമർത്തുക. 🚗`;
+  if(lang==='hi') return `👍 समझ गई! आपने ऑनलाइन टैक्सी चुना है। 🙏\n\n👇 आपकी ज़रूरत समझकर आपके लिए सही विकल्प चुनिए, और जानकारी देती हूँ। 🚖\n\nगाड़ी यात्रा के लिए इस्तेमाल करने के लिए "Customer" बटन दबाएँ। 🧍\n\nअपनी गाड़ी जोड़ने के लिए "Driver" बटन दबाएँ। 🚗`;
+  return `👍 Got it! You selected Online Taxi. 🙏\n\n👇 Understanding your need, pick what suits you, I will give more details. 🚖\n\nTo use a vehicle for travel, tap the "Customer" button. 🧍\n\nTo attach your vehicle, tap the "Driver" button. 🚗`;
+}
+function longReminderText229(lang,which,stepName){
+  const step=stepName||(lang==='ml'?'അവസാന സ്റ്റെപ്പ്':lang==='hi'?'आखिरी स्टेप':'last step');
+  if(which==='24H'){
+    if(lang==='ml') return `🙏 നിങ്ങൾ ഞങ്ങളുടെ അവസാന മെസ്സേജിന് മറുപടി നൽകിയിട്ടില്ല. 😔\n\nദയവായി ഈ സ്റ്റെപ്പ് പൂർത്തിയാക്കൂ. 🙏\n\n📍 നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: ${step}`;
+    if(lang==='hi') return `🙏 आपने हमारे आखिरी मैसेज का जवाब नहीं दिया। 😔\n\nकृपया यह स्टेप पूरा करें। 🙏\n\n📍 आप यहाँ रुके थे: ${step}`;
+    return `🙏 You have not responded to our last message. 😔\n\nPlease complete the step. 🙏\n\n📍 You stopped here: ${step}`;
+  }
+  if(which==='48H'){
+    if(lang==='ml') return `🙏 വീണ്ടും ഓർമ്മിപ്പിച്ചതിൽ ക്ഷമിക്കൂ. 😔\n\nനിങ്ങൾ ഞങ്ങളുടെ അവസാന മെസ്സേജിന് മറുപടി നൽകിയിട്ടില്ല.\n\nദയവായി ഈ സ്റ്റെപ്പ് പൂർത്തിയാക്കൂ. 🙏\n\n📍 നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: ${step}`;
+    if(lang==='hi') return `🙏 फिर याद दिलाने के लिए माफ़ कीजिए। 😔\n\nआपने हमारे आखिरी मैसेज का जवाब नहीं दिया।\n\nकृपया यह स्टेप पूरा करें। 🙏\n\n📍 आप यहाँ रुके थे: ${step}`;
+    return `🙏 Sorry to remind you again. 😔\n\nYou have not responded to our last message.\n\nPlease complete the step. 🙏\n\n📍 You stopped here: ${step}`;
+  }
+  if(lang==='ml') return `🙏 വീണ്ടും ഓർമ്മിപ്പിച്ചതിൽ ക്ഷമിക്കൂ. 😔\n\nനിങ്ങൾ ഞങ്ങളുടെ അവസാന മെസ്സേജിന് മറുപടി നൽകിയിട്ടില്ല.\n\nനിങ്ങൾ അബദ്ധത്തിൽ ഞങ്ങളുടെ സോഷ്യൽ മീഡിയ പരസ്യ ചാറ്റ് ബട്ടണിൽ ക്ലിക്ക് ചെയ്തതായിരിക്കും എന്ന് കരുതുന്നു. 🤔\n\nഞാൻ ഒരു കാര്യം ചെയ്യാം, ഞാൻ നിങ്ങൾക്ക് ഞങ്ങളുടെ എല്ലാ സേവന ബട്ടണുകളും തരാം, ഇനി ഓർമ്മപ്പെടുത്തലുകൾ അയക്കില്ല. ⏸️\n\nഭാവിയിൽ ഞങ്ങളുടെ ഏതെങ്കിലും സേവനം ഉപയോഗിക്കണമെങ്കിൽ, ഏതെങ്കിലും ഒരു ബട്ടൺ ക്ലിക്ക് ചെയ്താൽ മതി, ഞാൻ നിങ്ങൾക്കായി സേവനങ്ങൾ വീണ്ടും തുടങ്ങാം! 🤝`;
+  if(lang==='hi') return `🙏 फिर याद दिलाने के लिए माफ़ कीजिए। 😔\n\nआपने हमारे आखिरी मैसेज का जवाब नहीं दिया।\n\nशायद आपने गलती से हमारे सोशल मीडिया विज्ञापन चैट बटन पर क्लिक कर दिया होगा। 🤔\n\nमैं एक काम करती हूँ, मैं आपको हमारी सभी सेवा बटनें देती हूँ और याद दिलाना बंद कर देती हूँ। ⏸️\n\nभविष्य में हमारी कोई भी सेवा इस्तेमाल करनी हो तो किसी एक बटन पर क्लिक कर दीजिए, मैं आपके लिए सेवाएँ फिर से शुरू कर दूँगी! 🤝`;
+  return `🙏 Sorry to remind you again. 😔\n\nYou have not responded to our last message.\n\nHope you by mistakenly clicked on our social media advertainment chat button. 🤔\n\nI will do one thing, I will give you our all service buttons and stop sending reminders. ⏸️\n\nIf you really want to use any of our services in future, just click any one button, I will resume our services for you! 🤝`;
+}
+function final72ServiceButtons229(lang){
+  if(lang==='ml') return [[{id:'SVC_RIDE',title:'🚖 ഓൺലൈൻ ടാക്സി'},{id:'SVC_DELIVERY',title:'🛵 ഓൺലൈൻ ഡെലിവറി'},{id:'SVC_BOOKING',title:'📅 ഓൺലൈൻ ബുക്കിംഗ'}],[{id:'SVC_DIRECTORY',title:'🏪 ബിസിനസ്സ് തിരയലുകൾ'},{id:'AI_BUSINESS',title:'💼 ബിസിനസ്സ് അവസരം'}]];
+  if(lang==='hi') return [[{id:'SVC_RIDE',title:'🚖 ऑनलाइन टैक्सी'},{id:'SVC_DELIVERY',title:'🛵 ऑनलाइन डिलीवरी'},{id:'SVC_BOOKING',title:'📅 ऑनलाइन बुकिंग'}],[{id:'SVC_DIRECTORY',title:'🏪 बिज़नेस खोजें'},{id:'AI_BUSINESS',title:'💼 बिज़नेस अवसर'}]];
+  return [[{id:'SVC_RIDE',title:'🚖 Online Taxi'},{id:'SVC_DELIVERY',title:'🛵 Online Delivery'},{id:'SVC_BOOKING',title:'📅 Online Booking'}],[{id:'SVC_DIRECTORY',title:'🏪 Business Searches'},{id:'AI_BUSINESS',title:'💼 Business Opportunity'}]];
+}
+async function sendFinal72_229(uid, lang, phoneId){
+  try{
+    await sendWithDelay(textMessage(uid, longReminderText229(lang,'72H',''), phoneId));
+    const [b1,b2]=final72ServiceButtons229(lang);
+    await sendWithDelay(interactiveButton(uid, lang==='ml'?`👇 ഞങ്ങളുടെ സേവനങ്ങൾ: 😊`:lang==='hi'?`👇 हमारी सेवाएँ: 😊`:`👇 Our services: 😊`, b1, phoneId));
+    await sendWithDelay(interactiveButton(uid, lang==='ml'?`👇 തുടരാൻ ഒന്ന് തിരഞ്ഞെടുക്കൂ: 😊`:lang==='hi'?`👇 जारी रखने के लिए एक चुनें: 😊`:`👇 Choose one to continue: 😊`, b2, phoneId));
+    const _st72=await getState(uid).catch(()=>null);
+    if(_st72) await setState(uid, {..._st72, noReminder:true, lastStep: String(_st72.lastStep||'')+' - 72H Final - Waiting User', phoneId});
+    console.log('V364.229 72H FINAL sent, noReminder=true uid='+uid);
+  }catch(e){ console.log('V364.229 72H FINAL fail', e.message); }
+}
+function langGuard229(lang,text,where){
+  try{
+    const t=String(text||'');
+    if(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(t)) console.log('V364.229 LANG-GUARD no-emoji in',where,'lang='+lang);
+    if(lang==='ml' && /(kandu|kanda|cheythu|parayamo|aano|venam|illa|oru|ini|pakshe|entha|eppo|evide)/i.test(t)) console.log('V364.229 LANG-GUARD possible Manglish in',where);
+    if(lang==='hi' && /(aapne|kijiye|batayein|chahte|samajh|kripya)/i.test(t)) console.log('V364.229 LANG-GUARD possible Roman Hindi in',where);
+    if(lang==='en' && /[\u0D00-\u0D7F\u0900-\u097F]/.test(t)) console.log('V364.229 LANG-GUARD non-English script in EN text',where);
+  }catch(e){}
+}
+// P5: direct home sheet from the NUMBER the user wrote to (before any selection).
+function directSheet229(phoneId){
+  try{ if(typeof isFranchiseePhoneId==='function' && isFranchiseePhoneId(phoneId)) return 'Ride_Hailing'; }catch(e){}
+  return 'Franchise_Funnel';
+}
+// ================= END V364.229 PATCH =================
+
 async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   // V364.222 CADENCE: 1=reading time (~1 min), 2=1H, 3=3H, 4=6H, 5=12H, 6=24H. Stage 6 STILL at 24H so autoFire/fired timing unchanged. Reply cancels all. Old REMTIME-1 (R,2R,3R) fired 3 nudges in 3 min when R=60s.
   // V364.164: Welcome waits for Language tap - no idle / real-time reminder is armed while waiting for language.
@@ -792,16 +862,16 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
     // V364.99: Stages 1-3 are the no-activity nudges - skip them inside video-watch window. Stages 4-6 (6h/12h/24h finalizing) still arm.
     if(_capped168){
       // V364.168 CAP: cycle already done on this step - one hourly nudge only, never 1-2-3 again.
-      if(_hourly168<3) scheduleReminder(uid,'maya_idle_hourly:'+_chainId, lang, 60*60*1000, phoneId);
+      if(_hourly168<3) scheduleReminder(uid,'maya_idle_hourly:'+_chainId, lang, 24*60*60*1000, phoneId); // V364.229 capped hourly -> 24H
       else console.log(`V364.168 SKIP hourly - cap 3 reached uid=${uid}`);
     } else if(!_inVideoWindow){
       scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId); // V364.222: Stage 1 = reading time (~1 min)
-      scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, 60*60*1000, phoneId); // V364.222: Stage 2 = 1 HOUR (was base*2 = 2 min - 3 nudges in 3 min)
-      scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, 3*60*60*1000, phoneId); // V364.222: Stage 3 = 3 HOURS (was base*3 = 3 min)
+      scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, 24*60*60*1000, phoneId); // V364.229 Stage 2 = 24H
+      scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, 48*60*60*1000, phoneId); // V364.229 Stage 3 = 48H
     } else { console.log(`V364.99 SKIP idle Stages 1-3 - in video-watch window uid=${uid} last=${String((await getState(uid).catch(()=>({}))).lastStep||'')}`); }
-    if(!_capped168) scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, 6*60*60*1000, phoneId); // V364.222: Stage 4 = 6 HOURS (was base*3+1H)
-    if(!_capped168) scheduleReminder(uid,'maya_idle_5:'+_chainId, lang, 12*60*60*1000, phoneId); // V364.222: Stage 5 = 12 HOURS (was base*3+13H)
-    scheduleReminder(uid,'maya_idle_6:'+_chainId, lang, 24*60*60*1000, phoneId); // V364.222: Stage 6 STILL 24H - autoFire/fired timing unchanged
+    if(!_capped168) scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, 72*60*60*1000, phoneId); // V364.229 Stage 4 = 72H FINAL
+    // V364.229 Stage 5 REMOVED - 48H is Stage 3, 72H FINAL is Stage 4.
+    // V364.229 Stage 6 REMOVED - 72H FINAL is Stage 4, no reminder after 72H.
   }catch(e){ console.log('idle schedule fail', e.message); }
 }
 function parseTalkLaterTime(text){
@@ -933,9 +1003,7 @@ async function logLeadPerfect(uid, state, extra){
   try{
     const L=state.lead||{};
     await saveToSheet('Master_Leads', [getISTTime(), uid, state.lang||'ml', L.source||'unknown_ask', L.sourceDetail||'', L.intent||'', L.sentiment||'', L.level||'', L.district||'', L.funnel||'NEW', L.tokenStatus||'NOT_ASKED', `Rem:${L.reminderCount||0} Avoid:${L.avoidCount||0} Last:${(extra&&extra.lastMsg||'').slice(0,120)}`, (extra&&extra.summary||L.summary||'').slice(0,250), L.reminderAt||'', state.lastStep||''], false);
-    if(L.intent==='business_opportunity'){
-      await saveToSheet('Franchise_Funnel', [getISTTime(), uid, state.lang||'ml', `Source:${L.source||''} Intent:${L.intent} Sentiment:${L.sentiment} Level:${L.level||''}`, L.tokenStatus||'', L.funnel||'', HELP_ADMIN, (extra&&extra.summary||'').slice(0,150), `Rem:${L.reminderCount||0} Avoid:${L.avoidCount||0}`], false);
-    }
+    // V364.229 P5: ONE write only. saveToSheet routing sends it to the direct sheet (Company=Franchise_Funnel, Franchisee=Ride_Hailing) or the selection's sheet. No second write, no Master_Leads + Funnel double-write.
   }catch(e){ console.log('logLeadPerfect fail', e.message); }
 }
 
@@ -2028,6 +2096,8 @@ async function saveToSheet(tab, row, isNew){
       _choice222 = (_st222 && _st222.sheetChoice) || v222_inferSheet(_st222);
     }catch(_){}
     const _orig222 = cleanTab;
+    // V364.229 P5: no selection yet -> direct sheet from the NUMBER (Company=Franchise_Funnel, Franchisee=Ride_Hailing), NOT System_Logs.
+    if(!_choice222){ try{ const _st5 = await getState(String(Array.isArray(row)?row[1]:'')); if(_st5 && _st5.phoneId) _choice222 = directSheet229(_st5.phoneId); }catch(_){} }
     cleanTab = _choice222 || 'System_Logs';
     if(_orig222!==cleanTab) console.log(`V364.222 SHEET ROUTE ${_orig222} -> ${cleanTab} uid=${Array.isArray(row)?row[1]:''}`);
   }
@@ -2549,7 +2619,7 @@ function oppLearnQ(lang){
 
 
 // ===== V364.122 DRIVER FLOW - LOCKED (15 answers + PDF D10) =====
-function drvVoucherCode(phoneId){ if(String(phoneId||'')==='1593985863787724') return CALICUT_VOUCHER_CODE; return MALAPPURAM_VOUCHER_CODE; }
+function drvVoucherCode(phoneId){ if(String(phoneId||'')===String(PHONE_NUMBER_ID_CALICUT||'')) return CALICUT_VOUCHER_CODE; return MALAPPURAM_VOUCHER_CODE; }
 function drvCallNowNumber(phoneId){ try{ const nums = drvSupportNumbers(phoneId); const last = nums[nums.length-1]; return String(last.phone||HELP_ADMIN_FULL).replace(/[^0-9]/g,''); }catch(e){ return String(HELP_ADMIN_FULL).replace(/[^0-9]/g,''); } }
 async function drvSendStep(uid, lang, phoneId, step){
   // 3B VIDEO / 3C VOUCHER / 3D APP / 3E FINISH / 3F TESTTRIP / 3G DATE / 3H SUBMITTED
@@ -2915,7 +2985,7 @@ function startReminderChecker(){
   // 60 sec checker - survives restart because it scans Redis, not memory
   setInterval(async()=>{ try{ await checkDueReminders(); }catch(e){} }, 60*1000);
   console.log('V253 reminder checker started - every 60 sec');
-  console.log('V364.228 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
+  console.log('V364.227 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
 }
 
 function clearReminders(uid){
@@ -3159,7 +3229,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         state.lead.idleHourly = _hc168+1;
         await setState(uid, state);
         try{ const _hBase=getIdleCheckText(actualLang, 1); const _hText=_hBase+getIdleStepLine(actualLang, state.lastStep); const _hm=interactiveButton(uid, _hText, mayaIdleButtons(actualLang, 1), actualPhoneId); _hm._isIdle=true; await sendWithDelay(_hm); }catch(e){ const _tmH=textMessage(uid, getIdleCheckText(actualLang, 1)+getIdleStepLine(actualLang, state.lastStep), actualPhoneId); _tmH._isIdle=true; await sendWithDelay(_tmH); }
-        if(_hc168+1<3){ try{ scheduleReminder(uid,'maya_idle_hourly:'+String(type).split(':')[1], actualLang, 60*60*1000, actualPhoneId); }catch(e){} }
+        if(_hc168+1<3){ try{ scheduleReminder(uid,'maya_idle_hourly:'+String(type).split(':')[1], actualLang, 24*60*60*1000, actualPhoneId); }catch(e){} } // V364.229 hourly -> 24H
         return;
       }
       if(type.includes('maya_idle')){
@@ -3180,7 +3250,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
           if(_stageV<=3){ console.log(`V364.99 SKIP idle Stage ${_stageV} - in video-watch window uid=${uid} last=${state.lastStep}`); return; }
         }
         // V364.93: NO 2-min reply-skip. User tapped Malayalam at 2:18, Stage 1 due 2:19 was skipped because 'replied within 2 min'. Reminder is a required step after every message - a typed message is NOT completion. Only step guards (DONE / VERIFIED / STOPPED / not_interested / stale chain / duplicate stage) can stop it.
-        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:6; // V348 6 stages
+        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?3:type.includes('maya_idle_6')?4:4; // V364.229 old 5->48H(3), old 6->72H FINAL(4)
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
         // V364.85 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
@@ -3197,8 +3267,8 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // If user already said NOT_INTERESTED, stop idle nudges
         if(state.lead.sentiment==='not_interested') return;
         await setState(uid, state);
-        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.164 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleStepName=(typeof drvFriendlyStepName==='function'?drvFriendlyStepName(state.lastStep, actualLang):state.lastStep); const _idleText=(stage===3)?_idleBase.replace('{{STEP}}', _idleStepName):_idleBase+getIdleStepLine(actualLang, state.lastStep); /* V364.167: last-step notification in EVERY reminder stage (was Stage 3 only) */ const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
-        if(stage===6){ try{ await autoFireLoser(uid, 'Idle - No Response After 1h/12h/24h Followups'); }catch(_){} } // V364.164 draft: 24h reminder adds user to Loosers list
+        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.164 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } if(stage===4){ await sendFinal72_229(uid, actualLang, actualPhoneId); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleStepName=(typeof drvFriendlyStepName==='function'?drvFriendlyStepName(state.lastStep, actualLang):state.lastStep); const _idleText=(stage===3)?_idleBase.replace('{{STEP}}', _idleStepName):_idleBase+getIdleStepLine(actualLang, state.lastStep); /* V364.167: last-step notification in EVERY reminder stage (was Stage 3 only) */ const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
+        if(stage===4){ try{ const _stF=await getState(uid); if(_stF) await setState(uid,{..._stF, noReminder:true}); }catch(_){} } // V364.229 72H FINAL -> no more reminders, wait for input (no autoFire)
         // V364.222: idle nudge must NOT rewrite Master_Leads when lead data is empty - old code wrote unknown_ask + empty Sentiment/Level on EVERY idle nudge, clobbering the real lead row. Only log when the lead has real source/sentiment/level.
         try{ const _ld213 = state.lead||{}; const _hasReal213 = (_ld213.source && _ld213.source!=='unknown_ask') || _ld213.sentiment || _ld213.level; if(_hasReal213){ await logLeadPerfect(uid, state, {lastMsg:'[IDLE] No reply stage '+stage, summary:'Idle check sent stage '+stage}); } else { console.log(`V364.222 SKIP idle Master_Leads - empty lead uid=${uid} stage=${stage}`); } }catch(e){}
         return;
@@ -3360,20 +3430,26 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         await sendWithDelay(interactiveButton(uid, busyMsg, [{id:'BUSY_YES',title:'Yes'},{id:'BUSY_NO',title:'No'},{id:'BUSY_STOP',title:'Stop'}], actualPhoneId));
       } else if(type.includes('OPP_1HOUR')){
         // V283: 1-hour reminder after Busy Yes - back to Yes seen / Watch now about last step
-        const hMsg = actualLang==='ml' ? `ഹലോ, 1 മണിക്കൂർ കഴിഞ്ഞു 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു.\n\n🎬 *വീഡിയോ കണ്ടോ?*\n\n👉 കണ്ടെങ്കിൽ *കണ്ടു*, കണ്ടില്ലെങ്കിൽ *ഇപ്പോൾ കാണാം*:` : actualLang==='hi' ? `हैलो, 1 घंटा हो गया 😊 जैसा कहा था, याद दिला रही हूँ।\n\n🎬 *वीडियो देखा?*\n\n👉 देखा तो *देख लिया*, नहीं देखा तो *अभी देखें*:` : `Hello, 1 hour is up 😊 reminding you as promised.\n\n🎬 *Did you watch the video?*\n\n👉 If seen, *Yes seen*, if not, *Watch now*:`;
+        const hMsg = longReminderText229(actualLang,'24H', state.lastStep) + (actualLang==='ml' ? `
+
+🎬 *വീഡിയോ കണ്ടോ?* 👉 *കണ്ടു* / *ഇപ്പോൾ കാണാം*:` : actualLang==='hi' ? `
+
+🎬 *वीडियो देखा?* 👉 *देख लिया* / *अभी देखें*:` : `
+
+🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`); // V364.229 OPP_1HOUR slot = 24H
         await sendWithDelay(interactiveButton(uid, hMsg, videoWatchYesNoButtons192(actualLang), actualPhoneId));
       } else if(type.includes('OPP_FOLLOWUP_1H')){
         // V283: Stop-later followup - 1 hour - about last step
-        const f1 = actualLang==='ml' ? `⏰ 24 മണിക്കൂർ finalizing cycle തുടങ്ങി. 😊\n\nഹലോ 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു — നിങ്ങളുടെ അവസരം ഇവിടെയുണ്ട്.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *കണ്ടു* / *ഇപ്പോൾ കാണാം*:` : actualLang==='hi' ? `⏰ 24 घंटे का finalizing cycle शुरू हुआ। 😊\n\nहैलो 😊 जैसा कहा था, याद दिला रही हूँ — आपका अवसर यहाँ है।\n\n🎬 *वीडियो देखा?* 👉 *देख लिया* / *अभी देखें*:` : `⏰ 24-hour finalizing cycle started. 😊\n\nHello 😊 reminding you as promised — your opportunity is here.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
+        const f1 = longReminderText229(actualLang,'24H', state.lastStep); // V364.229 OPP FOLLOWUP_1H slot = 24H
         await sendWithDelay(interactiveButton(uid, f1, videoWatchYesNoButtons192(actualLang), actualPhoneId));
       } else if(type.includes('OPP_FOLLOWUP_12H')){
-        const f12 = actualLang==='ml' ? `⏰ 12 മണിക്കൂർ ബാക്കിയുണ്ട് — finalizing തുടരുന്നു. 😊\n\nഹലോ 😊 12 മണിക്കൂർ കഴിഞ്ഞു — നിങ്ങളുടെ അവസരം കാത്തിരിക്കുന്നു.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *കണ്ടു* / *ഇപ്പോൾ കാണാം*:` : actualLang==='hi' ? `⏰ 12 घंटे बाकी हैं — finalizing जारी है। 😊\n\nहैलो 😊 12 घंटे हो गए — आपका अवसर इंतज़ार कर रहा है।\n\n🎬 *वीडियो देखा?* 👉 *देख लिया* / *अभी देखें*:` : `⏰ 12 hours remaining — finalizing continues. 😊\n\nHello 😊 12 hours done — your opportunity is waiting.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
+        const f12 = longReminderText229(actualLang,'48H', state.lastStep); // V364.229 OPP FOLLOWUP_12H slot = 48H
         await sendWithDelay(interactiveButton(uid, f12, videoWatchYesNoButtons192(actualLang), actualPhoneId));
       } else if(type.includes('OPP_FOLLOWUP_24H')){
-        const f24 = actualLang==='ml' ? `⏰ അവസാനം — 24 മണിക്കൂർ കഴിഞ്ഞു. Final closing. 😊\n\nഹലോ 😊 അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു.\n\n🎬 *വീഡിയോ കണ്ടോ?* 👉 *കണ്ടു* / *ഇപ്പോൾ കാണാം*:` : actualLang==='hi' ? `⏰ अंतिम — 24 घंटे हो गए। Final closing. 😊\n\nहैलो 😊 आखिरी याद — 24 घंटे हो गए।\n\n🎬 *वीडियो देखा?* 👉 *देख लिया* / *अभी देखें*:` : `⏰ Final — 24 hours done. Final closing. 😊\n\nHello 😊 last reminder — 24 hours done.\n\n🎬 *Did you watch the video?* 👉 *Yes seen* / *Watch now*:`;
+        const f24 = longReminderText229(actualLang,'72H', state.lastStep); // V364.229 OPP FOLLOWUP_24H slot = 72H FINAL
         await sendWithDelay(interactiveButton(uid, f24, videoWatchYesNoButtons192(actualLang), actualPhoneId));
         // V283: After 24h followup, if still no reply, move to fired list (autoFireLoser handles sheet + gate)
-        try{ await autoFireLoser(uid, 'OPP - No Response After 1h/12h/24h Followups'); }catch(_){}
+        await sendFinal72_229(uid, actualLang, actualPhoneId); // V364.229 72H FINAL service buttons, no more reminders
       } else if(type.includes('GEN_ARE_YOU_THERE')){
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.164 SKIP GEN_ARE_YOU_THERE - service intro uid=${uid} last=${state.lastStep}`); return; }
         if(await idleIsRunning168(uid, state)){ console.log(`V364.168 SKIP GEN_ARE_YOU_THERE - idle running uid=${uid}`); return; }
@@ -3393,25 +3469,25 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
       } else if(type.includes('GEN_1HOUR')){
         // V284 GENERIC 1h reminder after Busy Yes - resend the stuck step
         const stuckName = (typeof drvFriendlyStepName==='function' ? drvFriendlyStepName(state.lastStep, actualLang) : (state.lastStep||'last step'));
-        const hG = actualLang==='ml' ? `ഹലോ, 1 മണിക്കൂർ കഴിഞ്ഞു 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു.\n\nനിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}* — തുടരാം:` : actualLang==='hi' ? `हैलो, 1 घंटा हो गया 😊 जैसा कहा था, याद दिला रही हूँ।\n\nआप यहाँ रुके थे: *${stuckName}* — जारी रखते हैं:` : `Hello, 1 hour is up 😊 reminding you as promised.\n\nYou stopped at: *${stuckName}* — let's continue:`;
+        const hG = longReminderText229(actualLang,'24H', stuckName); // V364.229 GEN_1HOUR slot = 24H
         await sendWithDelay(textMessage(uid, hG, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
       } else if(type.includes('GEN_FOLLOWUP_1H')){
         const stuckName = (typeof drvFriendlyStepName==='function' ? drvFriendlyStepName(state.lastStep, actualLang) : (state.lastStep||'last step'));
-        const f1 = actualLang==='ml' ? `⏰ 24 മണിക്കൂർ finalizing cycle തുടങ്ങി. 😊\n\nഹലോ 😊 പറഞ്ഞ പോലെ ഓർമ്മിപ്പിക്കുന്നു — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `⏰ 24 घंटे का finalizing cycle शुरू हुआ। 😊\n\nहैलो 😊 जैसा कहा था, याद दिला रही हूँ — आप यहाँ रुके थे: *${stuckName}*:` : `⏰ 24-hour finalizing cycle started. 😊\n\nHello 😊 reminding you as promised — you stopped at: *${stuckName}*:`;
+        const f1 = longReminderText229(actualLang,'24H', stuckName); // V364.229 GEN_FOLLOWUP_1H slot = 24H
         await sendWithDelay(textMessage(uid, f1, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
       } else if(type.includes('GEN_FOLLOWUP_12H')){
         const stuckName = (typeof drvFriendlyStepName==='function' ? drvFriendlyStepName(state.lastStep, actualLang) : (state.lastStep||'last step'));
-        const f12 = actualLang==='ml' ? `⏰ 12 മണിക്കൂർ ബാക്കിയുണ്ട് — finalizing തുടരുന്നു. 😊\n\nഹലോ 😊 12 മണിക്കൂർ കഴിഞ്ഞു — നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `⏰ 12 घंटे बाकी हैं — finalizing जारी है। 😊\n\nहैलो 😊 12 घंटे हो गए — आप यहाँ रुके थे: *${stuckName}*:` : `⏰ 12 hours remaining — finalizing continues. 😊\n\nHello 😊 12 hours done — you stopped at: *${stuckName}*:`;
+        const f12 = longReminderText229(actualLang,'48H', stuckName); // V364.229 GEN_FOLLOWUP_12H slot = 48H
         await sendWithDelay(textMessage(uid, f12, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
       } else if(type.includes('GEN_FOLLOWUP_24H')){
         const stuckName = (typeof drvFriendlyStepName==='function' ? drvFriendlyStepName(state.lastStep, actualLang) : (state.lastStep||'last step'));
-        const f24 = actualLang==='ml' ? `⏰ അവസാനം — 24 മണിക്കൂർ കഴിഞ്ഞു. Final closing. 😊\n\nഹലോ 😊 അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു. നിങ്ങൾ ഇവിടെയാണ് നിന്നത്: *${stuckName}*:` : actualLang==='hi' ? `⏰ अंतिम — 24 घंटे हो गए। Final closing. 😊\n\nहैलो 😊 आखिरी याद — 24 घंटे हो गए। आप यहाँ रुके थे: *${stuckName}*:` : `⏰ Final — 24 hours done. Final closing. 😊\n\nHello 😊 last reminder — 24 hours done. You stopped at: *${stuckName}*:`;
+        const f24 = longReminderText229(actualLang,'72H', stuckName); // V364.229 GEN_FOLLOWUP_24H slot = 72H FINAL
         await sendWithDelay(textMessage(uid, f24, actualPhoneId));
         try{ await repeatLastStep(uid, state, actualLang, actualPhoneId); }catch(_){}
-        try{ await autoFireLoser(uid, 'GEN - No Response After 1h/12h/24h Followups'); }catch(_){}
+        await sendFinal72_229(uid, actualLang, actualPhoneId); // V364.229 72H FINAL service buttons, no more reminders
       } else if(type.includes('V320_CALL_11AM')){
         await sendWithDelay(textMessage(uid, v320Txt(actualLang,'REM_11AM'), actualPhoneId));
         await sendDialer(uid, 'Tap below to call:', String(HELP_MARKETING_FULL).replace(/[^0-9]/g,''), actualPhoneId); // V357 real dialer
@@ -3428,7 +3504,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // Stale guard: only fire if driver is STILL on that exact step. If moved on, skip.
         if(!state.driverFlow) return;
         const _is24 = type.endsWith(':24'); const _is12 = type.endsWith(':12');
-        const _when = _is24 ? (actualLang==='ml' ? '⏰ അവസാന ഓർമ്മപ്പെടുത്തൽ — 24 മണിക്കൂർ കഴിഞ്ഞു. 😊' : '⏰ Last reminder — 24 hours done. 😊') : _is12 ? (actualLang==='ml' ? '🙏 12 മണിക്കൂർ കഴിഞ്ഞു — ഓർമ്മിപ്പിക്കുന്നു. 😊' : '🙏 12 hours done — reminding you. 😊') : (actualLang==='ml' ? '🙏 ഓർമ്മപ്പെടുത്തൽ 😊' : '🙏 Reminder 😊');
+        const _when = _is24 ? longReminderText229(actualLang,'72H', state.lastStep) : _is12 ? longReminderText229(actualLang,'48H', state.lastStep) : longReminderText229(actualLang,'24H', state.lastStep); // V364.229 DRV = 24/48/72H, exact last step
         if(type.includes('DRV_STEP2')){
           if(state.drvStep!=='VOUCHER_VIDEO') return;
           await sendWithDelay(textMessage(uid, _when + (actualLang==='ml' ? '\n\n👇 What to do: Copy the voucher code and click Driver app button.' : '\n\n👇 What to do: Copy the voucher code and click Driver app button.'), actualPhoneId));
@@ -4176,7 +4252,7 @@ function drvDriver3Steps(lang){
     `📱 Driver App Registration - 3 Steps:\n\n✅ Step 1 - Install:\nWhatsApp लिंक से ही ऐप install करें -> Open करें -> सभी permissions बिना चूके दें: Location + Phone / In-app Call + Notifications ALLOW -> Continue with Google.\n\n✅ Step 2 - Account:\nName / Mobile / Password दो बार -> Save -> फिर से Login करें -> OTP verification. OTP गलती से बचाता है।\n\n✅ Step 3 - Documents:\nDriver photo (सबसे नई साफ़ फोटो - यही फोटो booking में दिखती है) -> Valid Driving Licence front + back + expiry -> PCC MANDATORY (पहले Aadhaar approval, PCC update नहीं किया तो account cancelled).\nVehicle: Vehicle front photo -> Yellow board, black letters -> RC / Insurance / Permit photos + expiry -> Save.\n\n💰 फिर: One-time registration fee -> Free daily recharge 3 months to 1 year (offer के अनुसार) -> WhatsApp comment: Test Trip.\n\n📅 Test Trip in app: 48 घंटे बाद की Test Trip date चुनें -> उस दिन ऑनलाइन रहें -> Check Online / Cash in app. Trip start पर और trip end पर OTP ज़रूरी है। Trip के बाद app में positive Review / Rating दें।\n\n💵 Income: Income screen पर कभी भी income देख सकते हैं। Withdraw - 24 घंटे बाद ही। Incentives उसी Income screen पर।\n📞 Passenger को कॉल करने के लिए App Call button ही इस्तेमाल करें। वाहन साफ़ रखें और व्यवहार अच्छा रखें। Personal number share न करें।`,
     `📱 Driver App Registration - 3 Steps:\n\n✅ Step 1 - Install:\nInstall the app ONLY via the WhatsApp link -> Open -> Give ALL permissions without fail: Location + Phone / In-app Call + Notifications ALLOW -> Continue with Google.\n\n✅ Step 2 - Account:\nName / Mobile / Password twice -> Save -> Login again -> OTP verification. OTP avoids mistakes.\n\n✅ Step 3 - Documents:\nDriver photo (latest clear photo - this photo shows in booking) -> Valid Driving Licence front + back + expiry -> PCC MANDATORY (Aadhaar approval first, update PCC or account cancelled).\nVehicle: Vehicle front photo -> Yellow board, black letters -> RC / Insurance / Permit photos + expiry -> Save.\n\n💰 Then: One-time registration fee -> Free daily recharge 3 months to 1 year (as per offer) -> WhatsApp comment: Test Trip.\n\n📅 Test Trip in app: Select Test Trip date after 48 hours -> Stay online that day -> Check Online / Cash in app. OTP at trip start + OTP at trip end - both mandatory. After trip: Leave positive Review / Rating in app.\n\n💵 Income: Income any time on Income screen. Withdraw after 24 hours ONLY. Incentives on same Income screen.\n📞 Use App Call button ONLY to call passenger. Clean vehicle, polite behaviour. No personal number sharing.`);
 }
-async function drvSendFranchiseeVoucher(uid, lang, phoneId){ if(String(phoneId||'')==='1481022538422254'){ await drvSendVoucherExact(uid, lang, phoneId, 'DFMALCHEOM26'); return; } if(String(phoneId||'')==='1593985863787724'){ await drvSendVoucherExact(uid, lang, phoneId, 'FRKOZKADMR26'); return; } return; }
+async function drvSendFranchiseeVoucher(uid, lang, phoneId){ if(String(phoneId||'')==='1481022538422254'){ await drvSendVoucherExact(uid, lang, phoneId, 'DFMALCHEOM26'); return; } if(String(phoneId||'')===String(PHONE_NUMBER_ID_CALICUT||'')){ await drvSendVoucherExact(uid, lang, phoneId, 'FRKOZKADMR26'); return; } return; }
 async function drvSendMalappuramVoucher(uid, lang, phoneId){ await drvSendVoucherExact(uid, lang, phoneId, 'DFMALCHEOM26'); }
 function drvLookupReferral(code){
   try{
@@ -4201,9 +4277,9 @@ function drvLookupReferral(code){
 // Same pattern as opportunity reminders (install:TYPE:1/12/24). Firing is handled in scheduleReminder chain.
 function drvScheduleStepReminders(uid, lang, phoneId, stepTag){
   try{
-    scheduleReminder(uid, 'install:DRV_'+stepTag+':1', lang, 1*60*60*1000, phoneId);
-    scheduleReminder(uid, 'install:DRV_'+stepTag+':12', lang, 12*60*60*1000, phoneId);
-    scheduleReminder(uid, 'install:DRV_'+stepTag+':24', lang, 24*60*60*1000, phoneId);
+    scheduleReminder(uid, 'install:DRV_'+stepTag+':1', lang, 24*60*60*1000, phoneId); // V364.229 DRV slot 1 = 24H
+    scheduleReminder(uid, 'install:DRV_'+stepTag+':12', lang, 48*60*60*1000, phoneId); // V364.229 DRV slot 12 = 48H
+    scheduleReminder(uid, 'install:DRV_'+stepTag+':24', lang, 72*60*60*1000, phoneId); // V364.229 DRV slot 24 = 72H FINAL
   }catch(e){}
 }
 // Driver video link: set in Render env DRIVER_VIDEO_URL later by user. Button created NOW, link added later. If empty, bot still sends Watched / See Video buttons.
@@ -4309,7 +4385,7 @@ app.post('/webhook', async(req,res)=>{
       try{ if(redisReady && redis) await redis.del('lastBtn:'+String(_uidA)); }catch(e){}
       try{ if(redisReady && redis) await redis.set('reset149:'+String(_uidA), String(Date.now())); }catch(e){}
       await setState(_uidA,{lang:'', lastStep:'1988 - Waiting Language', phoneId: _pidA, aiMode:true, aiHistory:[], lead:{}, firedGate:null, stopConfirmPending:false, aDoubtDone:false, aDoubtPendingFee:'', resetAt149: Date.now()});
-      const _welcome149 = `Welcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱\n\n👇 To continue, please tap your language below:`;
+      const _welcome149 = firstMessage229(_pidA);
       try{ const _w150 = interactiveButton(_uidA, _welcome149, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], _pidA); _w150._is1988Welcome = true; await sendWithDelay(_w150); }catch(e){ const _w150b = textMessage(_uidA, _welcome149, _pidA); _w150b._is1988Welcome = true; await sendWithDelay(_w150b); }
       try{ await saveToSheet('System_Logs', [getISTTime(), _uidA, '', '1988 Reset to AI '+_pidA, '1988 - Reset to AI Maya (V364.164 Part A absolute top)', 'Clicked', HELP_ADMIN, '1988 Reset AI', ''], false); }catch(e){}
       return;
@@ -4552,7 +4628,7 @@ app.post('/webhook', async(req,res)=>{
       const _isNoTripsText = /(not getting|no trip|trip.*(not|illa|varunnilla|kittunnilla|kittunnilla|illa)|trip.*kid|trip.*varun)/i.test(String(txt||'')) && (state.driverFlow || state.drvStep==='DONE' || state.lastStep||'').includes('Driver');
       if(btnId==='RIDE_ATTACH' || _isDrvBtn || _isTestTripText || _isNoTripsText){
         // V364.121 PDF A1: language first. Driver flow must never start before language is selected.
-        if(btnId==='RIDE_ATTACH' && isFranchiseePhoneId(incomingPhoneId) && !state.lang){ await sendWithDelay(interactiveButton(uid, `Welcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱\n\n👇 To continue, please tap your language below:`, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); return; }
+        if(btnId==='RIDE_ATTACH' && isFranchiseePhoneId(incomingPhoneId) && !state.lang){ await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); return; }
         const _drvSet = async(patch)=>{ state={...state, ...patch, phoneId: incomingPhoneId}; await setState(uid, state); };
         // V364.85: Old next-message voucher hook REMOVED. Step 4 Yes/No IS the voucher check now.
         // --- RIDE_ATTACH: send driver video + Watched / See Video ---
@@ -4562,7 +4638,7 @@ app.post('/webhook', async(req,res)=>{
           await _drvSet({driverFlow:true, drvStep:'VIDEO', drvChainId:_chainId, drvTimedUntil:Date.now()+15*60*1000, sub:'RIDE_ATTACH', finalDone:false, drvTestDate:'', lastStep:'V364.164 - Driver - Video First'});
           await drvSendStep(uid, _drvLang, incomingPhoneId, 'VIDEO');
           drvScheduleTimedChain(uid, _drvLang, incomingPhoneId, _chainId);
-          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Selected - Video Sent','Video sent','Team',state.lastStep,''],true); }catch(e){} // V364.228: RIDE_ATTACH had no write
+          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Selected - Video Sent','Video sent','Team',state.lastStep,''],true); }catch(e){} // V364.227: RIDE_ATTACH had no write
           return;
         }
         // --- DRV_SEE_VIDEO / DRV_WATCHED (legacy old buttons): resend video, no Watched step ---
@@ -4575,7 +4651,7 @@ app.post('/webhook', async(req,res)=>{
         if(btnId==='DRV_DOUBTS'){
           await _drvSet({driverFlow:true, lastStep:'V364.164 - Driver - Doubts'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
-          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Doubts','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.228: DRV_DOUBTS had no write
+          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Doubts','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.227: DRV_DOUBTS had no write
           return;
         }
         // --- TEST TRIP button / YES attached / typed test trip: date step (day+2/3/4) ---
@@ -4627,7 +4703,7 @@ app.post('/webhook', async(req,res)=>{
         if(btnId==='DRV_NO_TRIPS' || _isNoTripsText){
           await _drvSet({driverFlow:true, lastStep:'V364.164 - Driver - Not Getting Trips'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
-          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Not Getting Trips','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.228: DRV_NO_TRIPS had no write
+          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Not Getting Trips','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.227: DRV_NO_TRIPS had no write
           return;
         }
       }
@@ -4781,7 +4857,7 @@ app.post('/webhook', async(req,res)=>{
       const _isNoTripsText = /(not getting|no trip|trip.*(not|illa|varunnilla|kittunnilla|kittunnilla|illa)|trip.*kid|trip.*varun)/i.test(String(txt||'')) && (state.driverFlow || state.drvStep==='DONE' || state.lastStep||'').includes('Driver');
       if(btnId==='RIDE_ATTACH' || _isDrvBtn || _isTestTripText || _isNoTripsText){
         // V364.121 PDF A1: language first. Driver flow must never start before language is selected.
-        if(btnId==='RIDE_ATTACH' && isFranchiseePhoneId(incomingPhoneId) && !state.lang){ await sendWithDelay(interactiveButton(uid, `Welcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱\n\n👇 To continue, please tap your language below:`, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); return; }
+        if(btnId==='RIDE_ATTACH' && isFranchiseePhoneId(incomingPhoneId) && !state.lang){ await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); return; }
         const _drvSet = async(patch)=>{ state={...state, ...patch, phoneId: incomingPhoneId}; await setState(uid, state); };
         // V364.85: Old next-message voucher hook REMOVED. Step 4 Yes/No IS the voucher check now.
         // --- RIDE_ATTACH: send driver video + Watched / See Video ---
@@ -4791,7 +4867,7 @@ app.post('/webhook', async(req,res)=>{
           await _drvSet({driverFlow:true, drvStep:'VIDEO', drvChainId:_chainId, drvTimedUntil:Date.now()+15*60*1000, sub:'RIDE_ATTACH', finalDone:false, drvTestDate:'', lastStep:'V364.164 - Driver - Video First'});
           await drvSendStep(uid, _drvLang, incomingPhoneId, 'VIDEO');
           drvScheduleTimedChain(uid, _drvLang, incomingPhoneId, _chainId);
-          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Selected - Video Sent','Video sent','Team',state.lastStep,''],true); }catch(e){} // V364.228: RIDE_ATTACH had no write
+          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver Selected - Video Sent','Video sent','Team',state.lastStep,''],true); }catch(e){} // V364.227: RIDE_ATTACH had no write
           return;
         }
         // --- DRV_SEE_VIDEO / DRV_WATCHED (legacy old buttons): resend video, no Watched step ---
@@ -4804,7 +4880,7 @@ app.post('/webhook', async(req,res)=>{
         if(btnId==='DRV_DOUBTS'){
           await _drvSet({driverFlow:true, lastStep:'V364.164 - Driver - Doubts'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
-          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Doubts','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.228: DRV_DOUBTS had no write
+          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Doubts','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.227: DRV_DOUBTS had no write
           return;
         }
         // --- TEST TRIP button / YES attached / typed test trip: date step (day+2/3/4) ---
@@ -4856,7 +4932,7 @@ app.post('/webhook', async(req,res)=>{
         if(btnId==='DRV_NO_TRIPS' || _isNoTripsText){
           await _drvSet({driverFlow:true, lastStep:'V364.164 - Driver - Not Getting Trips'});
           await drvSendSupport(uid, _drvLang, incomingPhoneId);
-          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Not Getting Trips','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.228: DRV_NO_TRIPS had no write
+          try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,_drvLang,'Ride Hailing '+incomingPhoneId,'Driver - Not Getting Trips','Support sent','Team',state.lastStep,''],true); }catch(e){} // V364.227: DRV_NO_TRIPS had no write
           return;
         }
       }
@@ -5346,14 +5422,16 @@ app.post('/webhook', async(req,res)=>{
     // Set BEFORE any button handler runs, so the handler's own sheet writes already route correctly.
     try{
       const V222_SELECTION = { AI_BUSINESS:'Franchise_Funnel', SVC_OPP:'Franchise_Funnel', SVC_RIDE:'Ride_Hailing', RIDE_BOOK:'Ride_Hailing', SVC_BIZDIR:'Business_Directory', SVC_DELIVERY:'Delivery', SVC_BOOKING:'Booking' };
-      if(btnId && V222_SELECTION[btnId] && state.sheetChoice!==V222_SELECTION[btnId]){
+      const _is72Return229 = String(state.lastStep||'').includes('72H Final');
+      if(btnId && V222_SELECTION[btnId] && (state.sheetChoice!==V222_SELECTION[btnId] || _is72Return229)){
         state.sheetChoice = V222_SELECTION[btnId];
+        if(_is72Return229){ state.noReminder=false; state.lastStep = String(state.lastStep||'').replace(' - 72H Final - Waiting User','') + ' - 72H Return: ' + btnId; } // V364.229 P5: back from 72H -> consider as per THIS selection, reminders resume
         await setState(uid, state);
         console.log(`V364.222 SHEET CHOICE ${btnId} -> ${state.sheetChoice} uid=${uid}`);
         // V364.226 SELECTION-ROW: the selection click itself was dropped by the V364.202 SKIP rule,
         // so the chosen sheet never got a row. Write ONE row to the chosen sheet here.
         // btnId is language-independent, so this covers EVERY language; the map covers EVERY service + Business Opportunity.
-        try{ await saveToSheet(state.sheetChoice, [getISTTime(), uid, btnId, 'Selected -> ' + state.sheetChoice]); console.log(`V364.226 SELECTION ROW ${btnId} -> ${state.sheetChoice} uid=${uid}`); }catch(_){}
+        try{ await saveToSheet(state.sheetChoice, [getISTTime(), uid, btnId, (_is72Return229?'72H Return -> ':'Selected -> ') + state.sheetChoice]); console.log(`V364.229 SELECTION ROW ${btnId} -> ${state.sheetChoice} 72H=${_is72Return229} uid=${uid}`); }catch(_){}
       }
     }catch(_){}
     // V364.201 CALL NOW FIX: tap Call Now / typed call now / call me -> ONLY locked message. NEVER contacts, NEVER "team will call".
@@ -5491,13 +5569,7 @@ app.post('/webhook', async(req,res)=>{
       await setState(uid,{lang: prevLang, lastStep:'AI Maya - Fresh Reset', phoneId: incomingPhoneId, aiMode:true, aiHistory:[], lead:{}, firedGate:null, stopConfirmPending:false});
       const aiReset = AI_ENABLED ? await callMayaAI(prevLang, 'Hi, start fresh. FIRST confirm my language - ask which language: Malayalam / English / Hindi. Do NOT ask intention yet. Do NOT use Manglish.', []) : null;
       const resetText = aiReset && aiReset.text ? aiReset.text : (prevLang==='ml' ? `🔄 ശരി, പുതിയത് തുടങ്ങാം. 🙏\n\nഞാൻ മായ ആണ്. ബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത്?` : `🔄 Okay, fresh start. I am Maya. Want to know about Bizmapia business opportunity?`);
-      const langConfirmText = `Welcome to Bizmapia! 🙏
-
-Hi, I am Maya here to chat with you! 👋
-
-You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
-
-👇 To continue, please tap your language below:`;
+      const langConfirmText = firstMessage229(incomingPhoneId);
       try{ await sendWithDelay(interactiveButton(uid, langConfirmText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, langConfirmText, incomingPhoneId)); } // V261: First = LANGUAGE CONFIRM, 3 buttons - exception to 2-tab rule
       await saveToSheet('System_Logs', [nowIso, uid, prevLang, '1988 Reset to AI '+incomingPhoneId, '1988 - Reset to AI Maya', 'Clicked', HELP_ADMIN, '1988 Reset AI', ''], false);
       try{ scheduleIdleNudges(uid, prevLang, incomingPhoneId, readingWaitMs(langConfirmText)); }catch(e){} // V364.95: pass reading-time delay - default 2 min was clearing the wrapper's 1-min chain and delaying Stage 1 to 2 min
@@ -5670,13 +5742,17 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
       const clang = ll==='ml'?'ml':ll==='hi'?'hi':'en';
       await setState(uid,{lang:clang, lastStep:'V270 - Lang Confirmed '+clang, phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), lead:(state.lead||{})}); // V268: NEVER wipe AI memory on lang tap
       clearReminders(uid);
-      const q = clang==='ml' ? `🙏 മലയാളം തിരഞ്ഞെടുത്തതിന് നന്ദി! Excellent choice! 👏\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝\n\nബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത് എന്ന് തിരഞ്ഞെടുക്കുക? 🤔\n\nസേവനം ഉപയോഗിക്കാനാണോ, അതോ ബിസ്മാപ്പിയയോടൊപ്പം ബിസിനസ് അവസരം എടുത്ത് വരുമാനം ഉണ്ടാക്കാനാണോ? 💼\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : clang==='hi' ? `🙏 हिन्दी चुनने के लिए धन्यवाद! Excellent choice! 👏\n\nआपको क्या चाहिए, अपने शब्दों में बताइए या नीचे दिए बटनों को दबाइए — मैं सही विकल्प खोजने में आपकी मदद करूँगा। 🤝\n\nBizmapia में आप क्या खोज रहे हैं, चुनिए? 🤔\n\nसेवा इस्तेमाल करनी है, या Bizmapia के साथ बिज़नेस अवसर लेकर कमाई करनी है? 💼\n\n👇 नीचे एक पर क्लिक करें:` : `🙏 Thank you for selecting English! Excellent choice! 👏\n\nTell me what you need in your own words, or tap one of the buttons below — I will help you find the right option. 🤝\n\nWhat are you looking for in Bizmapia? 🤔\n\nDo you want to use a service, or earn income by taking a business opportunity with Bizmapia? 💼\n\n👇 Tap one below:`;
-      // V275: 2 buttons after language - easier than typing. Business Opportunity + Use Other Services.
-      const q2 = q + (clang==='ml' ? `\n\n👇 *താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:*` : clang==='hi' ? `\n\n👇 *नीचे एक पर क्लिक करें:*` : `\n\n👇 *Tap one below:*`);
-      const bizTitle = clang==='ml' ? 'ബിസിനസ്സ് അവസരം' : clang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity';
-      const svcTitle = clang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : clang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
-      if(isFranchiseePhoneId(incomingPhoneId)){ try{ await sendFranchiseeServicesMenu(uid, clang, incomingPhoneId); }catch(e){ await sendWithDelay(textMessage(uid, q2, incomingPhoneId)); } } else { try{ await sendWithDelay(interactiveButton(uid, q2, [{id:'AI_BUSINESS',title:bizTitle},{id:'AI_SERVICES',title:svcTitle}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, q2 + (clang==='ml' ? `\n\n👉 ടൈപ്പ് ചെയ്യൂ: Business അല്ലെങ്കിൽ Service` : clang==='hi' ? `\n\n👉 टाइप करें: Business या Service` : `\n\n👉 Type: Business or Service`), incomingPhoneId)); } }
-      await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','Lang',HELP_ADMIN,'Lang',''],false); // V364.225: was 'V275...' which the V202 banned-log filter dropped
+      // V364.229 P2 + P5: after language -> Company=Company Video (Franchise_Funnel), Franchisee=Taxi (Ride_Hailing). Set home sheet now.
+      if(isFranchiseePhoneId(incomingPhoneId)){
+        await setState(uid,{lang:clang, lastStep:'Taxi - Driver/Customer Choice', phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), sheetChoice:'Ride_Hailing', lead:{...(state.lead||{}), intent:'service_taxi'}});
+        const _rideTxt=franchiseeRideAfterLang229(clang); langGuard229(clang,_rideTxt,'franchiseeRide');
+        try{ await sendWithDelay(interactiveButton(uid,_rideTxt,[{id:'SVC_CUSTOMER',title: clang==='ml'?'🧍 കസ്റ്റമർ':clang==='hi'?'🧍 Customer':'🧍 Customer'},{id:'SVC_DRIVER',title: clang==='ml'?'🚗 ഡ്രൈവർ':clang==='hi'?'🚗 Driver':'🚗 Driver'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_rideTxt, incomingPhoneId)); }
+      } else {
+        await setState(uid,{lang:clang, lastStep:'V270 - Business Video Sent', phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), sheetChoice:'Franchise_Funnel', lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}});
+        const _vidTxt=companyVideoAfterLang229(clang); langGuard229(clang,_vidTxt,'companyVideo');
+        try{ await sendWithDelay(singleCta(uid,_vidTxt,{title:'🎥 See Video', url:getCompanyVideoUrl(clang)}, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_vidTxt, incomingPhoneId)); }
+      }
+await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','Lang',HELP_ADMIN,'Lang',''],false); // V364.225: was 'V275...' which the V202 banned-log filter dropped
       return;
     }
     if(!btnId && msg.type==='text' && txt && state.lang){
@@ -5685,7 +5761,7 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
         const sl = state.lang;
         // V266: User already gave requirement -> SHOW EXACT OPTIONS immediately. Do NOT ask district / job now. District comes AFTER they pick level.
         // V270 BUSINESS-ONLY: 3A now = Video only, NO capacity buttons, NO services, NO More services. 3B after 3 min = capacity reminder.
-        const sortMsg = sl==='ml' ? `👍 മനസ്സിലായി! ബിസിനസ് അവസരമാണ് വേണ്ടത്. 🙏\n\n🎥 വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.\n\n1. 📋 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം എന്തൊക്കെ സേവനങ്ങളാണ് നൽകുന്നത്.\n2. 🏢 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം ഏത് കമ്പനിയുടേതാണ്.\n\n💡 തുടങ്ങിയ വിവരങ്ങൾ മനസ്സിലാക്കൂ\n\n👇 വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:\n\nവീഡിയോ കണ്ട ശേഷം മറക്കാതെ "കണ്ടു" എന്ന് റിപ്ലൈ ചെയ്യൂ. ✅\n\nഅതിന് ശേഷം Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳` : sl==='hi' ? `👍 समझ गई! बिज़नेस अवसर चाहिए। 🙏\n\n🎥 *वीडियो देखें, कंपनी को समझें।*\n\nकंपनी क्या *उम्मीद* करती है, अवसर के लिए *Terms & Conditions* क्या हैं — _सब इसमें है।_\n\n👇 *वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:*\n\nवीडियो देखने के बाद रिप्लाई करें।\n\nउसके बाद *Bizmapia से सही अवसर* चुनने में मैं मदद करूंगी। 🤝 ⏳` : `👍 Got it! You want Business Opportunity. 🙏\n\n🎥 *Watch the video, understand the company.*\n\nWhat the company *expects*, what are the *Terms & Conditions* to apply — _everything is in it._\n\n👇 *Click the button below to see video right now - See Video:*\n\nSee the video right now and reply after seeing it.\n\nAfter that I will help you choose the *right opportunity from Bizmapia.* 🤝 ⏳`;
+        const sortMsg = sl==='ml' ? `👍 മനസ്സിലായി! ബിസിനസ് അവസരമാണ് വേണ്ടത്. 🙏\n\n🎥 വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.\n\n📋 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം എന്തൊക്കെ സേവനങ്ങളാണ് നൽകുന്നത്.\n🏢 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം ഏത് കമ്പനിയുടേതാണ്.\n\n💡 തുടങ്ങിയ വിവരങ്ങൾ മനസ്സിലാക്കൂ\n\n👇 വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:\n\nവീഡിയോ കണ്ട ശേഷം മറക്കാതെ "കണ്ടു" എന്ന് റിപ്ലൈ ചെയ്യൂ. ✅\n\nഅതിന് ശേഷം Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳` : sl==='hi' ? `👍 समझ गई! बिज़नेस अवसर चाहिए। 🙏\n\n🎥 *वीडियो देखें, कंपनी को समझें।*\n\nकंपनी क्या *उम्मीद* करती है, अवसर के लिए *Terms & Conditions* क्या हैं — _सब इसमें है।_\n\n👇 *वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:*\n\nवीडियो देखने के बाद रिप्लाई करें।\n\nउसके बाद *Bizmapia से सही अवसर* चुनने में मैं मदद करूंगी। 🤝 ⏳` : `👍 Got it! You want Business Opportunity. 🙏\n\n🎥 *Watch the video, understand the company.*\n\nWhat the company *expects*, what are the *Terms & Conditions* to apply — _everything is in it._\n\n👇 *Click the button below to see video right now - See Video:*\n\nSee the video right now and reply after seeing it.\n\nAfter that I will help you choose the *right opportunity from Bizmapia.* 🤝 ⏳`;
         // V364.174 P4: duplicate Business Opportunity while video already sent -> resend SAME video once, NO new timer, NO restart.
         if(state.lastStep==='V270 - Business Video Sent'){ await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId)); return; }
         await setState(uid,{...state, lastStep:'V270 - Business Video Sent', aiMode:true, noReminder:false, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}}); // V364.197 Hunk 4: new Business enquiry clears noReminder
@@ -6020,7 +6096,7 @@ You have seen in first video about our Company and now you are going to see abou
         }
         return;
       }
-      const sortMsg = sl==='ml' ? `👍 മനസ്സിലായി! ബിസിനസ് അവസരമാണ് വേണ്ടത്. 🙏\n\n🎥 വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.\n\n1. 📋 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം എന്തൊക്കെ സേവനങ്ങളാണ് നൽകുന്നത്.\n2. 🏢 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം ഏത് കമ്പനിയുടേതാണ്.\n\n💡 തുടങ്ങിയ വിവരങ്ങൾ മനസ്സിലാക്കൂ\n\n👇 വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:\n\nവീഡിയോ കണ്ട ശേഷം മറക്കാതെ "കണ്ടു" എന്ന് റിപ്ലൈ ചെയ്യൂ. ✅\n\nഅതിന് ശേഷം Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳` : sl==='hi' ? `👍 समझ गई! बिज़नेस अवसर चाहिए। 🙏\n\n🎥 *वीडियो देखें, कंपनी को समझें।*\n\nकंपनी क्या *उम्मीद* करती है, अवसर के लिए *Terms & Conditions* क्या हैं — _सब इसमें है।_\n\n👇 *इस अवसर का वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:*\n\nवीडियो देखने के बाद रिप्लाई करें।\n\nउसके बाद *Bizmapia से सही अवसर* चुनने में मैं मदद करूंगी। 🤝 ⏳` : `👍 Got it! You want Business Opportunity. 🙏\n\n🎥 *Watch the video, understand the company.*\n\nWhat the company *expects*, what are the *Terms & Conditions* to apply — _everything is in it._\n\n👇 *Click the button below to see video right now - See Video:*\n\nSee the video right now and reply after seeing it.\n\nAfter that I will help you choose the *right opportunity from Bizmapia.* 🤝 ⏳`;
+      const sortMsg = sl==='ml' ? `👍 മനസ്സിലായി! ബിസിനസ് അവസരമാണ് വേണ്ടത്. 🙏\n\n🎥 വീഡിയോ കാണൂ, കമ്പനിയെ കുറിച്ച് മനസ്സിലാക്കൂ.\n\n📋 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം എന്തൊക്കെ സേവനങ്ങളാണ് നൽകുന്നത്.\n🏢 ബിസ്മാപ്പിയ എന്ന പ്ലാറ്റ്ഫോം ഏത് കമ്പനിയുടേതാണ്.\n\n💡 തുടങ്ങിയ വിവരങ്ങൾ മനസ്സിലാക്കൂ\n\n👇 വീഡിയോ ഇപ്പോൾ തന്നെ കാണാൻ താഴെയുള്ള See Video ബട്ടൺ ക്ലിക്ക് ചെയ്യൂ:\n\nവീഡിയോ കണ്ട ശേഷം മറക്കാതെ "കണ്ടു" എന്ന് റിപ്ലൈ ചെയ്യൂ. ✅\n\nഅതിന് ശേഷം Bizmapia-യിൽ നിന്ന് നിങ്ങൾക്ക് ശരിയായ അവസരം തിരഞ്ഞെടുക്കാൻ ഞാൻ സഹായിക്കാം. 🤝 ⏳` : sl==='hi' ? `👍 समझ गई! बिज़नेस अवसर चाहिए। 🙏\n\n🎥 *वीडियो देखें, कंपनी को समझें।*\n\nकंपनी क्या *उम्मीद* करती है, अवसर के लिए *Terms & Conditions* क्या हैं — _सब इसमें है।_\n\n👇 *इस अवसर का वीडियो अभी देखने के लिए नीचे See Video बटन पर क्लिक करें:*\n\nवीडियो देखने के बाद रिप्लाई करें।\n\nउसके बाद *Bizmapia से सही अवसर* चुनने में मैं मदद करूंगी। 🤝 ⏳` : `👍 Got it! You want Business Opportunity. 🙏\n\n🎥 *Watch the video, understand the company.*\n\nWhat the company *expects*, what are the *Terms & Conditions* to apply — _everything is in it._\n\n👇 *Click the button below to see video right now - See Video:*\n\nSee the video right now and reply after seeing it.\n\nAfter that I will help you choose the *right opportunity from Bizmapia.* 🤝 ⏳`;
         // V364.174 P4: duplicate Business Opportunity while video already sent -> resend SAME video once, NO new timer, NO restart.
         if(state.lastStep==='V270 - Business Video Sent'){ await sendWithDelay(singleCta(uid, sortMsg, {title: '🎥 See Video', url: getCompanyVideoUrl(sl)}, incomingPhoneId)); return; }
       await setState(uid,{...state, lastStep:'V270 - Business Video Sent', aiMode:true, noReminder:false, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}}); // V364.197 Hunk 4: new Business enquiry clears noReminder
@@ -6074,13 +6150,7 @@ You have seen in first video about our Company and now you are going to see abou
     // V262 FIX: Cannot use isFreeText here - it is defined LATER. Compute inline instead.
     const isFreeTextForLangCheck = !!txt && !btnId && msg.type==='text';
     if(isFreeTextForLangCheck && !state.lang){
-      const lcText = `Welcome to Bizmapia! 🙏
-
-Hi, I am Maya here to chat with you! 👋
-
-You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
-
-👇 To continue, please tap your language below:`;
+      const lcText = firstMessage229(incomingPhoneId);
       try{ await sendWithDelay(interactiveButton(uid, lcText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, lcText, incomingPhoneId)); }
       await setState(uid,{...state, lastStep:'V261 - Language Confirm Sent', phoneId: incomingPhoneId});
       return;
@@ -6420,13 +6490,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       const L=T.en;
       const msgType = msg.type||'text';
       const rawInput = txt || msgType;
-      await sendWithDelay(interactiveButton(uid, `Welcome to Bizmapia! 🙏
-
-Hi, I am Maya here to chat with you! 👋
-
-You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
-
-👇 To continue, please tap your language below:`, [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId));
       await setState(uid,{first:true, lastStep:'First Message', lang:null, phoneId: incomingPhoneId});
       clearReminders(uid);
       scheduleReminder(uid,'noLang:'+Date.now(),'en',1*60*60*1000, incomingPhoneId);
@@ -6440,13 +6504,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
       const L=T.en;
       clearReminders(uid);
       await setState(uid,{first:true, lastStep:'HI - Reset', lang:null, phoneId: incomingPhoneId});
-      await sendWithDelay(interactiveButton(uid, `Welcome to Bizmapia! 🙏
-
-Hi, I am Maya here to chat with you! 👋
-
-You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
-
-👇 To continue, please tap your language below:`, [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId));
+      await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId));
       await saveToSheet('System_Logs', [nowIso, uid, 'none', 'Hi Received '+incomingPhoneId, 'Welcome Reset', 'Clicked', HELP_ADMIN, 'HI', ''], true);
       scheduleReminder(uid,'noLang:'+Date.now(),'en',1*60*60*1000, incomingPhoneId);
       scheduleReminder(uid,'noLang2:'+Date.now(),'en',12*60*60*1000, incomingPhoneId);
@@ -6537,7 +6595,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
     if(btnId==='COMPANY_SKIP'){
       // V364.102: SKIP is NOT watching - never say 'thanks for watching'. Reply = what he did: skipped, no problem. Then same Q1.
       state.lastStep='Company Video - Skipped'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      try{ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,lang,'Business Opportunity '+incomingPhoneId,'Company Video - Skipped','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.228: COMPANY_SKIP had no write
+      try{ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,lang,'Business Opportunity '+incomingPhoneId,'Company Video - Skipped','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.227: COMPANY_SKIP had no write
       const _q1s = q1KnowText(lang); const _firstS = lang==='ml' ? '✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏' : lang==='hi' ? '✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏' : '✅ Thanks for watching Company video! 🙏'; const _skipFirst = lang==='ml' ? '👍 വീഡിയോ skip ചെയ്തു, കുഴപ്പമില്ല! 🙏' : lang==='hi' ? '👍 वीडियो skip किया, कोई बात नहीं! 🙏' : '👍 Video skipped, no problem! 🙏';
       await sendWithDelay(interactiveButton(uid, _q1s.replace(_firstS, _skipFirst), lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
       return;
@@ -6545,7 +6603,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
     if(btnId==='COMPANY_KNOW'){
       // V364.102: KNOW = already knows Bizmapia, did NOT watch now - never say 'thanks for watching'. Reply = what he said: already knows.
       state.lastStep='Company Video - Skipped - I Know Bizmapia'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      try{ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,lang,'Business Opportunity '+incomingPhoneId,'Company Video - Skipped - I Know Bizmapia','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.228: COMPANY_KNOW had no write
+      try{ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,lang,'Business Opportunity '+incomingPhoneId,'Company Video - Skipped - I Know Bizmapia','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.227: COMPANY_KNOW had no write
       const _q1k = q1KnowText(lang); const _firstK = lang==='ml' ? '✅ കമ്പനി വീഡിയോ കണ്ടതിന് നന്ദി! 🙏' : lang==='hi' ? '✅ कंपनी वीडियो देखने के लिए धन्यवाद! 🙏' : '✅ Thanks for watching Company video! 🙏'; const _knowFirst = lang==='ml' ? '✅ Bizmapia അറിയാം എന്ന് മനസ്സിലായി! 🙏' : lang==='hi' ? '✅ Bizmapia जानते हैं — समझ गया! 🙏' : '✅ Got it — you already know Bizmapia! 🙏';
       await sendWithDelay(interactiveButton(uid, _q1k.replace(_firstK, _knowFirst), lang==='ml' ? [{id:'Q1_BIZ',title:'🏢 ബിസിനസ്സിനൊപ്പം'},{id:'Q1_NEW',title:'🚀 പുതുതായി തുടങ്ങാം'},{id:'Q1_JUST',title:'👀 വെറുതെ അന്വേഷണം'}] : lang==='hi' ? [{id:'Q1_BIZ',title:'🏢 Business kar raha'},{id:'Q1_NEW',title:'🚀 Naya shuru karna'},{id:'Q1_JUST',title:'👀 Bas enquiry'}] : [{id:'Q1_BIZ',title:'🏢 Running Business'},{id:'Q1_NEW',title:'🚀 Start New'},{id:'Q1_JUST',title:'👀 Just Enquiry'}], incomingPhoneId));
       return;
@@ -6587,7 +6645,7 @@ You are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱
     if(btnId==='Q1_JUST'){
       // V364.85 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
       state.lastStep='Services Only - Just Enquiry'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
-      try{ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,lang,'Business Opportunity '+incomingPhoneId,'Q1 - Just Enquiry','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.228: Q1_JUST had no write
+      try{ await saveToSheet('Franchise_Funnel',[getISTTime(),uid,lang,'Business Opportunity '+incomingPhoneId,'Q1 - Just Enquiry','Clicked',HELP_MARKETING,'Q1',''],true); }catch(e){} // V364.227: Q1_JUST had no write
       const justHead = lang==='ml' ? `👍 നന്ദി! 😊\n\n**ഞങ്ങളുടെ സേവനങ്ങൾ**\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:` : lang==='hi' ? `👍 धन्यवाद! 😊\n\n**हमारी सेवाएँ**\n\n👇 एक चुनें:` : `👍 Thank you! 😊\n\n**Our Services**\n\n👇 Select one:`;
       await sendWithDelay(interactiveButton(uid, justHead, [{id:'SVC_RIDE',title: lang==='ml' ? '🚖 ടാക്സി' : lang==='hi' ? '🚖 टैक्सी' : '🚖 Taxi'},{id:'SVC_BIZDIR',title: lang==='ml' ? '🏪 ബിസിനസ്സ് തിരയലുകൾ' : lang==='hi' ? '🏪 बिज़नेस खोज' : '🏪 Business Searches'},{id:'SVC_DELIVERY',title: lang==='ml' ? '🛵 ഓൺലൈൻ ഡെലിവറി' : lang==='hi' ? '🛵 ऑनलाइन डिलीवरी' : '🛵 Online Delivery'}], incomingPhoneId));
       const justHead2 = lang==='ml' ? `👇 അല്ലെങ്കിൽ ഇതിൽ ഒന്ന്:` : lang==='hi' ? `👇 या इनमें से एक:` : `👇 Or one of these:`;
@@ -6760,7 +6818,7 @@ Let's check Business Center details.
       const okMsg = lang==='ml' ? `👍 മനസ്സിലായി! 1 മണിക്കൂറിന് ശേഷം ഞാൻ ഓർമ്മിപ്പിക്കാം. 😊` : lang==='hi' ? `👍 समझ गई! 1 घंटे बाद मैं याद दिलाऊँगी। 😊` : `👍 Got it! I will remind you after 1 hour. 😊`;
       await sendWithDelay(textMessage(uid, okMsg, incomingPhoneId));
       // V284 GENERIC: if stuck on Video -> video 1h reminder, else generic 1h reminder that resends the stuck step
-      if((state.lastStep||'').includes('Video') || (state.lastStep||'').includes('Opportunity')){ scheduleReminder(uid, 'install:OPP_1HOUR_' + (state.sub||'OPP_CENTER') + ':1', lang, 60*60*1000, incomingPhoneId); } else { scheduleReminder(uid, 'install:GEN_1HOUR:1', lang, 60*60*1000, incomingPhoneId); }
+      if((state.lastStep||'').includes('Video') || (state.lastStep||'').includes('Opportunity')){ scheduleReminder(uid, 'install:OPP_1HOUR_' + (state.sub||'OPP_CENTER') + ':1', lang, 24*60*60*1000, incomingPhoneId); } else { scheduleReminder(uid, 'install:GEN_1HOUR:1', lang, 24*60*60*1000, incomingPhoneId); } // V364.229 OPP/GEN 1HOUR slots = 24H
       return;
     }
     if(btnId==='BUSY_NO'){
@@ -7984,7 +8042,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.166', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.228', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.227', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8270,7 +8328,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.228 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.228-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.227 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.227-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
