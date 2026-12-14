@@ -1,4 +1,4 @@
-// Server V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
+// Server V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
 // V364.234 - Built from V364.232 - INBOX WITHOUT KEY: /team-inbox, /team-inbox-data, /team-inbox/reply, /team-inbox/pause, /team-inbox/template-reminder all work with NO ?key= in URL, per owner request. WARNING: anyone with the inbox URL can now read chats and send replies - do NOT share the link publicly. All OTHER admin routes (wipe/export/fire/clear/sheet-data) stay fail-closed behind ADMIN_KEY. Inbox-complete fix from 232 kept. Do NOT deploy 229/230/231/232.
 // V364.234 - Built from V364.231 - INBOX-COMPLETE: user message (text/tap/voice) saved at TOP of webhook handler before any branch, so no user message can vanish; duplicate later push removed; restore dedupe key adds botPhoneId. Maya replies + reminders + team replies already saved. Old missing taps cannot be recovered (WhatsApp never resends them). Do NOT deploy 229/230/231.
@@ -323,9 +323,9 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.234 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.234 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.234 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.236 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.236 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.236 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -2379,12 +2379,11 @@ function realDialerCta(to, bodyText, phoneFull, phoneId){
   return { messaging_product:'whatsapp', to, type:'interactive', interactive:{ type:'button', body:{text:String(bodyText).substring(0,1024)}, action:{ buttons:[{type:'reply', reply:{id:'CALL_NOW', title:callNowTitle230(bodyText||'')}}] } }, _phoneId: phoneId };
 }
 async function sendDialer(to, bodyText, phoneFull, phoneId){
-  // V357: try native phone_number button first. If Meta rejects it, fallback = contacts message (tappable number) - never tel: cta_url.
-  try{ return await sendWithDelay(realDialerCta(to, bodyText, phoneFull, phoneId)); }
-  catch(e){ console.log('V357 dialer fallback - phone_number button rejected', e.message);
+  // V364.236: contacts card FIRST - the only honest tap-to-call. Old code sent realDialerCta (a CALL_NOW reply button promising 'dialer will open') -> tapping it fired the CALL handler ('team will NEVER call you') = contradictory loop. Contacts card = user taps it and THEY call the team. Team never calls them.
+  try{
     const clean = String(phoneFull).replace(/[^0-9]/g,''); const full = clean.startsWith('91') ? '+'+clean : '+91'+clean;
-    try{ return await sendWithDelay({ messaging_product:'whatsapp', to, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:full, type:'WORK'}]}], _phoneId: phoneId }); }catch(e2){ return await sendWithDelay(textMessage(to, String(bodyText), phoneId)); }
-  }
+    return await sendWithDelay({ messaging_product:'whatsapp', to, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:full, type:'WORK'}]}], _phoneId: phoneId });
+  }catch(e){ console.log('V364.236 sendDialer contacts fail', e.message); return await sendWithDelay(textMessage(to, String(bodyText), phoneId)); }
 }
 // V364.114 CALL NOW = dialer, no delay. Company bot -> 8590175977. Franchisee bot -> franchisee's own number.
 function getCallNowNumber(phoneId){
@@ -4758,7 +4757,7 @@ app.post('/webhook', async(req,res)=>{
         const _saved47 = state.resumeFromStep || state.lastStep || '';
         const _friendly47 = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_saved47) : _saved47);
         const _lang47 = state.lang || 'en';
-        await setState(uid,{...state, lastStep:_saved47 || 'Business Opportunity - Resume', resumeFromStep:'', phoneId: incomingPhoneId});
+        await setState(uid,{...state, lastStep:_saved47 || 'Business Opportunity - Resume', resumeFromStep:'', phoneId: incomingPhoneId, firedGate:'ALLOWED', stopped:false}); // V364.236: returning via Continue must clear STOPPED, else fired gate silences the very next message.
         // Resend SAME option for that step: Company Video -> See Video, Opportunity/Capacity -> capacity question, else Business/Service choice
         if(/Company Video|Business Video/i.test(_saved47)){
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n🎥 Company Video - please watch it, then reply "Seen".', incomingPhoneId));
@@ -4770,7 +4769,7 @@ app.post('/webhook', async(req,res)=>{
         return;
       }
       if(btnId==='RESUME_NEW'){
-        await setState(uid,{first:true, lastStep:'First Message', lang:null, phoneId: incomingPhoneId, intent:'', sub:'', resumeFromStep:'', firedGate: state.firedGate||''});
+        await setState(uid,{first:true, lastStep:'First Message', lang:null, phoneId: incomingPhoneId, intent:'', sub:'', resumeFromStep:'', firedGate:'ALLOWED', stopped:false}); // V364.236: returning via New Chat must clear STOPPED (old code kept firedGate -> next message silenced).
         await sendWithDelay(interactiveButton(uid, `🙏 Welcome back! 👋\n\nWelcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱\n\n👇 To continue, please tap your language below:`, [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId));
         return;
       }
@@ -4987,7 +4986,7 @@ app.post('/webhook', async(req,res)=>{
         const _saved47 = state.resumeFromStep || state.lastStep || '';
         const _friendly47 = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_saved47) : _saved47);
         const _lang47 = state.lang || 'en';
-        await setState(uid,{...state, lastStep:_saved47 || 'Business Opportunity - Resume', resumeFromStep:'', phoneId: incomingPhoneId});
+        await setState(uid,{...state, lastStep:_saved47 || 'Business Opportunity - Resume', resumeFromStep:'', phoneId: incomingPhoneId, firedGate:'ALLOWED', stopped:false}); // V364.236: returning via Continue must clear STOPPED, else fired gate silences the very next message.
         // Resend SAME option for that step: Company Video -> See Video, Opportunity/Capacity -> capacity question, else Business/Service choice
         if(/Company Video|Business Video/i.test(_saved47)){
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n🎥 Company Video - please watch it, then reply "Seen".', incomingPhoneId));
@@ -4999,7 +4998,7 @@ app.post('/webhook', async(req,res)=>{
         return;
       }
       if(btnId==='RESUME_NEW'){
-        await setState(uid,{first:true, lastStep:'First Message', lang:null, phoneId: incomingPhoneId, intent:'', sub:'', resumeFromStep:'', firedGate: state.firedGate||''});
+        await setState(uid,{first:true, lastStep:'First Message', lang:null, phoneId: incomingPhoneId, intent:'', sub:'', resumeFromStep:'', firedGate:'ALLOWED', stopped:false}); // V364.236: returning via New Chat must clear STOPPED (old code kept firedGate -> next message silenced).
         await sendWithDelay(interactiveButton(uid, `🙏 Welcome back! 👋\n\nWelcome to Bizmapia! 🙏\n\nHi, I am Maya here to chat with you! 👋\n\nYou are 🇮🇳 India's Largest Online Platform - First time 4-in-1 App 📱\n\n👇 To continue, please tap your language below:`, [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId));
         return;
       }
@@ -5485,7 +5484,8 @@ app.post('/webhook', async(req,res)=>{
         : `🙏 Please note clearly -\n\n**Our team never calls you.**\n\nIf you want to know about this opportunity, **you need to dial to the given number between 11 AM to 3 PM, Mon - Sat.**\n\nWhile calling, you must specify:\n1. What opportunity you enquired about in this chat\n2. What is your doubt\n\n**Team never calls anyone who has not paid registration fee.**`;
       { try{ const _disp230 = formatCallNumber230(incomingPhoneId); _callMsg += (state.lang==='ml' ? `\n\n📞 വിളിക്കേണ്ട നമ്പർ: ${_disp230}` : state.lang==='hi' ? `\n\n📞 कॉल करने के लिए नंबर: ${_disp230}` : `\n\n📞 Number to call: ${_disp230}`); }catch(e){ console.log('V364.234 CALL_NOW number append fail', e.message); } }
       await sendWithDelay(textMessage(uid, _callMsg, incomingPhoneId));
-      // DO NOT sendDialer. DO NOT send contacts. DO NOT say team will call. Return.
+      // V364.236: rule message + REAL tappable contact card. Old comment said never send contacts - but a contacts card is the only honest tap-to-call: the user taps it and THEY call the team. Team still never calls them. No fake CALL_NOW dialer button.
+      try{ const _cNum = String(formatCallNumber230(incomingPhoneId)||'').replace(/[^0-9]/g,''); const _cFull = _cNum.startsWith('91') ? '+'+_cNum : '+91'+_cNum; await sendWithDelay({ messaging_product:'whatsapp', to: uid, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:_cFull, type:'WORK'}]}], _phoneId: incomingPhoneId }); }catch(e){ console.log('V364.236 CALL_NOW contacts fail', e.message); }
       return;
     }
         try{ state.lastReplyAt = Date.now(); }catch(_){}
@@ -5837,7 +5837,9 @@ await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneI
       }
     }
     // V266: OPP level taps -> confirm level + ask district NOW (district is relevant AFTER level pick, not before)
-    if(btnId==='CAP_2L_5L') btnId='OPP_CORP'; // V364.171 FIX B: capacity 2L-5L tap = OPP_CORP pick, bridge line below.
+    if(btnId==='CAP_2L_5L') btnId='OPP_CORP';
+    if(btnId==='CAP_30K_1L') btnId='OPP_CENTER'; // V364.236: 30K-1L tap was sent but never handled -> silence. Now = Business Center pick.
+    if(btnId==='CAP_5L_15L') btnId='OPP_DISTRICT'; // V364.236: 5L-15L tap was sent but never handled -> silence. Now = District pick. // V364.171 FIX B: capacity 2L-5L tap = OPP_CORP pick, bridge line below.
     if(btnId && btnId.startsWith('OPP_')){
       const sl3 = state.lang || 'ml';
       const lvlMap={OPP_CENTER:'Business Center - 1 Lakh - Token Rs.100', OPP_CORP:'Corporation / Municipal - 4 - 5 Lakh - Token Rs.150', OPP_DISTRICT:'District Franchise - 10 - 15 Lakh - Token Rs.250'};
@@ -6189,6 +6191,15 @@ You have seen in first video about our Company and now you are going to see abou
       }
     }
 
+    // ===== V364.236 NEED-TIME TOP GUARD - BEFORE V261 LANGUAGE GATE =====
+    // BUG (Company screenshot): user tapped/typed 'samayam venam' while language not yet confirmed -> V261 gate sent Welcome again.
+    // Need-Time must win over Language Confirm: pause + take-your-time reply, NO Welcome, NO language buttons. Taps + typed text both covered.
+    if(btnId==='AI_NEED_TIME' || btnId==='IDLE_TALK_LATER' || (!btnId && msg.type==='text' && /^(need time|samayam venam|samayam venda|time venam|time chahiye|samay chahiye|time venda|talk later|pinne samsarikkam|samayam edukkam|samayam tharumo|\u0D38\u0D2E\u0D2F\u0D02 \u0D35\u0D47\u0D23\u0D02|\u0938\u092E\u092F \u091A\u093E\u0939\u093F\u090F)$/.test(String(txt||'').toLowerCase().trim()))){
+      const _ntLang = state.lang || (/[\u0D00-\u0D7F]/.test(String(txt||'')) ? 'ml' : (/[\u0900-\u097F]/.test(String(txt||'')) ? 'hi' : 'ml'));
+      try{ clearReminders(uid); await setState(uid,{...state, lang:_ntLang, lastStep:state.lastStep, paused:true, noReminder:true}); }catch(_){}
+      await sendWithDelay(textMessage(uid, _ntLang==='ml' ? `\u0D36\u0D30\u0D3F, \u0D38\u0D2E\u0D2F\u0D02 \u0D0E\u0D1F\u0D41\u0D24\u0D4D\u0D1F\u0D4B\u0D4B\u0D4B. \uD83D\uDE4F\n\n\u0D24\u0D2F\u0D3E\u0D31\u0D3E\u0D15\u0D41\u0D2E\u0D4D\u0D2A\u0D4B\u0D7E reply \u0D1A\u0D46\u0D2F\u0D4D\u0D2F\u0D42, \u0D1E\u0D3E\u0D7B \u0D07\u0D35\u0D3F\u0D1F\u0D46\u0D2F\u0D41\u0D23\u0D4D.` : _ntLang==='hi' ? `Theek hai, samay le lijiye. \uD83D\uDE4F\n\nTaiyaar hone par reply kijiye, main yahin hoon.` : `Okay, take your time. \uD83D\uDE4F\n\nReply when you are ready, I am here.`, incomingPhoneId));
+      return;
+    }
     // ===== V261 FIX V262: LANGUAGE NOT CONFIRMED YET -> CONFIRM FIRST =====
     // V262 FIX: Cannot use isFreeText here - it is defined LATER. Compute inline instead.
     const isFreeTextForLangCheck = !!txt && !btnId && msg.type==='text';
@@ -6561,9 +6572,11 @@ You have seen in first video about our Company and now you are going to see abou
       state.service=btnId; state.lastStep=btnId; state.phoneId=incomingPhoneId; await setState(uid,state);
       clearReminders(uid);
       if(btnId==='SVC_RIDE'){ await sendWithDelay(interactiveButton(uid, L.rideSelected, L.rideButtons, incomingPhoneId)); }
-      else if(btnId==='SVC_BIZDIR'){ state.lastStep='Business searches - Video Sent'; state.phoneId=incomingPhoneId; state.noReminder=false; /* V364.198: new Directory enquiry clears noReminder */ await setState(uid,state); clearReminders(uid); await sendWithDelay(singleCta(uid, L.bizDirSelected, {title:'watch video', url:'https://youtu.be/uiRuxbktLPs?si=WR8cwF-3GUNxjLAM'}, incomingPhoneId)); await sendWithDelay(interactiveButton(uid, L.bizDirSelected, videoWatchYesNoButtons192(lang), incomingPhoneId)); scheduleReminder(uid, 'install:BIZ_SEARCHES:2MIN', lang, 2*60*1000, incomingPhoneId); }
+      else if(btnId==='SVC_BIZDIR' || btnId==='SVC_DIRECTORY'){ /* V364.236: SVC_DIRECTORY (services menu) was swallowed by generic SVC_ block -> silence. Same as BIZDIR. */ state.lastStep='Business searches - Video Sent'; state.phoneId=incomingPhoneId; state.noReminder=false; /* V364.198: new Directory enquiry clears noReminder */ await setState(uid,state); clearReminders(uid); await sendWithDelay(singleCta(uid, L.bizDirSelected, {title:'watch video', url:'https://youtu.be/uiRuxbktLPs?si=WR8cwF-3GUNxjLAM'}, incomingPhoneId)); await sendWithDelay(interactiveButton(uid, L.bizDirSelected, videoWatchYesNoButtons192(lang), incomingPhoneId)); scheduleReminder(uid, 'install:BIZ_SEARCHES:2MIN', lang, 2*60*1000, incomingPhoneId); }
       else if(btnId==='SVC_DELIVERY'){ await sendWithDelay(interactiveButton(uid, L.deliverySelected, L.deliveryButtons, incomingPhoneId)); }
       else if(btnId==='SVC_BOOKING'){ await sendWithDelay(interactiveButton(uid, L.bookingSelected, L.bookingButtons, incomingPhoneId)); }
+      else if(btnId==='SVC_CUSTOMER'){ state.sub='RIDE_BOOK'; state.lastStep='Book a Cab'; state.phoneId=incomingPhoneId; state.noReminder=false; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bookCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE}], incomingPhoneId); await setState(uid,{...state, noReminder:true}); await saveToSheet('Ride_Hailing', [nowIso, uid, lang, 'Ride Hailing '+incomingPhoneId, 'Book a Cab', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:SVC_INSTALL_CONFIRM:5', lang, 5*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_BOOK:1', lang, 1*60*60*1000, incomingPhoneId); return; }
+      else if(btnId==='SVC_DRIVER'){ const _chain236=Date.now(); await setState(uid, {...state, driverFlow:true, drvStep:'VIDEO', drvChainId:_chain236, drvTimedUntil:Date.now()+15*60*1000, sub:'RIDE_ATTACH', finalDone:false, drvTestDate:'', lastStep:'Driver - Video First', phoneId: incomingPhoneId}); await drvSendStep(uid, lang, incomingPhoneId, 'VIDEO'); drvScheduleTimedChain(uid, lang, incomingPhoneId, _chain236); try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,lang,'Ride Hailing '+incomingPhoneId,'Driver Selected - Video Sent','Video sent','Team',state.lastStep,''],true); }catch(e){} return; }
       else       if(btnId==='SVC_OPP'){ 
         // V364.170 FIX 5: already watched - never resend Company Video, go to next step (Q1 / Benefits).
         if(state.companyVideoWatched || state.oppVideoWatched){
@@ -6631,8 +6644,6 @@ You have seen in first video about our Company and now you are going to see abou
       await sendCtaSequence(uid, _link230, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE}], incomingPhoneId);
       return;
     }
-    if(btnId==='SVC_CUSTOMER'){ state.sub='RIDE_BOOK'; state.lastStep='Book a Cab'; state.phoneId=incomingPhoneId; state.noReminder=false; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bookCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE}], incomingPhoneId); await setState(uid,{...state, noReminder:true}); await saveToSheet('Ride_Hailing', [nowIso, uid, lang, 'Ride Hailing '+incomingPhoneId, 'Book a Cab', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:SVC_INSTALL_CONFIRM:5', lang, 5*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_BOOK:1', lang, 1*60*60*1000, incomingPhoneId); return; }
-    if(btnId==='SVC_DRIVER'){ if(!state.lang){ try{ await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid, firstMessage229(incomingPhoneId), incomingPhoneId)); } return; } const _chain235=Date.now(); await setState(uid, {...state, driverFlow:true, drvStep:'VIDEO', drvChainId:_chain235, drvTimedUntil:Date.now()+15*60*1000, sub:'RIDE_ATTACH', finalDone:false, drvTestDate:'', lastStep:'Driver - Video First', phoneId: incomingPhoneId}); await drvSendStep(uid, lang, incomingPhoneId, 'VIDEO'); drvScheduleTimedChain(uid, lang, incomingPhoneId, _chain235); try{ await saveToSheet('Ride_Hailing',[getISTTime(),uid,lang,'Ride Hailing '+incomingPhoneId,'Driver Selected - Video Sent','Video sent','Team',state.lastStep,''],true); }catch(e){} return; }
     if(btnId==='RIDE_BOOK'){ state.sub='RIDE_BOOK'; state.lastStep='Book a Cab'; state.phoneId=incomingPhoneId; state.noReminder=false; /* V364.197 Hunk 4: new service enquiry clears noReminder */ await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bookCab, [{type:'url', title:'Android', url:PLAY_STORE},{type:'url', title:'iOS', url:APP_STORE}], incomingPhoneId); await setState(uid,{...state, noReminder:true}); /* V364.197 Hunk 4: app link with message given -> NO reminders after this. lastStep KEPT. */ /* V364.164: NO Call Now for customers */ await saveToSheet('Ride_Hailing', [nowIso, uid, lang, 'Ride Hailing '+incomingPhoneId, 'Book a Cab', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); scheduleReminder(uid, 'install:SVC_INSTALL_CONFIRM:5', lang, 5*60*1000, incomingPhoneId); scheduleReminder(uid, 'install:RIDE_BOOK:1', lang, 1*60*60*1000, incomingPhoneId); return; } /* V364.164: services stop at 1h final */
     if(btnId==='BIZ_REGISTER'){ state.sub='BIZ_REGISTER'; state.lastStep='Register Business'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizRegister, [{type:'url', title:'Register', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Register Business', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); return; }
     if(btnId==='BIZ_ADS'){ state.sub='BIZ_ADS'; state.lastStep='Start Advertising'; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid); await sendCtaSequence(uid, L.bizAds, [{type:'url', title:'Advertise Now', url:WEBSITE},{type:'phone', title:'Call', phone:HELP_ADMIN_FULL}], incomingPhoneId); await saveToSheet('Business_Directory', [nowIso, uid, lang, 'Business Directory '+incomingPhoneId, 'Start Advertising', 'Clicked - Admin', HELP_ADMIN, state.lastStep, ''], true); return; }
@@ -7249,8 +7260,13 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
     if(btnId==='HUMAN_TALK'||btnId==='TALK_TO_TEAM'||btnId==='CONTACT_TEAM'){
       const isOppV247 = state.service==='SVC_OPP' || (state.sub||'').startsWith('OPP_') || (state.lastStep||'').includes('Pay') || (state.lastStep||'').includes('EMI') || (state.lastStep||'').includes('Ready');
       const dialNumV247 = isOppV247 ? HELP_MARKETING : HELP_ADMIN;
-      await sendWithDelay(realDialerCta(uid, getDialerText(lang, isOppV247), dialNumV247, incomingPhoneId));
-      await saveToSheet('Franchise_Funnel', [getISTTime(), uid, lang, 'Business Opportunity '+incomingPhoneId, 'Talk to Team - Dialer Sent', 'Clicked', dialNumV247, state.lastStep||'', ''], true);
+      // V364.236: NO fake dialer button. Old code sent realDialerCta (a CALL_NOW reply button promising 'dialer will open') -> tapping it fired the CALL handler ('team will NEVER call you') = contradictory loop. Now: same call-rule message as CALL_NOW + a real tappable contacts card so the user CAN call the team. Team still never calls them.
+      const _talkNum = String(dialNumV247||'').replace(/[^0-9]/g,'');
+      const _talkFull = _talkNum.startsWith('91') ? '+'+_talkNum : '+91'+_talkNum;
+      const _talkMsg = lang==='ml' ? `\uD83D\uDE4F \u0D26\u0D2F\u0D35\u0D3E\u0D2F\u0D3F \u0D35\u0D4D\u0D2F\u0D15\u0D4D\u0D24\u0D2E\u0D3E\u0D2F\u0D3F \u0D36\u0D4D\u0D30\u0D26\u0D4D\u0D27\u0D3F\u0D15\u0D4D\u0D15\u0D42 -\n\n**\u0D1E\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D1F\u0D40\u0D02 \u0D28\u0D3F\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D12\u0D30\u0D3F\u0D15\u0D4D\u0D15\u0D41\u0D02 \u0D35\u0D3F\u0D33\u0D3F\u0D32\u0D4D\u0D32.**\n\n\u0D08 \u0D05\u0D35\u0D38\u0D30\u0D24\u0D4D\u0D24\u0D46\u0D15\u0D4D\u0D15\u0D41\u0D31\u0D3F\u0D1A\u0D4D\u0D1A\u0D4D\u0D19\u0D23\u0D02, **\u0D24\u0D3F\u0D19\u0D4D\u0D15\u0D7E\u0D4D \u0D2E\u0D41\u0D24\u0D7D \u0D36\u0D28\u0D3F \u0D35\u0D30\u0D2F, \u0D30\u0D3E\u0D35\u0D3F\u0D32\u0D46 11 \u0D2E\u0D23\u0D3F \u0D2E\u0D41\u0D24\u0D7D \u0D09\u0D1A\u0D4D\u0D1A\u0D2F\u0D15\u0D4D\u0D15\u0D4D \u0D2E\u0D41\u0D2A\u0D4D\u0D15\u0D4D\u0D15\u0D4D \u0D24\u0D3E\u0D34\u0D4D\u0D24\u0D46, \u0D24\u0D3E\u0D34\u0D46\u0D2F\u0D41\u0D33\u0D4D\u0D33 \u0D28\u0D2E\u0D4D\u0D2A\u0D31\u0D3F\u0D7D \u0D28\u0D40\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D24\u0D28\u0D4D\u0D28\u0D46 \u0D35\u0D3F\u0D33\u0D3F\u0D15\u0D4D\u0D15\u0D23\u0D02.**\n\n\u0D35\u0D3F\u0D33\u0D3F\u0D15\u0D4D\u0D15\u0D41\u0D2E\u0D4D\u0D2A\u0D4B\u0D7E, \u0D26\u0D2F\u0D35\u0D3E\u0D2F\u0D3F \u0D2A\u0D31\u0D2F\u0D23\u0D02:\n1. \u0D08 \u0D1A\u0D3E\u0D1F\u0D4D\u0D1F\u0D7D \u0D28\u0D40\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D05\u0D28\u0D4D\u0D35\u0D47\u0D37\u0D3F\u0D1A\u0D4D\u0D1A \u0D05\u0D35\u0D38\u0D30\u0D02 \u0D0F\u0D24\u0D3E\u0D23\u0D4D\n2. \u0D28\u0D3F\u0D19\u0D4D\u0D19\u0D33\u0D46\u0D1F\u0D46 \u0D38\u0D02\u0D36\u0D2F\u0D02 \u0D0E\u0D28\u0D4D\u0D24\u0D3E\u0D23\u0D4D\n\n**\u0D30\u0D1C\u0D3F\u0D38\u0D4D\u0D1F\u0D4D\u0D30\u0D47\u0D37\u0D7B \u0D2B\u0D40 \u0D05\u0D1F\u0D1A\u0D4D\u0D1A\u0D4D\u0D1F\u0D4D\u0D1F\u0D3F\u0D32\u0D4D\u0D32\u0D3E\u0D1F\u0D4D\u0D1F \u0D06\u0D30\u0D46\u0D2F\u0D02 \u0D1F\u0D40\u0D02 \u0D35\u0D3F\u0D33\u0D3F\u0D32\u0D4D\u0D32.**` : lang==='hi' ? `\uD83D\uDE4F \u0915\u0943\u092A\u092F\u093E \u0938\u093E\u092B\u093C \u0924\u094C\u0930 \u092A\u0930 \u0927\u094D\u092F\u093E\u0928 \u0926\u0947\u0902 -\n\n**\u0939\u092E\u093E\u0930\u0940 \u091F\u0940\u092E \u0906\u092A\u0915\u094B \u0915\u092D\u0940 \u0915\u0949\u0932 \u0928\u0939\u0940\u0902 \u0915\u0930\u0947\u0917\u0940\u0964**\n\n\u0907\u0938 \u0905\u0935\u0938\u0930 \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 \u091C\u093E\u0928\u0928\u093E \u0939\u0948 \u0924\u094B, **\u0938\u094B\u092E\u0935\u093E\u0930 \u0938\u0947 \u0936\u0928\u093F\u0935\u093E\u0930, \u0938\u0941\u092C\u0939 11 \u092C\u091C\u0947 \u0938\u0947 \u0926\u094B\u092A\u0939\u0930 3 \u092C\u091C\u0947 \u0924\u0915, \u0928\u0940\u091A\u0947 \u0926\u093F\u090F \u0928\u0902\u092C\u0930 \u092A\u0930 \u0906\u092A\u0915\u094B \u0939\u0940 \u0915\u0949\u0932 \u0915\u0930\u0928\u093E \u0939\u094B\u0917\u093E\u0964**\n\n\u0915\u0949\u0932 \u0915\u0930\u0924\u0947 \u0938\u092E\u092F, \u0915\u0943\u092A\u092F\u093E \u092C\u0924\u093E\u090F\u0902:\n1. \u0907\u0938 \u091A\u0948\u091F \u092E\u0947\u0902 \u0906\u092A\u0928\u0947 \u0915\u093F\u0938 \u0905\u0935\u0938\u0930 \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 \u092A\u0942\u091B\u093E \u0925\u093E\n2. \u0906\u092A\u0915\u093E \u0938\u0902\u0926\u0947\u0939 \u0915\u094D\u092F\u093E \u0939\u0948\n\n**\u091C\u093F\u0938\u0928\u0947 \u0930\u091C\u093F\u0938\u094D\u091F\u094D\u0930\u0947\u0936\u0928 \u092B\u0940\u0938 \u0928\u0939\u0940\u0902 \u0926\u0940 \u0939\u0948, \u0909\u0938\u0947 \u091F\u0940\u092E \u0915\u092D\u0940 \u0915\u0949\u0932 \u0928\u0939\u0940\u0902 \u0915\u0930\u0947\u0917\u0940\u0964**` : `\uD83D\uDE4F Please note clearly -\n\n**Our team never calls you.**\n\nIf you want to know about this opportunity, **you need to dial the number below between 11 AM to 3 PM, Mon - Sat.**\n\nWhile calling, you must specify:\n1. What opportunity you enquired about in this chat\n2. What is your doubt\n\n**Team never calls anyone who has not paid registration fee.**`;
+      await sendWithDelay(textMessage(uid, _talkMsg, incomingPhoneId));
+      try{ await sendWithDelay({ messaging_product:'whatsapp', to: uid, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:_talkFull, type:'WORK'}]}], _phoneId: incomingPhoneId }); }catch(e){}
+      await saveToSheet('Franchise_Funnel', [getISTTime(), uid, lang, 'Business Opportunity '+incomingPhoneId, 'Talk to Team - Call Rule + Contact Sent', 'Clicked', dialNumV247, state.lastStep||'', ''], true);
       return;
     }
     // V318 AUDIT FIX: CALL_DIALER_<num> / DIAL_<num> reply buttons (from call-button builders) had NO handler - tap fell through. Now = open dialer for that number.
@@ -8098,10 +8114,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.234', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.236', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.234', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.236', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8129,13 +8145,13 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.234 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.236 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.234', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.234', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.234', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.234', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.236', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.236', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.236', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.236', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
@@ -8307,7 +8323,7 @@ loadDay(0);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.234', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.236', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
@@ -8333,7 +8349,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.234', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.234';
+const V364_VERSION = 'V364.236';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8355,7 +8371,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.234', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.236', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -8364,7 +8380,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.234', checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.234', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.236', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
