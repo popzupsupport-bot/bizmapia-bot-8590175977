@@ -1,4 +1,4 @@
-// Server V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
+// Server V364.238 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
 // V364.234 - Built from V364.232 - INBOX WITHOUT KEY: /team-inbox, /team-inbox-data, /team-inbox/reply, /team-inbox/pause, /team-inbox/template-reminder all work with NO ?key= in URL, per owner request. WARNING: anyone with the inbox URL can now read chats and send replies - do NOT share the link publicly. All OTHER admin routes (wipe/export/fire/clear/sheet-data) stay fail-closed behind ADMIN_KEY. Inbox-complete fix from 232 kept. Do NOT deploy 229/230/231/232.
 // V364.234 - Built from V364.231 - INBOX-COMPLETE: user message (text/tap/voice) saved at TOP of webhook handler before any branch, so no user message can vanish; duplicate later push removed; restore dedupe key adds botPhoneId. Maya replies + reminders + team replies already saved. Old missing taps cannot be recovered (WhatsApp never resends them). Do NOT deploy 229/230/231.
@@ -323,9 +323,9 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.236 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.236 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.236 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.238 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.238 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.238 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -1147,6 +1147,140 @@ async function callMayaAI(lang, userText, history){
   }catch(e){ console.log('Maya AI fail', e.message); }
   return null;
 }
+// ===== V364.238 - AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT HELPERS =====
+function v364_238_parseJson(out){
+  try{
+    const _m = String(out||'').match(/\{[\s\S]*?\}/);
+    if(!_m) return null;
+    const _o = JSON.parse(_m[0]);
+    if(!_o || !_o.intent) return null;
+    return {intent:String(_o.intent).toUpperCase(), confidence:Number(_o.confidence||0), plain:String(_o.plain||'').slice(0,80), tone:String(_o.tone||'normal').toLowerCase()};
+  }catch(e){ return null; }
+}
+async function v364_238_classifyKeys(userText, lang, lastStep){
+  const _txt = String(userText||'').slice(0,300);
+  if(!_txt.trim()) return null;
+  const _prompt = 'You are a WhatsApp chatbot intent classifier for Bizmapia, a Kerala business platform. The user wrote a message in Malayalam (Malayalam script or Manglish = Malayalam in Latin letters), English, or Hindi. It may have typos, mixed scripts, stray letters, or be a voice-note transcript. The user is on step: "' + String(lastStep||'').slice(0,80) + '".\nClassify into ONE intent key: VIDEO_WATCHED (watched/saw the video: kandu, seen, dekha, parthu), VIDEO_NOT_WATCHED (did not watch: kandilla), NEED_TIME (needs time / think later / call later), STOP (stop messages / leave me alone), CAPACITY_LOW (can invest around 30 thousand to 1 lakh), CAPACITY_MID (2 to 5 lakh), CAPACITY_HIGH (5 to 15 lakh), BUSINESS_OPP (wants business opportunity / franchise / business centre), SERVICE_RIDE (taxi / cab / auto booking), SERVICE_DIRECTORY (business listing / search a shop), SERVICE_DELIVERY (delivery), SERVICE_BOOKING (hotel room / appointment / movie booking), DRIVER (wants to join as driver / attach vehicle), CUSTOMER (wants to book a cab as customer), TALK_TO_TEAM (wants to talk to team / call me), CALL (wants a phone call), UNDERSTOOD (understood / ok / got it), YES, NO, QUESTION (asking a question), HARASSMENT (abuse / bullying / threat / insult), OTHER.\nReply ONLY with JSON, no other text: {"intent":"KEY","confidence":0.0-1.0,"plain":"<what the user meant, in the user\'s own language, max 8 words>","tone":"normal|rude|harassing|threat"}.\nMessage: "' + _txt.replace(/"/g, "'") + '"';
+  try{
+    if(GEMINI_API_KEY){
+      const _url = 'https://generativelanguage.googleapis.com/v1beta/models/' + AI_MODEL + ':generateContent?key=' + GEMINI_API_KEY;
+      const _r = await fetch(_url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:_prompt}]}],generationConfig:{temperature:0,maxOutputTokens:200}})});
+      const _j = await _r.json();
+      const _out = _j && _j.candidates && _j.candidates[0] && _j.candidates[0].content && _j.candidates[0].content.parts ? _j.candidates[0].content.parts.map(function(p){return p.text;}).join('') : '';
+      const _parsed = v364_238_parseJson(_out);
+      if(_parsed) return _parsed;
+    }
+    if(OPENAI_API_KEY){
+      const _r2 = await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OPENAI_API_KEY},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:_prompt}],temperature:0,max_tokens:200})});
+      const _j2 = await _r2.json();
+      const _out2 = (_j2 && _j2.choices && _j2.choices[0] && _j2.choices[0].message) ? _j2.choices[0].message.content : '';
+      const _parsed2 = v364_238_parseJson(_out2);
+      if(_parsed2) return _parsed2;
+    }
+  }catch(e){ console.log('V364.238 classify fail', e.message); }
+  return null;
+}
+function v364_238_keymap(lastStep){
+  const _ls = String(lastStep||'');
+  const _m = {NEED_TIME:'AI_NEED_TIME', CAPACITY_LOW:'CAP_30K_1L', CAPACITY_MID:'CAP_2L_5L', CAPACITY_HIGH:'CAP_5L_15L', BUSINESS_OPP:'AI_BUSINESS', SERVICE_RIDE:'AI_TAXI', SERVICE_DIRECTORY:'AI_SERVICES', SERVICE_DELIVERY:'AI_SERVICES', SERVICE_BOOKING:'AI_SERVICES', DRIVER:'SVC_DRIVER', CUSTOMER:'SVC_CUSTOMER', TALK_TO_TEAM:'AI_TALK', CALL:'CALL_NOW'};
+  if(_ls.includes('Company Video') && !_ls.includes('Opportunity')){ _m.VIDEO_WATCHED='COMPANY_WATCHED'; _m.VIDEO_NOT_WATCHED='COMPANY_NOT_WATCHED'; }
+  else if(/Driver|DRV|Test Trip/.test(_ls)){ _m.VIDEO_WATCHED='DRV_WATCHED'; }
+  else { _m.VIDEO_WATCHED='VIDEO_WATCHED'; }
+  return _m;
+}
+async function v364_238_sendConfirm(uid, state, pendingObj, incomingPhoneId){
+  const _lg = state.lang||'ml';
+  const _plain = String(pendingObj.plain||'').slice(0,80);
+  const _msg = _lg==='ml' ? '🤔 ഞാൻ മനസ്സിലാക്കിയത് ശരിയാണോ എന്ന് ഉറപ്പില്ല.\n\nനിങ്ങൾ ഉദ്ദേശിച്ചത്: “' + _plain + '” എന്നാണോ?' : _lg==='hi' ? '🤔 मुझे यकीन नहीं है कि मैंने सही समझा।\n\nक्या आपका मतलब था: “' + _plain + '”?' : '🤔 I am not sure I understood correctly.\n\nDid you mean: “' + _plain + '”?';
+  const _btns = _lg==='ml' ? [{id:'AI_CONFIRM_YES',title:'✅ അതേ, അതാണ്'},{id:'AI_CONFIRM_NO',title:'❌ അല്ല'}] : _lg==='hi' ? [{id:'AI_CONFIRM_YES',title:'✅ हाँ, यही'},{id:'AI_CONFIRM_NO',title:'❌ नहीं'}] : [{id:'AI_CONFIRM_YES',title:'✅ Yes, that is it'},{id:'AI_CONFIRM_NO',title:'❌ No'}];
+  state.aiConfirmPending = {...pendingObj, at: Date.now()};
+  try{ await setState(uid, {...state, aiConfirmPending: state.aiConfirmPending}); }catch(_){}
+  try{ await sendWithDelay(interactiveButton(uid, _msg, _btns, incomingPhoneId)); }catch(e){ try{ await sendWithDelay(textMessage(uid, _msg, incomingPhoneId)); }catch(_){} }
+  try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.238 AI Confirm '+incomingPhoneId,'AI finding: '+_plain+' -> asked confirm','AI Confirm',HELP_ADMIN,'AI Confirm',''],false); }catch(_){}
+}
+async function v364_238_handleHarass(uid, state, incomingPhoneId){
+  const _lg = state.lang||'ml';
+  try{
+    if(!state.harassWarned){
+      const _w = _lg==='ml' ? '🙏 ദയവായി മര്യാദയോടെ സംസാരിക്കൂ. നിങ്ങളെ സഹായിക്കാനാണ് ഞാൻ ഇവിടെയുള്ളത്. ഇങ്ങനെ തുടർന്നാൽ എനിക്ക് ചാറ്റ് നിർത്തേണ്ടി വരും.' : _lg==='hi' ? '🙏 कृपया शालीनता से बात करें। मैं आपकी मदद के लिए यहाँ हूँ। ऐसे ही जारी रहा तो मुझे चैट रोकनी पड़ेगी।' : '🙏 Please talk respectfully. I am here to help you. If this continues, I will have to stop the chat.';
+      await sendWithDelay(textMessage(uid, _w, incomingPhoneId));
+      state.harassWarned = true; state.repeatTrack = null;
+      await setState(uid, {...state, harassWarned:true, repeatTrack:null});
+      try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.238 Harass Warn '+incomingPhoneId,'Harassment/bullying warned once','Harass',HELP_ADMIN,'Harass Warn',''],false); }catch(_){}
+      return true;
+    }
+    clearReminders(uid); clearIdleNudges(uid);
+    state.lastStep='V364.238 - Fired Harassment'; state.phoneId=incomingPhoneId;
+    await setState(uid, {...state, lastStep:'V364.238 - Fired Harassment', phoneId: incomingPhoneId, firedGate:'STOPPED', harassWarned:true});
+    const _bye = _lg==='ml' ? '🙏 ക്ഷമിക്കണം, മര്യാദയില്ലാത്ത സംസാരം തുടരുന്നതിനാൽ ഈ ചാറ്റ് ഇവിടെ നിർത്തുന്നു. ഇനി മെസ്സേജ് അയക്കില്ല.' : _lg==='hi' ? '🙏 क्षमा करें, अशिष्ट बात जारी रहने के कारण यह चैट यहीं रोक रहा हूँ। अब कोई मैसेज नहीं भेजूँगा।' : '🙏 Sorry, I am stopping this chat because disrespectful talk continued. I will not send more messages.';
+    await sendWithDelay(textMessage(uid, _bye, incomingPhoneId));
+    try{ await autoFireLoser(uid, 'Harassment - Fired'); }catch(_){}
+    try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.238 Harass Fired '+incomingPhoneId,'Harassment/bullying repeated -> FIRED','Harass',HELP_ADMIN,'Harass Fired',''],false); }catch(_){}
+    return true;
+  }catch(e){ console.log('V364.238 harass fail', e.message); return true; }
+}
+async function v364_238_pendingAnswer(uid, state, btnId, txt, incomingPhoneId){
+  const _p = state.aiConfirmPending;
+  if(!_p) return {handled:'NONE', btnId:btnId};
+  if(_p.at && (Date.now()-Number(_p.at) > 10*60*1000)){
+    state.aiConfirmPending=null; try{ await setState(uid,{...state, aiConfirmPending:null}); }catch(_){}
+    return {handled:'FRESH', btnId:btnId};
+  }
+  const _t = String(txt||'').trim().toLowerCase().replace(/[.!?,;:'"\u200c\u200d]+$/g,'').trim();
+  const _yes = btnId==='AI_CONFIRM_YES' || ['അതേ','അതെ','athe','yes','yeah','yep','haan','हाँ','ha','haa','han','correct','ശരിയാണ്','sheriyanu','sariyanu'].includes(_t);
+  const _no = btnId==='AI_CONFIRM_NO' || ['അല്ല','alla','no','nahi','nahin','illa','ഇല്ല','thappu','wrong','not correct'].includes(_t);
+  const _opt = btnId==='AI_CONFIRM_OPTIONS';
+  if(_opt){ state.aiConfirmPending=null; try{ await setState(uid,{...state, aiConfirmPending:null}); }catch(_){} try{ await repeatLastStep(uid, state, state.lang||'ml', incomingPhoneId); }catch(_){} return {handled:'RETURN', btnId:btnId}; }
+  if(_yes){
+    if(_p.action==='STOP'){
+      state.aiConfirmPending=null;
+      await setState(uid,{...state, lastStep:'V364.85 - Stop - Confirm', phoneId: incomingPhoneId, aiConfirmPending:null});
+      await sendWithDelay(interactiveButton(uid, stopConfirmText(state.lang||'ml'), stopConfirmButtons(state.lang||'ml'), incomingPhoneId));
+      return {handled:'RETURN', btnId:btnId};
+    }
+    state.aiConfirmPending=null; try{ await setState(uid,{...state, aiConfirmPending:null}); }catch(_){}
+    return {handled:'APPLY', btnId: _p.btnId||btnId};
+  }
+  if(_no){
+    state.aiConfirmPending=null; try{ await setState(uid,{...state, aiConfirmPending:null}); }catch(_){}
+    const _lg = state.lang||'ml';
+    const _noTxt = _lg==='ml' ? '👍 ശരി, മനസ്സിലായി. 🙏\n\nഒരു വരിയിൽ വീണ്ടും പറയാമോ — എന്താണ് വേണ്ടത്?' : _lg==='hi' ? '👍 ठीक है, समझ गई। 🙏\n\nएक लाइन में फिर से बताइए — आपको क्या चाहिए?' : '👍 OK, got it. 🙏\n\nPlease tell me again in one line — what do you need?';
+    try{ await sendWithDelay(textMessage(uid, _noTxt, incomingPhoneId)); }catch(_){}
+    try{ await repeatLastStep(uid, state, _lg, incomingPhoneId); }catch(_){}
+    return {handled:'RETURN', btnId:btnId};
+  }
+  if(btnId || txt){
+    state.aiConfirmPending=null; try{ await setState(uid,{...state, aiConfirmPending:null}); }catch(_){}
+    return {handled:'FRESH', btnId:btnId};
+  }
+  return {handled:'NONE', btnId:btnId};
+}
+async function v364_238_repeatCheck(uid, state, key, probeText, incomingPhoneId){
+  const _step = state.lastStep||'';
+  const _tr = state.repeatTrack||null;
+  let _count = 1;
+  if(_tr && _tr.key===key && _tr.step===_step && (Date.now()-Number(_tr.lastAt||0) < 15*60*1000)) _count = Number(_tr.count||0)+1;
+  state.repeatTrack = {key:key, count:_count, step:_step, lastAt: Date.now()};
+  try{ await setState(uid, {...state, repeatTrack: state.repeatTrack}); }catch(_){}
+  if(_count < 3) return 'CONTINUE';
+  const _ai = await v364_238_classifyKeys(probeText, state.lang||'ml', _step);
+  if(_ai && (_ai.tone==='harassing' || _ai.tone==='threat' || _ai.intent==='HARASSMENT')){ await v364_238_handleHarass(uid, state, incomingPhoneId); return 'RETURN'; }
+  const _map = v364_238_keymap(_step);
+  if(_ai && _map[_ai.intent] && Number(_ai.confidence||0)>=0.45){
+    await v364_238_sendConfirm(uid, state, {btnId:_map[_ai.intent], plain:(_ai.plain||probeText)}, incomingPhoneId);
+    state.repeatTrack = {key:key, count:0, step:_step, lastAt: Date.now()};
+    try{ await setState(uid, {...state, repeatTrack: state.repeatTrack}); }catch(_){}
+    return 'RETURN';
+  }
+  const _lg = state.lang||'ml';
+  const _clar = _lg==='ml' ? '🤔 ഒരേ മെസ്സേജ് 3 തവണ വന്നു. എന്താണ് വേണ്ടത് എന്ന് ഒരു വരിയിൽ പറയാമോ?' : _lg==='hi' ? '🤔 वही मैसेज 3 बार आया। एक लाइन में बताइए — आपको क्या चाहिए?' : '🤔 Same message came 3 times. Please tell me in one line — what do you need?';
+  try{ await sendWithDelay(textMessage(uid, _clar, incomingPhoneId)); }catch(_){}
+  try{ await repeatLastStep(uid, state, _lg, incomingPhoneId); }catch(_){}
+  state.repeatTrack = {key:key, count:0, step:_step, lastAt: Date.now()};
+  try{ await setState(uid, {...state, repeatTrack: state.repeatTrack}); }catch(_){}
+  return 'RETURN';
+}
+
 
 
 const PLAY_STORE = 'https://play.google.com/store/apps/details?id=com.panditprogrammer.bizmapia&pcampaignid=web_share';
@@ -4563,7 +4697,8 @@ app.post('/webhook', async(req,res)=>{
       if(/^(need time|samayam venam|samayam venda|time venam|time chahiye|samay chahiye|time venda|talk later|pinne samsarikkam|സമയം വേണം|സമയം തരുമോ|സമയമെടുക്കാം|समय चाहिए|समय चाहिये|थोड़ा समय चाहिए)$/.test(clean)
         || clean.includes('samayam venam') || clean.includes('need time') || clean.includes('സമയം വേണം') || clean.includes('समय चाहिए')) return 'AI_NEED_TIME';
       // 4. KANDU - video watched, only when lastStep is a Video step. V364.203: Malayalam script too.
-      if(/Video/.test(ls) && /^(kandu|kande|kandittu|kandallo|seen|watched|dekha|dekh liya|kandu ketto|കണ്ടു|കണ്ടു കേട്ടോ)$/.test(clean)) return 'VIDEO_WATCHED';
+      if(!/kandilla|കണ്ടില്ല|കണ്ടിട്ടില്ല|kandittilla/.test(clean) && /(kandu|kandhu|kande|kandittu|kandallo|കണ്ടു)/.test(clean)) return 'VIDEO_WATCHED'; // V364.237: kandu-family = watched in ANY step. Was anchored ^(kandu)$ + required /Video/ in lastStep, so 'സ് kandu' (stray prefix) and kandu on Benefits step (no 'Video' in step name) both fell through -> bot re-sent Benefits forever. Negations (kandilla / കണ്ടില്ല) still excluded.
+      if(/Video/.test(ls) && !/not seen|not watched|nahi dekha|unseen/.test(clean) && /(seen|watched|dekha|dekh liya)/.test(clean)) return 'VIDEO_WATCHED'; // V364.237: seen/watched/dekha stay Video-step-gated, but substring now (was anchored ^$ so 'yes seen' missed).
       // 5. YES / NO - step-aware only, NOT global. Return null here, let existing step mapper decide.
       if(isStepYesNo) return null;
       return null;
@@ -4571,6 +4706,22 @@ app.post('/webhook', async(req,res)=>{
     // Wiring - 3 lines: a global intent becomes btnId, then the existing handler runs for that btnId,
     // same as tapping the button. Only for typed text, never for button taps (btnId already set).
     try{ if(!btnId && msg.type==='text' && txt){ const _global = mapGlobalTypedIntent(txt, state.lastStep); if(_global) btnId = _global; } }catch(e){ console.log('V364.178 global intent error', e.message); }
+    // ===== V364.238 - AI CONFIRM ANSWER + REPEAT TRACK (buttons + typed) =====
+    try{
+      const _pa238 = await v364_238_pendingAnswer(uid, state, btnId, (msg.type==='text' ? txt : ''), incomingPhoneId);
+      if(_pa238.handled==='RETURN') return;
+      if(_pa238.handled==='APPLY'){ btnId = _pa238.btnId; }
+      else {
+        const _norm238 = String(txt||'').toLowerCase().replace(/[.!?,;:'"\u200c\u200d]+/g,' ').replace(/\s+/g,' ').trim();
+        const _key238 = btnId ? ('BTN:'+btnId) : (msg.type==='text' && txt ? ('TXT:'+_norm238) : null);
+        if(_key238){
+          const _probe238 = btnId ? ('button '+btnId) : String(txt||'');
+          const _rc238 = await v364_238_repeatCheck(uid, state, _key238, _probe238, incomingPhoneId);
+          if(_rc238==='RETURN') return;
+        }
+      }
+    }catch(e){ console.log('V364.238 confirm/repeat error', e.message); }
+
     // ===== V364.177 - TYPED STOP-CONFIRM ANSWERS = BUTTON TAPS =====
     // BUG (screenshot): customer typed 'നിർത്തുക' -> Stop-confirm shown -> customer typed 'അതേ' ->
     // Maya sent Welcome again + idle nudges. CAUSE: only button taps (STOP_FINAL / STOP_LATER) were
@@ -5289,7 +5440,7 @@ app.post('/webhook', async(req,res)=>{
       const _txtLow = String(txt||'').toLowerCase().trim();
       // V287: "yes seen" alone (your screenshot) was NOT recognised - only "watched video" was. Now "yes seen" / "seen" / "kandu" also count, BUT only when Maya is actually waiting for a video.
       const _waitingForVideo = (state.lastStep||'').includes('Video') || (state.lastStep||'').includes('V270 - Business Video') || (state.lastStep||'').includes('Opportunity Video');
-      const _isWatchedText = _waitingForVideo && (_txtLow.includes('watched video') || _txtLow.includes('watched the video') || _txtLow.includes('video kandu') || _txtLow.includes('video kandhu') || _txtLow.includes('video dekha') || _txtLow.includes('video dekh') || _txtLow.includes('video parthu') || _txtLow.includes('seen the video') || _txtLow.includes('video seen') || _txtLow==='yes seen' || _txtLow==='yes, seen' || _txtLow==='seen' || _txtLow==='yes seen video' || _txtLow.includes('yes seen') || _txtLow==='kandu' || _txtLow==='kandhu' || _txtLow==='കണ്ടു' || _txtLow.includes('കണ്ടു') || _txtLow==='dekha' || _txtLow==='parthu');
+      const _isWatchedText = _waitingForVideo && (_txtLow.includes('watched video') || _txtLow.includes('watched the video') || _txtLow.includes('video kandu') || _txtLow.includes('video kandhu') || _txtLow.includes('video dekha') || _txtLow.includes('video dekh') || _txtLow.includes('video parthu') || _txtLow.includes('seen the video') || _txtLow.includes('video seen') || _txtLow==='yes seen' || _txtLow==='yes, seen' || _txtLow==='seen' || _txtLow==='yes seen video' || _txtLow.includes('yes seen') || _txtLow.includes('kandu') || _txtLow.includes('kandhu') || _txtLow.includes('കണ്ടു') /* V364.237: was exact-match only, so 'സ് kandu' missed */ || _txtLow==='dekha' || _txtLow==='parthu');
       if(!btnId && _isWatchedText){
         // V287: Company Video Seen vs Opportunity Video Seen are DIFFERENT steps. Check which video Maya sent.
         const _ls = state.lastStep||'';
@@ -5751,6 +5902,21 @@ app.post('/webhook', async(req,res)=>{
         }
         // Voice becomes text - fall through to same AI router below with transcribed text
         txt = transcribed; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
+      // ===== V364.238 - VOICE: pending-confirm answer + repeat track (transcript now = txt) =====
+      try{
+        const _paV238 = await v364_238_pendingAnswer(uid, state, btnId, txt, incomingPhoneId);
+        if(_paV238.handled==='RETURN') return;
+        if(_paV238.handled==='APPLY'){ btnId = _paV238.btnId; }
+        else {
+          const _normV238 = String(txt||'').toLowerCase().replace(/[.!?,;:'"\u200c\u200d]+/g,' ').replace(/\s+/g,' ').trim();
+          const _keyV238 = 'VOICE:'+_normV238;
+          if(_normV238){
+            const _rcV238 = await v364_238_repeatCheck(uid, state, _keyV238, String(txt||''), incomingPhoneId);
+            if(_rcV238==='RETURN') return;
+          }
+        }
+      }catch(e){ console.log('V364.238 voice confirm/repeat error', e.message); }
+
 // V364.194 VOICE-KEY SUPPORT: Gemini returns {"transcript":"...","need":"..."} - use need as key when transcript is unclear.
 // This makes voice = typed text for key matching: Business / Taxi / Directory / Delivery / Booking / Kandu / Later / Stop / Driver / Job
 try{
@@ -6443,7 +6609,28 @@ You have seen in first video about our Company and now you are going to see abou
         }
       }
     }catch(_){}
-    if(isFreeText && AI_ENABLED && !inPayFlow){
+    // ===== V364.238 - AI KEY FINDER: every unmatched typed/voice message -> AI finds the match key =====
+    var _aiKeyResolved238 = false;
+    try{
+      if(!btnId && msg.type==='text' && txt && state.lang && !state.aiConfirmPending && !inPayFlow){
+        const _c238 = await v364_238_classifyKeys(txt, state.lang, state.lastStep||'');
+        if(_c238 && _c238.intent){
+          if(_c238.tone==='harassing' || _c238.tone==='threat' || _c238.intent==='HARASSMENT'){ await v364_238_handleHarass(uid, state, incomingPhoneId); return; }
+          const _conf238 = Number(_c238.confidence||0);
+          if(_c238.intent==='STOP'){
+            if(_conf238>=0.75){ await setState(uid,{...state, lastStep:'V364.85 - Stop - Confirm', phoneId: incomingPhoneId}); await sendWithDelay(interactiveButton(uid, stopConfirmText(state.lang||'ml'), stopConfirmButtons(state.lang||'ml'), incomingPhoneId)); return; }
+            if(_conf238>=0.45){ await v364_238_sendConfirm(uid, state, {action:'STOP', plain:(_c238.plain||txt)}, incomingPhoneId); return; }
+          } else {
+            const _map238 = v364_238_keymap(state.lastStep||'');
+            if(_map238[_c238.intent]){
+              if(_conf238>=0.75){ btnId = _map238[_c238.intent]; _aiKeyResolved238 = true; console.log('V364.238 AI key HIGH', _c238.intent, '->', btnId); }
+              else if(_conf238>=0.45){ await v364_238_sendConfirm(uid, state, {btnId:_map238[_c238.intent], plain:(_c238.plain||txt)}, incomingPhoneId); return; }
+            }
+          }
+        }
+      }
+    }catch(e){ console.log('V364.238 AI key finder error', e.message); }
+    if(isFreeText && AI_ENABLED && !inPayFlow && !_aiKeyResolved238){
       // V306 LANGUAGE LOCK: AI router MUST use locked language. Never call detectUserLanguage to flip it from content.
       // "seen, next" / Manglish "video kandathanu" are CONTENT, not language change. effLang = locked lang.
       // V307 FIXED TERMS: effLang = locked lang, always. No switch after selection.
@@ -8114,10 +8301,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.236', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.238', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.236', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.238', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8145,13 +8332,13 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.236 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.238 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.236', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.236', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.236', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.236', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.238', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.238', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.238', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.238', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
@@ -8323,7 +8510,7 @@ loadDay(0);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.236', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.238', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
@@ -8349,7 +8536,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.236', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.236';
+const V364_VERSION = 'V364.238';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8371,7 +8558,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.236', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.238', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -8380,7 +8567,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.236', checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.236', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.238', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
