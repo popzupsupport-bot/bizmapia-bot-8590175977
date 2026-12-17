@@ -1,5 +1,5 @@
-// Server V364.241 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
-// V364.241 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
+// Server V364.242 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
+// V364.242 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
 // V364.234 - Built from V364.232 - INBOX WITHOUT KEY: /team-inbox, /team-inbox-data, /team-inbox/reply, /team-inbox/pause, /team-inbox/template-reminder all work with NO ?key= in URL, per owner request. WARNING: anyone with the inbox URL can now read chats and send replies - do NOT share the link publicly. All OTHER admin routes (wipe/export/fire/clear/sheet-data) stay fail-closed behind ADMIN_KEY. Inbox-complete fix from 232 kept. Do NOT deploy 229/230/231/232.
 // V364.234 - Built from V364.231 - INBOX-COMPLETE: user message (text/tap/voice) saved at TOP of webhook handler before any branch, so no user message can vanish; duplicate later push removed; restore dedupe key adds botPhoneId. Maya replies + reminders + team replies already saved. Old missing taps cannot be recovered (WhatsApp never resends them). Do NOT deploy 229/230/231.
@@ -328,10 +328,10 @@ function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); i
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.241 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.241 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.241 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.241 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.242 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.242 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.242 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.242 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -1153,7 +1153,7 @@ async function callMayaAI(lang, userText, history){
   }catch(e){ console.log('Maya AI fail', e.message); }
   return null;
 }
-// ===== V364.241 - AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT HELPERS =====
+// ===== V364.242 - AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT HELPERS =====
 function v364_238_parseJson(out){
   try{
     const _m = String(out||'').match(/\{[\s\S]*?\}/);
@@ -1183,7 +1183,7 @@ async function v364_238_classifyKeys(userText, lang, lastStep){
       const _parsed2 = v364_238_parseJson(_out2);
       if(_parsed2) return _parsed2;
     }
-  }catch(e){ console.log('V364.241 classify fail', e.message); }
+  }catch(e){ console.log('V364.242 classify fail', e.message); }
   return null;
 }
 function v364_238_keymap(lastStep){
@@ -1202,7 +1202,7 @@ async function v364_238_sendConfirm(uid, state, pendingObj, incomingPhoneId){
   state.aiConfirmPending = {...pendingObj, at: Date.now()};
   try{ await setState(uid, {...state, aiConfirmPending: state.aiConfirmPending}); }catch(_){}
   try{ await sendWithDelay(interactiveButton(uid, _msg, _btns, incomingPhoneId)); }catch(e){ try{ await sendWithDelay(textMessage(uid, _msg, incomingPhoneId)); }catch(_){} }
-  try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.241 AI Confirm '+incomingPhoneId,'AI finding: '+_plain+' -> asked confirm','AI Confirm',HELP_ADMIN,'AI Confirm',''],false); }catch(_){}
+  try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.242 AI Confirm '+incomingPhoneId,'AI finding: '+_plain+' -> asked confirm','AI Confirm',HELP_ADMIN,'AI Confirm',''],false); }catch(_){}
 }
 async function v364_238_handleHarass(uid, state, incomingPhoneId){
   const _lg = state.lang||'ml';
@@ -1212,18 +1212,18 @@ async function v364_238_handleHarass(uid, state, incomingPhoneId){
       await sendWithDelay(textMessage(uid, _w, incomingPhoneId));
       state.harassWarned = true; state.repeatTrack = null;
       await setState(uid, {...state, harassWarned:true, repeatTrack:null});
-      try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.241 Harass Warn '+incomingPhoneId,'Harassment/bullying warned once','Harass',HELP_ADMIN,'Harass Warn',''],false); }catch(_){}
+      try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.242 Harass Warn '+incomingPhoneId,'Harassment/bullying warned once','Harass',HELP_ADMIN,'Harass Warn',''],false); }catch(_){}
       return true;
     }
     clearReminders(uid); clearIdleNudges(uid);
-    state.lastStep='V364.241 - Fired Harassment'; state.phoneId=incomingPhoneId;
-    await setState(uid, {...state, lastStep:'V364.241 - Fired Harassment', phoneId: incomingPhoneId, firedGate:'STOPPED', harassWarned:true});
+    state.lastStep='V364.242 - Fired Harassment'; state.phoneId=incomingPhoneId;
+    await setState(uid, {...state, lastStep:'V364.242 - Fired Harassment', phoneId: incomingPhoneId, firedGate:'STOPPED', harassWarned:true});
     const _bye = _lg==='ml' ? '🙏 ക്ഷമിക്കണം, മര്യാദയില്ലാത്ത സംസാരം തുടരുന്നതിനാൽ ഈ ചാറ്റ് ഇവിടെ നിർത്തുന്നു. ഇനി മെസ്സേജ് അയക്കില്ല.' : _lg==='hi' ? '🙏 क्षमा करें, अशिष्ट बात जारी रहने के कारण यह चैट यहीं रोक रहा हूँ। अब कोई मैसेज नहीं भेजूँगा।' : '🙏 Sorry, I am stopping this chat because disrespectful talk continued. I will not send more messages.';
     await sendWithDelay(textMessage(uid, _bye, incomingPhoneId));
     try{ await autoFireLoser(uid, 'Harassment - Fired'); }catch(_){}
-    try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.241 Harass Fired '+incomingPhoneId,'Harassment/bullying repeated -> FIRED','Harass',HELP_ADMIN,'Harass Fired',''],false); }catch(_){}
+    try{ await saveToSheet('System_Logs',[getISTTime(),uid,_lg,'V364.242 Harass Fired '+incomingPhoneId,'Harassment/bullying repeated -> FIRED','Harass',HELP_ADMIN,'Harass Fired',''],false); }catch(_){}
     return true;
-  }catch(e){ console.log('V364.241 harass fail', e.message); return true; }
+  }catch(e){ console.log('V364.242 harass fail', e.message); return true; }
 }
 async function v364_238_pendingAnswer(uid, state, btnId, txt, incomingPhoneId){
   const _p = state.aiConfirmPending;
@@ -2806,7 +2806,7 @@ async function drvSendStep(uid, lang, phoneId, step){
         `👍 समझ गया! आपने Driver चुना है। 🙏\n\n👇 अपनी गाड़ी हमारे ऐप से जोड़ने के लिए पहले वाहन रजिस्ट्रेशन, ज़रूरी दस्तावेज़ और गाड़ी को ट्रिप मिलने के लिए पूरी करनी वाली प्रक्रिया समझने के लिए नीचे दिया "See video" बटन दबाएँ। 📹\n\n🎥 ड्राइवर रजिस्ट्रेशन वीडियो खोलें`,
         `👍 Got it! You selected Driver. 🙏\n\n👇 To attach your vehicle to our app, first understand vehicle registration, the documents needed, and the steps to complete so your vehicle gets trips — tap the "See video" button below. 📹\n\n🎥 Open driver registration video`);
       if(DRV_VIDEO_URL){ await sendWithDelay(singleCta(uid, t, {title: lang==='ml' ? 'വീഡിയോ കാണൂ' : lang==='hi' ? 'वीडियो देखें' : 'See video', url:DRV_VIDEO_URL}, phoneId)); } else { await sendWithDelay(textMessage(uid, t, phoneId)); }
-      // V364.241 UNIVERSAL VIDEO-KEY RULE: every video message carries a Watched key, so Maya knows the reply.
+      // V364.242 UNIVERSAL VIDEO-KEY RULE: every video message carries a Watched key, so Maya knows the reply.
       await sendWithDelay(interactiveButton(uid, lang==='ml' ? '👇 വീഡിയോ കണ്ടോ? കണ്ടെങ്കിൽ താഴെ അമർത്തുക:' : lang==='hi' ? '👇 वीडियो देखा? देखा तो नीचे दबाएँ:' : '👇 Did you watch the video? If yes, tap below:', [{id:'DRV_VIDEO_WATCHED', title: lang==='ml' ? '✅ വീഡിയോ കണ്ടു' : lang==='hi' ? '✅ वीडियो देखा' : '✅ Watched Video'}, {id:'DRV_VIDEO_NOT_WATCHED', title: lang==='ml' ? '❌ കണ്ടില്ല' : lang==='hi' ? '❌ नहीं देखा' : '❌ Not Watched'}], phoneId));
       return;
     }
@@ -2833,7 +2833,7 @@ async function drvSendStep(uid, lang, phoneId, step){
         `👍 उम्मीद है आपने ऐप install कर लिया होगा। 🙏\n\n👇 ऊपर दिए गए वीडियो में बताए अनुसार रजिस्ट्रेशन पूरा करें। वीडियो फिर से देखने के लिए नीचे दिया गया बटन दबाएँ। 10 मिनट बाद "Test trip" के लिए, जो आपके application के activation के लिए है, मैं अगला मैसेज भेजूँगा।\n\nApplication जोड़ने से जुड़े doubts के लिए नीचे दिया गया "Call now" बटन चुन सकते हैं।`,
         `👍 I think you must have installed the app. 🙏\n\n👇 Complete the registration as described in the video given above. To watch the video again, press the button below. After 10 minutes, I will send the next message for "Test trip", for the activation of your application.\n\nFor doubts related to connecting the application, you can select the "Call now" button below to contact us.`);
       await sendWithDelay(textMessage(uid, t, phoneId));
-      // V364.241: FINISH must NOT auto-send video CTA - URL tap gives Maya no reply, so it looked like "video again and again". Reply buttons instead.
+      // V364.242: FINISH must NOT auto-send video CTA - URL tap gives Maya no reply, so it looked like "video again and again". Reply buttons instead.
       await sendWithDelay(interactiveButton(uid, lang==='ml' ? '👇 വീഡിയോ വീണ്ടും കാണണോ, അതോ Test Trip-ലേക്ക് പോകണോ?' : lang==='hi' ? '👇 वीडियो फिर से देखना है, या Test Trip पर जाएँ?' : '👇 Watch the video again, or go to Test Trip?', [{id:'DRV_FINISH_VIDEO_AGAIN', title: lang==='ml' ? '🎥 വീഡിയോ വീണ്ടും' : lang==='hi' ? '🎥 वीडियो फिर से' : '🎥 Video Again'}, {id:'DRV_FINISH_CONTINUE', title: lang==='ml' ? '➡️ Test Trip-ലേക്ക്' : lang==='hi' ? '➡️ Test Trip पर' : '➡️ Go to Test Trip'}], phoneId));
       try{ await sendDialer(uid, lang==='ml'?`വിളിക്കാൻ താഴെ അമർത്തുക:`:lang==='hi'?`कॉल करने के लिए नीचे दबाएँ:`:`Tap below to call:`, drvCallNowNumber(phoneId), phoneId); }catch(e){}
       return;
@@ -2872,8 +2872,8 @@ async function drvResendCurrentStep(uid, lang, phoneId, state){
 }
 function drvScheduleTimedChain(uid, lang, phoneId, chainId){
   // V364.130: chain rides persisted scheduleReminder, NOT raw setTimeout (raw timers died on every Render restart/deploy -> 3C never fired on Malappuram).
-  // Only the first step is scheduled here; each fired step schedules the next. VOUCHER +3min, APP +1min, FINISH +1min, TESTTRIP +5min (V364.241).
-  // V364.241: drv_chain exempt from quality max-1 gate; one blocked step must not kill the chain; VIDEO carries Watched/Not-Watched keys.
+  // Only the first step is scheduled here; each fired step schedules the next. VOUCHER +3min, APP +1min, FINISH +1min, TESTTRIP +5min (V364.242).
+  // V364.242: drv_chain exempt from quality max-1 gate; one blocked step must not kill the chain; VIDEO carries Watched/Not-Watched keys.
   // V364.127: VOUCHER step fires for franchisee chats ONLY. Company chat has no voucher step - company leaves it blank, APP still at +4min.
   try{ scheduleReminder(uid, 'drv_chain:VOUCHER:'+chainId, lang, 3*60*1000, phoneId); }catch(e){ console.log('drv chain schedule fail', e.message); }
 }
@@ -3159,17 +3159,17 @@ async function checkDueReminders(){
 }
 function startReminderChecker(){
   // V364.189: checker runs again, but checkDueReminders fires ONLY allowlisted types (video + driver chain). That is what keeps Redis low - a handful of reminders, not hundreds.
-  console.log('V364.196 auto-reminders UNBLOCKED - allowlist removed, all types fire');
+  console.log('V364.242 auto-reminders - quality-recovery gate applies - allowlist removed, all types fire');
   if(reminderCheckerStarted) return;
   reminderCheckerStarted = true;
   // 60 sec checker - survives restart because it scans Redis, not memory
   setInterval(async()=>{ try{ await checkDueReminders(); }catch(e){} }, 60*1000);
   console.log('V253 reminder checker started - every 60 sec');
-  console.log('V364.234 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
+  console.log('V364.242 QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
 }
 
 function clearReminders(uid){
-  // V364.241: a follow-up message must NOT delete a live drv_chain timer - that killed VOUCHER/APP/FINISH.
+  // V364.242: a follow-up message must NOT delete a live drv_chain timer - that killed VOUCHER/APP/FINISH.
   for(let key of reminders.keys()){ if(key.startsWith(uid+':')){ if(key.includes('drv_chain:')) continue; clearTimeout(reminders.get(key)); reminders.delete(key); } }
   deleteReminderFromRedis(uid, '').catch(e=>console.log('clearReminders redis error', e.message));
 }
@@ -3248,7 +3248,7 @@ async function idleIsRunning168(uid, state){
 }
 async function scheduleReminder(uid, type, lang, ms, phoneId){
   // V364.222 QUALITY-LOW - schedule-time gate. ALL numbers, ALL flows.
-  // V364.241: drv_chain EXEMPT from quality gate - whole driver chain counts as 1 reminder, not 4 blocks.
+  // V364.242: drv_chain EXEMPT from quality gate - whole driver chain counts as 1 reminder, not 4 blocks.
   // One blocked driver step must never kill the chain. Gate still applies to all other reminder types.
   const _isDrvChain240 = String(type||'').includes('drv_chain:');
   if(qualityRecoveryOn() && !_isDrvChain240){
@@ -3718,7 +3718,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         if(String(state.drvChainId||'') !== _cid130) return;
         if(state.drvStep==='DATE' || state.drvStep==='WAIT_TEST' || state.drvStep==='DONE' || state.finalDone) return;
         const _next130 = {VOUCHER:'APP', APP:'FINISH', FINISH:'TESTTRIP'}[_step130] || '';
-        const _delay130 = _step130==='FINISH' ? 5*60*1000 : 1*60*1000; // V364.241: FINISH -> TESTTRIP after 5 min (was 10 min)
+        const _delay130 = _step130==='FINISH' ? 5*60*1000 : 1*60*1000; // V364.242: FINISH -> TESTTRIP after 5 min (was 10 min)
         if(_step130==='VOUCHER' && !isFranchiseePhoneId(actualPhoneId)){
           // Company: no voucher code - leave it blank, keep APP timing (+1min = +4min from VIDEO)
           if(_next130) scheduleReminder(uid, 'drv_chain:'+_next130+':'+_cid130, actualLang, 1*60*1000, actualPhoneId);
@@ -4280,6 +4280,21 @@ function v364_3_isOuterQuestion(txt){
   return /\?/.test(txt) || /^(how|what|where|when|which|why|does|do|is|are|can|will|eth|evide|eppo|enth|engane|kaise|kya|kahan|kab|kaun)/.test(low)
     || /(work in|available in|office|offer|new offer|app|delivery|service.*area|area.*service|timing|time|open|close|charge|price|rate|discount|refund|cancel)/.test(low);
 }
+// V364.242 WELCOME-BACK: returning user (already has a lastStep) who sends Meta Ads template "Hello! Can I get more info" / greeting+info
+// is NOT a new lead and NOT an outer question. Never send "memory-യിൽ ഇല്ല" to them. Welcome back + resume last step.
+function v364_242_isWelcomeBack(txt, state){
+  try{
+    if(!state || !state.lastStep) return false;
+    if(String(state.lastStep).includes('Outer - Platform KB')) return false;
+    const t=String(txt||'').trim().toLowerCase();
+    return /more info|കൂടുതൽ വിവര|can i get more|tell me more|more details|കൂടുതൽ അറിയ/.test(t) || t==='hello' || t==='hi' || t==='ഹലോ';
+  }catch(e){ return false; }
+}
+function v364_242_welcomeBackText(lang, isFranchisee){
+  const ml=lang==='ml';
+  if(isFranchisee) return ml ? `🙏 Welcome back! തിരിച്ച് വന്നതിന് നന്ദി. 🤝\n\n👇 നിർത്തിയ സ്ഥലത്ത് നിന്ന് തുടരാം:` : `🙏 Welcome back! Thanks for coming back. 🤝\n\n👇 Let's continue from where we stopped:`;
+  return ml ? `🙏 Welcome back! തിരിച്ച് വന്നതിന് നന്ദി. 🤝\n\n👇 നിർത്തിയ സ്ഥലത്ത് നിന്ന് തുടരാം:` : `🙏 Welcome back! Thanks for coming back. 🤝\n\n👇 Let's continue from where we stopped:`;
+}
 function v364_3_outerAnswer(txt, lang){
   const low=String(txt||'').toLowerCase();
   const ml=lang==='ml';
@@ -4635,7 +4650,7 @@ app.post('/webhook', async(req,res)=>{
       if(state && state.phoneId && String(state.phoneId)!==String(incomingPhoneId)){
         console.log('V364.225 BOT ISOLATION reset uid='+uid+' oldBot='+state.phoneId+' newBot='+incomingPhoneId);
         try{ clearReminders(uid); clearIdleNudges(uid); }catch(_){}
-        // V364.241: isolation resets FLOW only, never reply history - else quality gate sees no-user-reply and blocks drv_chain.
+        // V364.242: isolation resets FLOW only, never reply history - else quality gate sees no-user-reply and blocks drv_chain.
         const _keep240 = { lastUserTextAt: state.lastUserTextAt, lastUserText: state.lastUserText, userReplied: state.userReplied, hasReplied: state.hasReplied, inboundCount: state.inboundCount, lang: state.lang };
         state = { phoneId: String(incomingPhoneId), ..._keep240 };
         await setState(uid, state);
@@ -4725,7 +4740,7 @@ app.post('/webhook', async(req,res)=>{
     // Wiring - 3 lines: a global intent becomes btnId, then the existing handler runs for that btnId,
     // same as tapping the button. Only for typed text, never for button taps (btnId already set).
     try{ if(!btnId && msg.type==='text' && txt){ const _global = mapGlobalTypedIntent(txt, state.lastStep); if(_global) btnId = _global; } }catch(e){ console.log('V364.178 global intent error', e.message); }
-    // ===== V364.241 - AI CONFIRM ANSWER + REPEAT TRACK (buttons + typed) =====
+    // ===== V364.242 - AI CONFIRM ANSWER + REPEAT TRACK (buttons + typed) =====
     try{
       const _pa238 = await v364_238_pendingAnswer(uid, state, btnId, (msg.type==='text' ? txt : ''), incomingPhoneId);
       if(_pa238.handled==='RETURN') return;
@@ -4739,7 +4754,7 @@ app.post('/webhook', async(req,res)=>{
           if(_rc238==='RETURN') return;
         }
       }
-    }catch(e){ console.log('V364.241 confirm/repeat error', e.message); }
+    }catch(e){ console.log('V364.242 confirm/repeat error', e.message); }
 
     // ===== V364.177 - TYPED STOP-CONFIRM ANSWERS = BUTTON TAPS =====
     // BUG (screenshot): customer typed 'നിർത്തുക' -> Stop-confirm shown -> customer typed 'അതേ' ->
@@ -4858,7 +4873,7 @@ app.post('/webhook', async(req,res)=>{
           await drvSendStep(uid, _drvLang, incomingPhoneId, 'VIDEO');
           return;
         }
-        // V364.241: DRV_WATCHED / DRV_VIDEO_WATCHED = Watched -> VOUCHER IMMEDIATELY (no timer wait), APP +1 min. Old code re-sent VIDEO = loop.
+        // V364.242: DRV_WATCHED / DRV_VIDEO_WATCHED = Watched -> VOUCHER IMMEDIATELY (no timer wait), APP +1 min. Old code re-sent VIDEO = loop.
         if(btnId==='DRV_WATCHED' || btnId==='DRV_VIDEO_WATCHED'){
           const _cid240 = String(state.drvChainId || Date.now());
           await _drvSet({driverFlow:true, drvStep:'VOUCHER', drvChainId:_cid240, lastStep:'V364.164 - Driver - VOUCHER'});
@@ -4866,7 +4881,7 @@ app.post('/webhook', async(req,res)=>{
           try{ scheduleReminder(uid, 'drv_chain:APP:'+_cid240, _drvLang, 1*60*1000, incomingPhoneId); }catch(e){}
           return;
         }
-        // V364.241: Not Watched -> resend VIDEO, VOUCHER again in 3 min.
+        // V364.242: Not Watched -> resend VIDEO, VOUCHER again in 3 min.
         if(btnId==='DRV_VIDEO_NOT_WATCHED'){
           const _cid240b = String(state.drvChainId || Date.now());
           await _drvSet({driverFlow:true, drvStep:'VIDEO', drvChainId:_cid240b, lastStep:'V364.164 - Driver - Video First'});
@@ -4874,7 +4889,7 @@ app.post('/webhook', async(req,res)=>{
           try{ scheduleReminder(uid, 'drv_chain:VOUCHER:'+_cid240b, _drvLang, 3*60*1000, incomingPhoneId); }catch(e){}
           return;
         }
-        // V364.241: FINISH - Video Again = send video CTA ONCE, stay on FINISH. Continue = TESTTRIP NOW.
+        // V364.242: FINISH - Video Again = send video CTA ONCE, stay on FINISH. Continue = TESTTRIP NOW.
         if(btnId==='DRV_FINISH_VIDEO_AGAIN'){
           try{ await sendWithDelay(singleCta(uid, _drvLang==='ml'?`👇 വീഡിയോ വീണ്ടും കാണൂ:`:_drvLang==='hi'?`👇 वीडियो फिर से देखें:`:`👇 Watch the video again:`, {title: _drvLang==='ml' ? 'വീഡിയോ കാണൂ' : _drvLang==='hi' ? 'वीडियो देखें' : 'See video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){}
           return;
@@ -5114,7 +5129,7 @@ app.post('/webhook', async(req,res)=>{
           await drvSendStep(uid, _drvLang, incomingPhoneId, 'VIDEO');
           return;
         }
-        // V364.241: DRV_WATCHED / DRV_VIDEO_WATCHED = Watched -> VOUCHER IMMEDIATELY (no timer wait), APP +1 min. Old code re-sent VIDEO = loop.
+        // V364.242: DRV_WATCHED / DRV_VIDEO_WATCHED = Watched -> VOUCHER IMMEDIATELY (no timer wait), APP +1 min. Old code re-sent VIDEO = loop.
         if(btnId==='DRV_WATCHED' || btnId==='DRV_VIDEO_WATCHED'){
           const _cid240 = String(state.drvChainId || Date.now());
           await _drvSet({driverFlow:true, drvStep:'VOUCHER', drvChainId:_cid240, lastStep:'V364.164 - Driver - VOUCHER'});
@@ -5122,7 +5137,7 @@ app.post('/webhook', async(req,res)=>{
           try{ scheduleReminder(uid, 'drv_chain:APP:'+_cid240, _drvLang, 1*60*1000, incomingPhoneId); }catch(e){}
           return;
         }
-        // V364.241: Not Watched -> resend VIDEO, VOUCHER again in 3 min.
+        // V364.242: Not Watched -> resend VIDEO, VOUCHER again in 3 min.
         if(btnId==='DRV_VIDEO_NOT_WATCHED'){
           const _cid240b = String(state.drvChainId || Date.now());
           await _drvSet({driverFlow:true, drvStep:'VIDEO', drvChainId:_cid240b, lastStep:'V364.164 - Driver - Video First'});
@@ -5130,7 +5145,7 @@ app.post('/webhook', async(req,res)=>{
           try{ scheduleReminder(uid, 'drv_chain:VOUCHER:'+_cid240b, _drvLang, 3*60*1000, incomingPhoneId); }catch(e){}
           return;
         }
-        // V364.241: FINISH - Video Again = send video CTA ONCE, stay on FINISH. Continue = TESTTRIP NOW.
+        // V364.242: FINISH - Video Again = send video CTA ONCE, stay on FINISH. Continue = TESTTRIP NOW.
         if(btnId==='DRV_FINISH_VIDEO_AGAIN'){
           try{ await sendWithDelay(singleCta(uid, _drvLang==='ml'?`👇 വീഡിയോ വീണ്ടും കാണൂ:`:_drvLang==='hi'?`👇 वीडियो फिर से देखें:`:`👇 Watch the video again:`, {title: _drvLang==='ml' ? 'വീഡിയോ കാണൂ' : _drvLang==='hi' ? 'वीडियो देखें' : 'See video', url:DRV_VIDEO_URL}, incomingPhoneId)); }catch(e){}
           return;
@@ -5422,6 +5437,13 @@ app.post('/webhook', async(req,res)=>{
         const _inDataStep43 = /V211|Name|Mobile|District|State|Area|Lead|Final|Pay|Payment|OTP/i.test(String(state.lastStep||''));
         const _alreadyHandled42 = String(state.lastStep||'').includes('V364.85');
         if(!_inDataStep43 && !_alreadyHandled42 && v364_3_isOuterQuestion(txt)){
+          // V364.242: Welcome-back FIRST - returning user + "more info" greeting must resume, never get "memory-യിൽ ഇല്ല".
+          if(v364_242_isWelcomeBack(txt, state)){
+            await sendWithDelay(textMessage(uid, v364_242_welcomeBackText(_lang43, isFranchiseePhoneId(incomingPhoneId)), incomingPhoneId));
+            await setState(uid,{...state, lang:_lang43, lastStep:'V364.242 - Welcome Back - Resume', phoneId: incomingPhoneId});
+            try{ await repeatExactLastStep(uid, state, _lang43, incomingPhoneId); }catch(e){ try{ await repeatLastStep(uid, state, _lang43, incomingPhoneId); }catch(_){} }
+            return;
+          }
           await setState(uid,{...state, lang:_lang43, lastStep:'Outer - Platform KB', phoneId: incomingPhoneId});
           await sendWithDelay(textMessage(uid, v364_3_outerAnswer(txt, _lang43), incomingPhoneId));
           return;
@@ -5975,7 +5997,7 @@ app.post('/webhook', async(req,res)=>{
         }
         // Voice becomes text - fall through to same AI router below with transcribed text
         txt = transcribed; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
-      // ===== V364.241 - VOICE: pending-confirm answer + repeat track (transcript now = txt) =====
+      // ===== V364.242 - VOICE: pending-confirm answer + repeat track (transcript now = txt) =====
       try{
         const _paV238 = await v364_238_pendingAnswer(uid, state, btnId, txt, incomingPhoneId);
         if(_paV238.handled==='RETURN') return;
@@ -5988,7 +6010,7 @@ app.post('/webhook', async(req,res)=>{
             if(_rcV238==='RETURN') return;
           }
         }
-      }catch(e){ console.log('V364.241 voice confirm/repeat error', e.message); }
+      }catch(e){ console.log('V364.242 voice confirm/repeat error', e.message); }
 
 // V364.194 VOICE-KEY SUPPORT: Gemini returns {"transcript":"...","need":"..."} - use need as key when transcript is unclear.
 // This makes voice = typed text for key matching: Business / Taxi / Directory / Delivery / Booking / Kandu / Later / Stop / Driver / Job
@@ -6682,7 +6704,7 @@ You have seen in first video about our Company and now you are going to see abou
         }
       }
     }catch(_){}
-    // ===== V364.241 - AI KEY FINDER: every unmatched typed/voice message -> AI finds the match key =====
+    // ===== V364.242 - AI KEY FINDER: every unmatched typed/voice message -> AI finds the match key =====
     var _aiKeyResolved238 = false;
     try{
       if(!btnId && msg.type==='text' && txt && state.lang && !state.aiConfirmPending && !inPayFlow){
@@ -6696,13 +6718,13 @@ You have seen in first video about our Company and now you are going to see abou
           } else {
             const _map238 = v364_238_keymap(state.lastStep||'');
             if(_map238[_c238.intent]){
-              if(_conf238>=0.75){ btnId = _map238[_c238.intent]; _aiKeyResolved238 = true; console.log('V364.241 AI key HIGH', _c238.intent, '->', btnId); }
+              if(_conf238>=0.75){ btnId = _map238[_c238.intent]; _aiKeyResolved238 = true; console.log('V364.242 AI key HIGH', _c238.intent, '->', btnId); }
               else if(_conf238>=0.45){ await v364_238_sendConfirm(uid, state, {btnId:_map238[_c238.intent], plain:(_c238.plain||txt)}, incomingPhoneId); return; }
             }
           }
         }
       }
-    }catch(e){ console.log('V364.241 AI key finder error', e.message); }
+    }catch(e){ console.log('V364.242 AI key finder error', e.message); }
     if(isFreeText && AI_ENABLED && !inPayFlow && !_aiKeyResolved238){
       // V306 LANGUAGE LOCK: AI router MUST use locked language. Never call detectUserLanguage to flip it from content.
       // "seen, next" / Manglish "video kandathanu" are CONTENT, not language change. effLang = locked lang.
@@ -8374,10 +8396,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.241', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.242', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.241', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.242', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8405,13 +8427,13 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.241 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.242 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.241', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.241', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.241', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.241', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.242', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.242', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.242', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.242', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
@@ -8584,7 +8606,7 @@ loadDay(0);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.241', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.242', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
@@ -8610,7 +8632,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.241', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.241';
+const V364_VERSION = 'V364.242';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8632,7 +8654,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.241', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.242', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -8641,7 +8663,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.241', checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.241', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.242', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -8664,7 +8686,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.241 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.234-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.242 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.242-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
