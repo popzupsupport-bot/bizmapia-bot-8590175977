@@ -1,4 +1,4 @@
-// Server V364.246 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
+// Server V364.247 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.242 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
 // V364.234 - Built from V364.232 - INBOX WITHOUT KEY: /team-inbox, /team-inbox-data, /team-inbox/reply, /team-inbox/pause, /team-inbox/template-reminder all work with NO ?key= in URL, per owner request. WARNING: anyone with the inbox URL can now read chats and send replies - do NOT share the link publicly. All OTHER admin routes (wipe/export/fire/clear/sheet-data) stay fail-closed behind ADMIN_KEY. Inbox-complete fix from 232 kept. Do NOT deploy 229/230/231/232.
@@ -266,6 +266,12 @@ const SHEET_ID_TRIVANDRUM = process.env.SHEET_ID_TRIVANDRUM || process.env.SHEET
 const PHONE_NUMBER_ID_TRIVANDRUM = process.env.PHONE_NUMBER_ID_91880 || '1461975730342179';
 const WHATSAPP_TOKEN_TRIVANDRUM = process.env.WHATSAPP_TOKEN_91880 || process.env.WHATSAPP_TOKEN_TRIVANDRUM || '';
 const WHATSAPP_TOKEN_MALAPPURAM = process.env.WHATSAPP_TOKEN_99954 || process.env.WHATSAPP_TOKEN_MALAPPURAM || '';
+// V364.247 WORKHOME 97452: own number + own sheet, NOT franchisee/Taxi. Same WABA/token as Malappuram.
+const SHEET_ID_WORKHOME = process.env.SHEET_ID_97452 || '1GzUVSet1yOcYrZOtzXvpKNO9ZyQ7TXy-nZlqpVANuhE';
+const PHONE_NUMBER_ID_WORKHOME = process.env.PHONE_NUMBER_ID_97452 || '1524831940714881';
+const WHATSAPP_TOKEN_WORKHOME = process.env.WHATSAPP_TOKEN_97452 || WHATSAPP_TOKEN_MALAPPURAM || '';
+function isWorkHomePhoneId(pid){ return String(pid||'')===String(PHONE_NUMBER_ID_WORKHOME); }
+function dbg97452(stage,obj){ try{ const o=obj||{}; const safe={}; for(const k of Object.keys(o)){ if(/token|secret|body|name|address/i.test(k)) continue; let v=o[k]; if(k==='from') v='...'+String(v||'').slice(-4); if(k==='sheetId') v='...'+String(v||'').slice(-6); safe[k]=v; } safe.token=WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'; console.log('DBG97452 '+stage+' '+JSON.stringify(safe)); }catch(e){} }
 // Gmail itself is NOT in code - it is only for sharing the Sheet + Meta account access.
 
 // ===== V364.234 - Company + Malappuram + Calicut. =====
@@ -324,14 +330,16 @@ function svcTitles(lang){
 const TEST_NUMBERS = new Set(['8590175977','918590175977','8590183646','918590183646']);
 function isTestNumber(uid){ try{ const d=String(uid||'').replace(/[^0-9]/g,''); return TEST_NUMBERS.has(d) || TEST_NUMBERS.has(d.slice(-10)); }catch(e){ return false; } }
 function isMalappuramPhoneId(pid){ return String(pid||'')==='1481022538422254'; }
-function getWhatsAppTokenForPhoneId(pid){ const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
-function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
+function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_TOKEN_WORKHOME) return WHATSAPP_TOKEN_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.token) return f.token; if(isMalappuramPhoneId(pid) && WHATSAPP_TOKEN_MALAPPURAM) return WHATSAPP_TOKEN_MALAPPURAM; if(!pid || String(pid)===String(PHONE_NUMBER_ID)) return WHATSAPP_TOKEN; /* V364.193 SINGLE-TOKEN FALLBACK: only one app popzup / one WHATSAPP_TOKEN in Render - use it for Malappuram when its own token env is empty. Only NO TOKEN if even WHATSAPP_TOKEN is empty. */ if(WHATSAPP_TOKEN) return WHATSAPP_TOKEN; return ''; }
+function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.246 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.246 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.246 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.246 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.247 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.247 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.247 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.247 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.247 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
+dbg97452('BOOT',{pid:PHONE_NUMBER_ID_WORKHOME,sheetId:SHEET_ID_WORKHOME});
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
@@ -2195,6 +2203,58 @@ async function getSheets(){
   }catch(e){ console.log('getSheets error', e.message); lastSheetError = e.message; sheetsClient = null; sheetsClientAt = 0; return null; }
 }
 
+
+
+// V364.247 SHEET HEADERS maintained in server.js for ALL sheets. Failure never blocks boot/messages.
+const SHEET_HEADERS = {
+ System_Logs:['Date','Phone','Event','Step'],
+ Franchise_Funnel:['Date','Phone','Language','Source / Detail','Status / Position'],
+ Registration_Fee:['Date','Phone','Franchise Type','Registration Fee','Full Fee','Razorpay Link','Date IST'],
+ Payments:['Date','Phone','Source','Amount / Detail','Status','Summary'],
+ Fired_Loser_List:['Phone','Name','Last_Came_On','Source','Status','Fired_Flag','Duplication_Check'],
+ Ride_Hailing:['Date','Phone','Language','Source / Detail','Status / Position'],
+ Business_Directory:['Date','Phone','Language','Source / Detail','Status / Position'],
+ Delivery:['Date','Phone','Language','Source / Detail','Status / Position'],
+ Booking:['Date','Phone','Language','Source / Detail','Status / Position'],
+ Master_Leads:['Date','Phone','Language','Source','Detail','Status / Position']
+};
+async function ensureSheetHeaders(){
+ try{
+  const sheets=await getSheets(); if(!sheets) return;
+  const ids=[...new Set([SHEET_ID,SHEET_ID_MALAPPURAM,SHEET_ID_CALICUT,SHEET_ID_TRIVANDRUM,SHEET_ID_WORKHOME].map(x=>String(x||'')).filter(Boolean))];
+  for(const sheetId of ids){
+   try{
+    let meta=await sheets.spreadsheets.get({spreadsheetId:sheetId});
+    let tabs={}; (meta.data.sheets||[]).forEach(s=>{ tabs[s.properties.title]=s.properties.sheetId; });
+    const missing=Object.keys(SHEET_HEADERS).filter(t=>!(t in tabs));
+    if(missing.length){ await sheets.spreadsheets.batchUpdate({spreadsheetId:sheetId,requestBody:{requests:missing.map(title=>({addSheet:{properties:{title}}}))}});
+      meta=await sheets.spreadsheets.get({spreadsheetId:sheetId}); tabs={}; (meta.data.sheets||[]).forEach(s=>{ tabs[s.properties.title]=s.properties.sheetId; }); }
+    for(const tab of Object.keys(SHEET_HEADERS)){
+     try{
+      const want=SHEET_HEADERS[tab];
+      const res=await sheets.spreadsheets.values.get({spreadsheetId:sheetId,range:`'${tab}'!A1:G1`});
+      const row=((res.data.values||[])[0]||[]).map(x=>String(x||'').trim());
+      const isEqual=row.length>=want.length && want.every((h,i)=>row[i]===h);
+      let action='skip';
+      if(!isEqual){
+        const isEmpty=row.every(x=>!x);
+        const joined=row.join(' ').toLowerCase();
+        const isOldHeader=/phone|franchise_type|date|name/.test(joined);
+        if(isEmpty) action='write';
+        else if(isOldHeader) action='replace';
+        else { action='insert';
+          await sheets.spreadsheets.batchUpdate({spreadsheetId:sheetId,requestBody:{requests:[{insertDimension:{range:{sheetId:tabs[tab],dimension:'ROWS',startIndex:0,endIndex:1},inheritFromBefore:false}}]}}); }
+        await sheets.spreadsheets.values.update({spreadsheetId:sheetId,range:`'${tab}'!A1`,valueInputOption:'USER_ENTERED',requestBody:{values:[want]}});
+      }
+      console.log('SHEET HEADER OK ...'+sheetId.slice(-6)+' '+tab+' '+action);
+      if(sheetId===String(SHEET_ID_WORKHOME)) dbg97452('HEADER',{sheetId:sheetId,tab:tab,action:action});
+     }catch(e){ console.log('SHEET HEADER FAIL ...'+sheetId.slice(-6)+' '+tab+' '+e.message); }
+    }
+   }catch(e){ console.log('SHEET HEADER FAIL ...'+sheetId.slice(-6)+' '+e.message); }
+  }
+ }catch(e){ console.log('ensureSheetHeaders fail (non-fatal)',e.message); }
+}
+setTimeout(()=>{ ensureSheetHeaders().catch(()=>{}); },20000);
 
 const ALLOWED_SHEETS = ['System_Logs','Master_Leads','Franchise_Funnel','Payments','Ride_Hailing','Business_Directory','Delivery','Booking','Registration_Fee','JOB_SEEKER'];
 const OLD_TABS_MAP = {
@@ -4678,6 +4738,7 @@ app.post('/webhook', async(req,res)=>{
     if(globalThis.__teamPaused && globalThis.__teamPaused.has(String(uid))){ try{ await saveToSheet('System_Logs',[getISTTime(),String(uid),'ml','V340 Team Paused','Maya paused - team handling','Paused',HELP_ADMIN,'V340 Paused',''],false); }catch(e){} return; }
     let txt = msg.text?.body||'';
     let btnId = msg.button?.payload || msg.interactive?.button_reply?.id || msg.interactive?.list_reply?.id || '';
+    if(isWorkHomePhoneId(incomingPhoneId)) dbg97452('IN',{pid:incomingPhoneId,display:String(value?.metadata?.display_phone_number||'').slice(-4),from:uid,type:msg.type,btnId:btnId,hasText:!!txt});
     // V364.189 DOUBLE-CLICK DEDUP: same button tapped twice within 120s = ignore 2nd tap. In-memory only (120s window) - no extra Redis writes. Prevents 2 reminders / double sends from one double-click.
     if(btnId){ const _dcMap = (globalThis.__v364_183_clickDedup ||= new Map()); const _dcKey = uid+':'+btnId; const _dcLast = _dcMap.get(_dcKey)||0; if(Date.now()-_dcLast < 120*1000){ console.log(`V364.189 DEDUP double-click ignored ${btnId} uid=${uid}`); return; } _dcMap.set(_dcKey, Date.now()); }
     // V364.174 P6: real user message -> idle cap resets (next session may send 1 idle again).
@@ -6113,7 +6174,12 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
       await setState(uid,{lang:clang, lastStep:'V270 - Lang Confirmed '+clang, phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), lead:(state.lead||{})}); // V268: NEVER wipe AI memory on lang tap
       clearReminders(uid);
       // V364.229 P2 + P5: after language -> Company=Company Video (Franchise_Funnel), Franchisee=Taxi (Ride_Hailing). Set home sheet now.
-      if(isFranchiseePhoneId(incomingPhoneId) && state.preIntent!=='business_opportunity'){
+      if(isWorkHomePhoneId(incomingPhoneId)){
+        dbg97452('ROUTE',{pid:incomingPhoneId,from:uid,lang:clang,sheetId:SHEET_ID_WORKHOME});
+        await setState(uid,{lang:clang, lastStep:'Work243 - Type', phoneId:incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), sheetChoice:'Franchise_Funnel', preIntent:null, work243:{formStep:null,submitted:false}, lead:{...(state.lead||{}), intent:'work_earn', funnel:'WORK_EARN'}});
+        const _whMsg=clang==='ml' ? `💼 **Work & Earn** 🙏\n\nനിങ്ങൾ എങ്ങനെ ജോലി ചെയ്യാൻ ആഗ്രഹിക്കുന്നു?` : clang==='hi' ? `💼 **Work & Earn** 🙏\n\nआप कैसे काम करना चाहते हैं?` : `💼 **Work & Earn** 🙏\n\nHow do you want to work?`;
+        await sendWithDelay(interactiveButton(uid,_whMsg,[{id:'WORK_BIZ',title:'With Business'},{id:'WORK_PART',title:'Part Time'}],incomingPhoneId));
+      } else if(isFranchiseePhoneId(incomingPhoneId) && state.preIntent!=='business_opportunity'){
         await setState(uid,{lang:clang, lastStep:'Taxi - Driver/Customer Choice', phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), sheetChoice:'Ride_Hailing', preIntent:null, lead:{...(state.lead||{}), intent:'service_taxi'}});
         const _rideTxt=langEnforce229(clang, franchiseeRideAfterLang229(clang), 'franchiseeRide');
         try{ await sendWithDelay(interactiveButton(uid,_rideTxt,[{id:'SVC_CUSTOMER',title: clang==='ml'?'🧍 കസ്റ്റമർ':clang==='hi'?'🧍 Customer':'🧍 Customer'},{id:'SVC_DRIVER',title: clang==='ml'?'🚗 ഡ്രൈവർ':clang==='hi'?'🚗 Driver':'🚗 Driver'}], incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_rideTxt, incomingPhoneId)); }
@@ -8491,7 +8557,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.242', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.246', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.247', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8698,7 +8764,7 @@ loadDay(0);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.246', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.247', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
