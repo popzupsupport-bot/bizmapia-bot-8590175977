@@ -6262,7 +6262,7 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
         try{ await sendWithDelay(singleCta(uid,_appTxt243,{title:'📱 Download App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_appTxt243, incomingPhoneId)); }
         try{ scheduleReminder(uid,'app_chain:VIDEO',clang,5*60*1000,incomingPhoneId); }catch(e){ console.log('V364.244 app_chain schedule fail',e.message); }
       }
-await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId,'LANG tap -> 2 buttons Business + Use Other Services','Lang',HELP_ADMIN,'Lang',''],false); // V364.225: was 'V275...' which the V202 banned-log filter dropped
+await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId, isWorkHomePhoneId(incomingPhoneId)?'LANG tap -> Work243 Type (With Business / Part Time)':(isFranchiseePhoneId(incomingPhoneId)&&state.preIntent!=='business_opportunity')?'LANG tap -> Taxi Driver/Customer Choice':'LANG tap -> Customer App Sent','Lang',HELP_ADMIN,'Lang',''],false); // V364.252 label per route, was old '2 buttons Business + Use Other Services' for all
       return;
     }
     if(!btnId && msg.type==='text' && txt && state.lang){
@@ -8611,7 +8611,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.242', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.252', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
 app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.252', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
@@ -8646,9 +8646,9 @@ app.get('/render-stats', async(req,res)=>{
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.242', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.242', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.242', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.242', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:'V364.252', checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:'V364.252', lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:'V364.252', lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:'V364.252', firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
@@ -8668,7 +8668,7 @@ app.get('/team-inbox-data', async(req,res)=>{ /* V364.234 inbox data open - NO k
   else if(sort==='most') chats.sort((a,b)=> (b.count||0)-(a.count||0));
   else if(sort==='name') chats.sort((a,b)=> String(a.phone||'').localeCompare(String(b.phone||'')));
   else chats.sort((a,b)=> String((b.last&&b.last.time)||'').localeCompare(String((a.last&&a.last.time)||''))); // newest
-  res.json({ok:true, live:true, version:'V364.190', time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, chats: chats.slice(0, limit)});
+  res.json({ok:true, live:true, version:'V364.252', time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, chats: chats.slice(0, limit)});
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 // V364.189 - /team-inbox = full HTML inbox, no separate .htm needed. ?format=json keeps the old JSON API.
 // V364.189 - /team-inbox = WhatsApp Business theme + sorting. ?format=json keeps the old JSON API.
@@ -8681,7 +8681,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
     /* V364.234 inbox JSON open - NO key needed */
     const _bots={}; for(const _r of globalThis.__teamInboxLog){ const _k=String(_r.botPhoneId||'')+'|'+String(_r.botNumber||''); _bots[_k]=(_bots[_k]||0)+1; }
     const bots=Object.entries(_bots).map(([k,c])=>{ const [botPhoneId,botNumber]=k.split('|'); return {botPhoneId, botNumber, count:c}; });
-    return res.json({ok:true, live:true, version:'V364.190 INBOX-PERSIST', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
+    return res.json({ok:true, live:true, version:'V364.252', time:getISTTime(), paused:[...globalThis.__teamPaused], filter:_filter||null, bots, from: _from||null, to: _to||null, chats: teamInboxChats(_filter||null, _dated), total: _dated.length});
   }
   // V364.186 - separate + combined, bot flow untouched. NUM = bot Phone ID, locked per page, URL only - the page UI can never change it. Digits-only: a raw query value inside the page would allow HTML/JS injection.
   const num = String(_filter||'').replace(/[^0-9]/g,''); const NUM = num;
@@ -8847,7 +8847,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.252', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.242';
+const V364_VERSION = 'V364.252';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
@@ -8869,7 +8869,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.242', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.252', checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
 // ===== END V364 =====
 
 
@@ -8878,7 +8878,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:'V364.242', checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.242', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:'V364.252', inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
 // ===== END V364 INBOX GUARANTEE =====
 
 
@@ -8901,7 +8901,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.242 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.242-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.85: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.252 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.252-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
