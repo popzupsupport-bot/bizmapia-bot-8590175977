@@ -4871,6 +4871,12 @@ app.post('/webhook', async(req,res)=>{
     // V364.243 Work form: free text = form answer, not doubt.
     if(!btnId && txt && state.work243 && state.work243.formStep){
       const _w243=state.work243, _lg243=state.lang||'ml', _field243=_w243.formStep;
+      // V364.252: doubt in Work form = explain again + re-ask SAME field, never save as field / advance (live: 'Onnude kaaryaghal manassilakki theruuu' saved as address)
+      if(/manassila|manasila|onnude|onnude|veendum|veendum|explain|samjha|samajh nahi|മനസ്സിലായില്ല|മനസ്സിലാക്കി|ഒന്നൂടെ|വീണ്ടും|വിശദീകര|समझा|समझ नहीं|फिर से बत|doubt|സംശയം|संदेह/i.test(String(txt))){
+        const _exp252=_lg243==='ml'?'😊 തീർച്ചയായും, ഒന്നൂടെ പറയാം.\n\n💼 വീട്ടിലിരുന്ന് ജോലി ചെയ്ത് സമ്പാദിക്കാം. വാഹന രജിസ്ട്രേഷൻ, ബിസിനസ് ലിസ്റ്റിംഗ്, ഡെലിവറി എന്നിവയ്ക്ക് ആളുകളെ സഹായിക്കുക, അവരുടെ സംശയങ്ങൾ തീർക്കുക, ദിവസവും രജിസ്ട്രേഷന് സഹായിക്കുക എന്നതാണ് ജോലി.\n\nആദ്യം നിങ്ങളുടെ വിവരങ്ങൾ രജിസ്റ്റർ ചെയ്യണം. അതിനാണ് ഈ ചോദ്യങ്ങൾ. 🙏':_lg243==='hi'?'😊 ज़रूर, फिर से बताती हूँ।\n\n💼 घर बैठे काम करके कमाएँ। वाहन पंजीकरण, व्यवसाय लिस्टिंग और डिलीवरी में लोगों की मदद करना, उनके संदेह दूर करना और रोज़ पंजीकरण में मदद करना ही काम है।\n\nपहले आपकी जानकारी पंजीकृत करनी है, इसीलिए ये सवाल हैं। 🙏':'😊 Of course, let me explain again.\n\n💼 Work from home and earn. The work is helping people with vehicle registration, business listing and delivery, clearing their doubts and helping with registration daily.\n\nFirst we register your details, that is why these questions. 🙏';
+        const _ask252={name:_lg243==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':_lg243==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',address:_lg243==='ml'?'🏠 നിങ്ങളുടെ വിലാസം അയയ്ക്കൂ:':_lg243==='hi'?'🏠 अपना पता भेजिए:':'🏠 Please send your address:',place:_lg243==='ml'?'📍 നിങ്ങളുടെ സ്ഥലം അയയ്ക്കൂ:':_lg243==='hi'?'📍 अपना स्थान भेजिए:':'📍 Please send your place:',contact:_lg243==='ml'?'📞 നിങ്ങളുടെ ബന്ധപ്പെടാനുള്ള നമ്പർ അയയ്ക്കൂ:':_lg243==='hi'?'📞 अपना संपर्क नंबर भेजिए:':'📞 Please send your contact number:'}[_field243];
+        await sendWithDelay(textMessage(uid,_exp252+'\n\n'+_ask252,incomingPhoneId)); return;
+      }
       _w243[_field243]=String(txt).trim();
       const _order243=['name','address','place','contact']; const _next243=_order243[_order243.indexOf(_field243)+1]||null;
       _w243.formStep=_next243; state.work243=_w243; state.lastStep='Work243 - Form '+(_next243||'Declaration'); state.phoneId=incomingPhoneId; await setState(uid,state);
