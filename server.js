@@ -1,4 +1,4 @@
-// Server V364.249 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
+// Server V364.250 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.242 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
 // V364.234 - Built from V364.232 - INBOX WITHOUT KEY: /team-inbox, /team-inbox-data, /team-inbox/reply, /team-inbox/pause, /team-inbox/template-reminder all work with NO ?key= in URL, per owner request. WARNING: anyone with the inbox URL can now read chats and send replies - do NOT share the link publicly. All OTHER admin routes (wipe/export/fire/clear/sheet-data) stay fail-closed behind ADMIN_KEY. Inbox-complete fix from 232 kept. Do NOT deploy 229/230/231/232.
@@ -334,11 +334,11 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.249 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.249 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.249 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.249 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
-console.log('V364.249 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
+console.log('V364.250 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.250 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.250 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.250 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.250 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
 dbg97452('BOOT',{pid:PHONE_NUMBER_ID_WORKHOME,sheetId:SHEET_ID_WORKHOME});
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
@@ -751,12 +751,13 @@ function drvFriendlyStepName(lastStep, lang){
   if(/Capacity/i.test(s)) return t('നിക്ഷേപ ശേഷി തിരഞ്ഞെടുക്കൽ','निवेश क्षमता चुनना','Choosing Investing Capacity');
   if(/Pay|EMI|Reg/i.test(s)) return t('രജിസ്ട്രേഷൻ ഫീ','Registration Fee','Registration Fee');
   if(/Q1/i.test(s)) return t('നിങ്ങളുടെ ആവശ്യം','आवश्यकता समझना','Understanding Your Need');
-  if(/Work243 - Type/i.test(s)) return t('Work & Earn തിരഞ്ഞെടുക്കൽ','Work & Earn चुनना','Choosing Work & Earn');
+  if(/Work243 - Type/i.test(s)) return t('ജോലി ചെയ്ത് സമ്പാദിക്കാം','काम करके कमाएँ','Choosing Work and Earn');
+  if(/Work243 - Care Centre/i.test(s)) return t('പരിചരണ കേന്ദ്രം','देखभाल केंद्र','Care Centre');
   if(/Work243 - Terms/i.test(s)) return t('നിബന്ധനകൾ','नियम और शर्तें','Terms & Conditions');
-  if(/Work243 - Service/i.test(s)) return t('Cab Data / Business Data തിരഞ്ഞെടുക്കൽ','Cab Data / Business Data चुनना','Choosing Cab Data / Business Data');
+  if(/Work243 - Service/i.test(s)) return t('ടാക്സി / ബിസിനസ് വിവരങ്ങൾ തിരഞ്ഞെടുക്കൽ','टैक्सी / व्यवसाय जानकारी चुनना','Choosing Cab / Business Data');
   if(/Work243 - Form/i.test(s)) return t('വിവരങ്ങൾ നൽകൽ','जानकारी देना','Giving your details');
-  if(/Work243 - Declaration/i.test(s)) return t('Declaration','Declaration','Declaration');
-  if(/Work243/i.test(s)) return t('Work & Earn','Work & Earn','Work & Earn');
+  if(/Work243 - Declaration/i.test(s)) return t('പ്രഖ്യാപനം','घोषणा','Declaration');
+  if(/Work243/i.test(s)) return t('ജോലി ചെയ്ത് സമ്പാദിക്കാം','काम करके कमाएँ','Work and Earn');
   return t('അവസാനം നിർത്തിയ സ്ഥലം','जहाँ आप रुके थे','where you stopped');
 }
 function getIdleStepLine(lang, lastStep){
@@ -2955,6 +2956,7 @@ function drvScheduleTimedChain(uid, lang, phoneId, chainId){
 }
 // V364.164 EXACT REPEAT: free-text never jumps. Re-send the exact last buttoned step (exact text + exact buttons). Falls back to repeatLastStep only if nothing was saved.
 async function repeatExactLastStep(uid, state, lang, phoneId){
+  if(String(state.lastStep||'').startsWith('Work243') || state.work243 || (typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId))) return await repeatLastStep(uid, state, lang, phoneId); // V364.250 exact Work step, updated lines
   try{ let _lb = (globalThis.__lastButtoned && globalThis.__lastButtoned[String(uid)]) || null; if(!_lb && redisReady && redis){ try{ const _raw = await redis.get('lastBtn:'+String(uid)); if(_raw) _lb = JSON.parse(_raw); }catch(e){} } if(_lb && _lb.text && _lb.buttons && _lb.buttons.length){ try{ let _gen155b = (globalThis.__flowGen155 && globalThis.__flowGen155[String(uid)]) || (globalThis.__flowGen && globalThis.__flowGen[String(uid)]) || 0; if(_gen155b && _lb.at && _lb.at < _gen155b){ console.log('V364.164 STALE-LASTBTN dropped', uid); return await repeatLastStep(uid, state, lang, phoneId); } }catch(e){} return await sendWithDelay(interactiveButton(uid, _lb.text, _lb.buttons.map(b=>({id:b.id,title:b.title})), phoneId)); } }catch(e){}
   return await repeatLastStep(uid, state, lang, phoneId);
 }
@@ -2964,6 +2966,17 @@ async function repeatLastStep(uid, state, lang, phoneId){
   const sub = state.sub||'';
   console.log(`REPEAT LAST STEP for ${uid} via ${phoneId} - last:${last} sub:${sub} lang:${lang}`);
   const level = state.reminderLevel || 1;
+  // V364.250: Work flow repeat - exact current Work step only, never generic menu.
+  if(String(last).startsWith('Work243') || state.work243 || (typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId))){
+    const _w250=state.work243||{};
+    if(_w250.submitted || /Submitted|Cancelled/.test(last)) return;
+    if(/Care Centre/.test(last)) return await sendWithDelay(interactiveButton(uid, lang==='ml'?"🏠 *പരിചരണ കേന്ദ്രം*\n\nടാക്സി സേവനത്തിനോ ബിസിനസ് പട്ടികപ്പെടുത്തലിനോ വേണ്ടി ജോലി ചെയ്യാം.\n\nരണ്ട് രീതികൾ:\n1️⃣ *സ്വയം* — സ്വന്തം പ്രചാരണം നടത്തി ആളുകളെ കൊണ്ടുവരാം. (നിക്ഷേപം വേണ്ട)\n2️⃣ *വിവരങ്ങൾ* — കമ്പനി തരുന്ന ആളുകളുടെ വിവരങ്ങൾ പിന്തുടരാം. (നിക്ഷേപം വേണം)\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:":lang==='hi'?"🏠 *देखभाल केंद्र*\n\nटैक्सी सेवा या व्यवसाय सूची के लिए काम कर सकते हैं।\n\nदो तरीके:\n1️⃣ *स्वयं* — अपना प्रचार करके लोगों को ला सकते हैं। (निवेश नहीं चाहिए)\n2️⃣ *जानकारी* — कंपनी द्वारा दी गई लोगों की जानकारी का अनुसरण कर सकते हैं। (निवेश चाहिए)\n\n👇 एक चुनें:":"\ud83c\udfe0 *Care Centre*\n\nYou can work for Online Taxi or Business Listing.\n\nTwo ways:\n1\ufe0f\u20e3 *Self* \u2014 Do your own promotion and bring people. (No investment)\n2\ufe0f\u20e3 *Data* \u2014 Follow up the details of people given by the company. (Investment required)\n\n\ud83d\udc47 Please choose one:", [{id:'WORK_SELF',title:lang==='ml'?'സ്വയം':lang==='hi'?'स्वयं':'Self'},{id:'WORK_DATA',title:lang==='ml'?'വിവരങ്ങൾ':lang==='hi'?'जानकारी':'Data'}], phoneId));
+    if(/Service/.test(last)) return await sendWithDelay(interactiveButton(uid, lang==='ml'?'ഏത് സേവനത്തിന്?':lang==='hi'?'किस सेवा के लिए?':'For which service?', [{id:'WORK_CAB',title:lang==='ml'?'ടാക്സി വിവരങ്ങൾ':lang==='hi'?'टैक्सी जानकारी':'Cab Data'},{id:'WORK_BIZDATA',title:lang==='ml'?'ബിസിനസ് വിവരങ്ങൾ':lang==='hi'?'व्यवसाय जानकारी':'Business Data'}], phoneId));
+    if(_w250.formStep || /Form/.test(last)){ const _f250=_w250.formStep||'name'; const _ask250={name:lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',address:lang==='ml'?'🏠 നിങ്ങളുടെ വിലാസം അയയ്ക്കൂ:':lang==='hi'?'🏠 अपना पता भेजिए:':'🏠 Please send your address:',place:lang==='ml'?'📍 നിങ്ങളുടെ സ്ഥലം അയയ്ക്കൂ:':lang==='hi'?'📍 अपना स्थान भेजिए:':'📍 Please send your place:',contact:lang==='ml'?'📞 നിങ്ങളുടെ ബന്ധപ്പെടാനുള്ള നമ്പർ അയയ്ക്കൂ:':lang==='hi'?'📞 अपना संपर्क नंबर भेजिए:':'📞 Please send your contact number:'}[_f250]; return await sendWithDelay(textMessage(uid,_ask250,phoneId)); }
+    if(/Declaration/.test(last)){ const _dl250=lang==='ml'?{h:'പ്രഖ്യാപനം',n:'പേര്',a:'വിലാസം',p:'സ്ഥലം',c:'ബന്ധപ്പെടാനുള്ള നമ്പർ',t:'രീതി'}:lang==='hi'?{h:'घोषणा',n:'नाम',a:'पता',p:'स्थान',c:'संपर्क नंबर',t:'प्रकार'}:{h:'Declaration',n:'Name',a:'Address',p:'Place',c:'Contact',t:'Type'}; const _dv250=(v)=>{const _m250={'With Business':{ml:'ബിസിനസിനൊപ്പം',hi:'व्यवसाय के साथ',en:'With Business'},'Part Time':{ml:'ഭാഗിക സമയം',hi:'आंशिक समय',en:'Part Time'},'Self':{ml:'സ്വയം',hi:'स्वयं',en:'Self'},'Data':{ml:'വിവരങ്ങൾ',hi:'जानकारी',en:'Data'},'Cab':{ml:'ടാക്സി',hi:'टैक्सी',en:'Cab'},'Business':{ml:'ബിസിനസ്',hi:'व्यवसाय',en:'Business'}}; return (_m250[v]&&_m250[v][lang])||v||'';}; const _cons250=lang==='ml'?'ഞാൻ എന്റെ സമ്മതത്തോടെ എന്റെ വിവരങ്ങൾ നൽകുന്നു. Bizmapia കമ്പനിയിൽ എന്റെ രജിസ്ട്രേഷൻ നടപടികൾ തുടങ്ങാനും, പരിചരണ കേന്ദ്രം എന്ന ചുമതലയിൽ കമ്പനിയോടൊപ്പം വരുമാനം തുടങ്ങാനും, കമ്പനി ഉദ്യോഗസ്ഥർ നൽകുന്ന നിർദ്ദേശങ്ങൾ പാലിക്കാൻ ഞാൻ സമ്മതിക്കുന്നു.':lang==='hi'?'मैं अपनी सहमति से अपनी जानकारी दे रहा हूँ। Bizmapia कंपनी में मेरा पंजीकरण शुरू करने और देखभाल केंद्र की भूमिका में कंपनी के साथ आय शुरू करने के लिए, कंपनी के अधिकारियों द्वारा दिए गए निर्देशों का पालन करने के लिए मैं सहमत हूँ।':'I hereby share my details with my consent to start my registration formalities with Bizmapia company, and I agree to follow the guidelines instructed by company officials to start earning with the company in my role as Care Centre.'; return await sendWithDelay(interactiveButton(uid,`📋 *${_dl250.h}*\n\n${_dl250.n}: ${_w250.name||''}\n${_dl250.a}: ${_w250.address||''}\n${_dl250.p}: ${_w250.place||''}\n${_dl250.c}: ${_w250.contact||''}\n${_dl250.t}: ${_dv250(_w250.type)} | ${_dv250(_w250.mode)} | ${_dv250(_w250.service)}\n\n${_cons250}`, [{id:'WORK_SUBMIT',title:lang==='ml'?'✅ സമർപ്പിക്കുക':lang==='hi'?'✅ जमा करें':'✅ Submit'},{id:'WORK_CANCEL',title:lang==='ml'?'❌ റദ്ദാക്കുക':lang==='hi'?'❌ रद्द करें':'❌ Cancel'}], phoneId)); }
+    if(/Terms/.test(last)){ /* exact terms message is last buttoned */ }
+    else return await sendWithDelay(interactiveButton(uid, lang==='ml'?'💼 *ജോലി ചെയ്ത് സമ്പാദിക്കാം* 🙏\n\nനിങ്ങൾ എങ്ങനെ ജോലി ചെയ്യാൻ ആഗ്രഹിക്കുന്നു?':lang==='hi'?'💼 *काम करके कमाएँ* 🙏\n\nआप कैसे काम करना चाहते हैं?':'💼 *Work and Earn* 🙏\n\nHow do you want to work?', [{id:'WORK_BIZ',title:lang==='ml'?'ബിസിനസിനൊപ്പം':lang==='hi'?'व्यवसाय के साथ':'With Business'},{id:'WORK_PART',title:lang==='ml'?'ഭാഗിക സമയം':lang==='hi'?'आंशिक समय':'Part Time'}], phoneId));
+  }
   // PAY STEP - TOP PRIORITY FOR REMINDERS - Handled in scheduleReminder for escalated text, but keep fallback
   if(last.includes('Pay Reg') || last.includes('✅ EMI Selected') || last.includes('Not Paid') || last.includes('Pay Rs') || last.startsWith('Pay ')){
     const fee = state.fee||15;
@@ -3031,6 +3044,7 @@ async function repeatLastStep(uid, state, lang, phoneId){
   // A saved step armed before the 1988 generation stamp is stale - never resend it.
   try{ let _lb153 = (globalThis.__lastButtoned && globalThis.__lastButtoned[String(uid)]) || null; if(!_lb153 && redisReady && redis){ try{ const _raw153 = await redis.get('lastBtn:'+String(uid)); if(_raw153) _lb153 = JSON.parse(_raw153); }catch(e){} } let _stale155 = false; try{ const _gen155c = (globalThis.__flowGen155 && globalThis.__flowGen155[String(uid)]) || (globalThis.__flowGen && globalThis.__flowGen[String(uid)]) || 0; if(_gen155c && _lb153 && _lb153.at && _lb153.at < _gen155c) _stale155 = true; }catch(e){} if(_stale155){ console.log('V364.164 STALE-LASTBTN dropped (universal)', uid); } else if(_lb153 && _lb153.text && _lb153.buttons && _lb153.buttons.length){ return await sendWithDelay(interactiveButton(uid, _lb153.text, _lb153.buttons.map(b=>({id:b.id,title:b.title})), phoneId)); } }catch(e){}
 // V297: Old mainMenu KILLED here too - repeatLastStep must never send 'Thank you for selecting English' + 5 services again. Send 2 buttons only.
+  if(last && !/First Message|Language|V296 - Universal/.test(last)){ return await sendWithDelay(textMessage(uid, lang==='ml'?'🙏 നമ്മൾ ഇവിടെ തന്നെയുണ്ട്. അവസാനം ചോദിച്ചതിന് മറുപടി തരൂ, അവിടെ നിന്ന് തുടരാം.':lang==='hi'?'🙏 हम यहीं हैं। आखिरी सवाल का जवाब दीजिए, वहीं से आगे बढ़ेंगे।':'🙏 We are right here. Please reply to the last question and we will continue from there.', phoneId)); } // V364.250
   if(isFranchiseePhoneId(phoneId)){ await sendFranchiseeServicesMenu(uid, (typeof state!=='undefined' && state.lang)||'ml', phoneId); } else { await sendWithDelay(interactiveButton(uid, (lang==='ml' ? `
 
 നിങ്ങൾക്ക് എന്താണ് വേണ്ടത് എന്ന് സ്വന്തം വാക്കുകളിൽ പറഞ്ഞാലും ചുവടെ നൽകുന്ന ബട്ടണുകളിൽ അമർത്തിയാലും മതി, ഞാൻ ശരിയായ ഓപ്ഷൻ കണ്ടുപിടിക്കാൻ ഞാൻ നിങ്ങളെ സഹായിക്കാം. 🤝
@@ -4457,8 +4471,13 @@ function v364_4_isNotInterested(txt){
   // V364.222: UNANCHORED - "No, Venda" / "Venda, No" / "no venda" must ALL match. Bare "no" alone still does NOT match (it is an answer to the current question).
   return /(not interested|not intrested|no interest|no thanks|no thank you|not now|no need|talparyam\s*illa|interest\s*illa|not intrested)/.test(low) || /\b(vend|vendaa?|venda|illa|illla)\b/.test(low) || /no\s*,?\s*venda/.test(low) || /venda\s*,?\s*no/.test(low);
 }
-function v364_4_friendlyStep(step){
-  const s=String(step||'');
+function v364_4_friendlyStep(step, lang){
+  const s=String(step||''); const _t=(ml,hi,en)=>lang==='ml'?ml:lang==='hi'?hi:en;
+  if(/Work243 - Care Centre/.test(s)) return _t('പരിചരണ കേന്ദ്രം','देखभाल केंद्र','Care Centre');
+  if(/Work243 - Service/.test(s)) return _t('ടാക്സി / ബിസിനസ് വിവരങ്ങൾ തിരഞ്ഞെടുക്കൽ','टैक्सी / व्यवसाय जानकारी चुनना','Choosing Cab / Business Data');
+  if(/Work243 - Form/.test(s)) return _t('വിവരങ്ങൾ നൽകൽ','जानकारी देना','Giving your details');
+  if(/Work243 - Declaration/.test(s)) return _t('പ്രഖ്യാപനം','घोषणा','Declaration');
+  if(/Work243/.test(s)) return _t('ജോലി ചെയ്ത് സമ്പാദിക്കാം','काम करके कमाएँ','Work and Earn');
   if(/Trust/.test(s)) return 'understanding trust';
   if(/Opportunity.*Detail|Capacity/.test(s)) return 'choosing the right opportunity';
   if(/Opportunity.*Ask/.test(s)) return 'choosing the right opportunity';
@@ -5108,7 +5127,7 @@ app.post('/webhook', async(req,res)=>{
       // Handle button taps for Continue / New Chat first
       if(btnId==='RESUME_CONTINUE'){
         const _saved47 = state.resumeFromStep || state.lastStep || '';
-        const _friendly47 = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_saved47) : _saved47);
+        const _friendly47 = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_saved47,state.lang) : _saved47);
         const _lang47 = state.lang || 'en';
         await setState(uid,{...state, lastStep:_saved47 || 'Business Opportunity - Resume', resumeFromStep:'', phoneId: incomingPhoneId, firedGate:'ALLOWED', stopped:false}); // V364.236: returning via Continue must clear STOPPED, else fired gate silences the very next message.
         // Resend SAME option for that step: Company Video -> See Video, Opportunity/Capacity -> capacity question, else Business/Service choice
@@ -5116,6 +5135,8 @@ app.post('/webhook', async(req,res)=>{
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n🎥 Company Video - please watch it, then reply "Seen".', incomingPhoneId));
         } else if(/Capacity|Opportunity/i.test(_saved47)){
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n👉 Which range fits you? 30K-1L / 2L-5L / 5L-15L ?', incomingPhoneId));
+        } else if(_saved47 && !/First Message|Language/.test(_saved47)) {
+          await repeatExactLastStep(uid, {...state, lastStep:_saved47}, _lang47, incomingPhoneId); // V364.250 exact step, never Business/Service again
         } else {
           await sendWithDelay(interactiveButton(uid, v364_7_continueText(_lang47,_friendly47), [{id:'AI_BUSINESS',title:(_lang47==='ml' ? 'ബിസിനസ്സ് അവസരം' : _lang47==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_lang47==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _lang47==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
         }
@@ -5132,7 +5153,7 @@ app.post('/webhook', async(req,res)=>{
         const _isFired47 = state && (state.firedGate || String(state.lastStep||'').includes('Fired'));
         if(_hasChat47 || _isFired47){
           const _lang47b = state.lang || 'en';
-          const _friendly47b = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep) : state.lastStep);
+          const _friendly47b = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep,state.lang) : state.lastStep);
           await setState(uid,{...state, resumeFromStep: state.lastStep, lastStep:'V364.85 - Resume - Ask Continue/New', phoneId: incomingPhoneId});
           await sendWithDelay(interactiveButton(uid, v364_7_resumeText(_lang47b,_friendly47b), [{id:'RESUME_CONTINUE',title:(_lang47b==='ml'?'തുടരൂ':_lang47b==='hi'?'जारी रखें':'Continue')},{id:'RESUME_NEW',title:(_lang47b==='ml'?'പുതിയ ചാറ്റ്':_lang47b==='hi'?'नई चैट':'New Chat')}], incomingPhoneId));
           return;
@@ -5364,7 +5385,7 @@ app.post('/webhook', async(req,res)=>{
       // Handle button taps for Continue / New Chat first
       if(btnId==='RESUME_CONTINUE'){
         const _saved47 = state.resumeFromStep || state.lastStep || '';
-        const _friendly47 = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_saved47) : _saved47);
+        const _friendly47 = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_saved47,state.lang) : _saved47);
         const _lang47 = state.lang || 'en';
         await setState(uid,{...state, lastStep:_saved47 || 'Business Opportunity - Resume', resumeFromStep:'', phoneId: incomingPhoneId, firedGate:'ALLOWED', stopped:false}); // V364.236: returning via Continue must clear STOPPED, else fired gate silences the very next message.
         // Resend SAME option for that step: Company Video -> See Video, Opportunity/Capacity -> capacity question, else Business/Service choice
@@ -5372,6 +5393,8 @@ app.post('/webhook', async(req,res)=>{
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n🎥 Company Video - please watch it, then reply "Seen".', incomingPhoneId));
         } else if(/Capacity|Opportunity/i.test(_saved47)){
           await sendWithDelay(textMessage(uid, v364_7_continueText(_lang47,_friendly47)+'\n\n👉 Which range fits you? 30K-1L / 2L-5L / 5L-15L ?', incomingPhoneId));
+        } else if(_saved47 && !/First Message|Language/.test(_saved47)) {
+          await repeatExactLastStep(uid, {...state, lastStep:_saved47}, _lang47, incomingPhoneId); // V364.250 exact step, never Business/Service again
         } else {
           await sendWithDelay(interactiveButton(uid, v364_7_continueText(_lang47,_friendly47), [{id:'AI_BUSINESS',title:(_lang47==='ml' ? 'ബിസിനസ്സ് അവസരം' : _lang47==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity')},{id:'AI_SERVICES',title:(_lang47==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _lang47==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services')}], incomingPhoneId));
         }
@@ -5388,7 +5411,7 @@ app.post('/webhook', async(req,res)=>{
         const _isFired47 = state && (state.firedGate || String(state.lastStep||'').includes('Fired'));
         if(_hasChat47 || _isFired47){
           const _lang47b = state.lang || 'en';
-          const _friendly47b = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep) : state.lastStep);
+          const _friendly47b = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep,state.lang) : state.lastStep);
           await setState(uid,{...state, resumeFromStep: state.lastStep, lastStep:'V364.85 - Resume - Ask Continue/New', phoneId: incomingPhoneId});
           await sendWithDelay(interactiveButton(uid, v364_7_resumeText(_lang47b,_friendly47b), [{id:'RESUME_CONTINUE',title:(_lang47b==='ml'?'തുടരൂ':_lang47b==='hi'?'जारी रखें':'Continue')},{id:'RESUME_NEW',title:(_lang47b==='ml'?'പുതിയ ചാറ്റ്':_lang47b==='hi'?'नई चैट':'New Chat')}], incomingPhoneId));
           return;
@@ -5492,7 +5515,9 @@ app.post('/webhook', async(req,res)=>{
         else if(/\bhindi\b|hindiyil|hindi\s*me/.test(_ll)) _newLang = 'hi';
         else if(/^\s*english\s*(please)?\s*[.!]*$/.test(_ll) || /\bin\s*english\b/.test(_ll)) _newLang = 'en';
         if(_newLang && _newLang !== state.lang){
-          await setState(uid,{...state, lang:_newLang, lastStep:'V364.135 - Lang Changed to '+_newLang, phoneId: incomingPhoneId});
+          const _act250b = !!(state.work243 || state.driverFlow || (state.lastStep && !/First Message|Language|V296 - Universal/.test(String(state.lastStep))));
+          await setState(uid,{...state, lang:_newLang, lastStep:_act250b?state.lastStep:'V364.135 - Lang Changed to '+_newLang, phoneId: incomingPhoneId});
+          if(_act250b){ await repeatExactLastStep(uid, {...state, lang:_newLang}, _newLang, incomingPhoneId); return; }
           const _lm = _newLang==='ml'
             ? `🙏 ശരി, ഇനി മലയാളത്തിൽ പറയാം. 😊\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത്? ബിസിനസ്സ് അവസരമാണോ, സേവനമാണോ?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:`
             : _newLang==='hi'
@@ -5735,6 +5760,9 @@ app.post('/webhook', async(req,res)=>{
         try{
       if(btnId==='HURRY_BUSINESS') btnId='AI_BUSINESS';
       else if(btnId==='HURRY_TAXI' || btnId==='HURRY_DELIVERY') btnId='AI_SERVICES';
+      else if(btnId==='HURRY_BACK' && (state.work243 || state.driverFlow || (state.lastStep && !/First Message|Language|V296 - Universal|Hurry Back/.test(String(state.lastStep))))){
+        await repeatExactLastStep(uid, state, state.lang||'ml', incomingPhoneId); return;
+      }
       else if(btnId==='HURRY_BACK'){
         // Send Business vs Services choice again, in user's language, short
         const _sl = state.lang || 'ml';
@@ -5920,7 +5948,7 @@ app.post('/webhook', async(req,res)=>{
         try{ await setState(uid, {...state, lang:_want, lastStep: state.lastStep||'Language Switched'}); }catch(_){}
         // Reply in NEW language confirming switch + bring back to current step (do not restart)
         const _step5 = state.lastStep||'';
-        const _conf = _want==='ml' ? `✅ മനസ്സിലായി! ഇനി മുതൽ *മലയാളത്തിൽ* മാത്രം സംസാരിക്കാം. 🙏\n\n📍 നമ്മൾ ഇപ്പോൾ *${v364_4_friendlyStep(_step5)}*-ൽ ആണ്. തുടരാൻ തയ്യാറാണോ?` : _want==='hi' ? `✅ समझ गया! अब से *हिन्दी* में ही बात करेंगे। 🙏\n\n📍 हम अभी *${v364_4_friendlyStep(_step5)}* पर हैं। आगे बढ़ने के लिए तैयार हैं?` : `✅ Got it! From now, we will speak *only in English*. 🙏\n\n📍 We are at *${v364_4_friendlyStep(_step5)}*. Are you ready to continue?`;
+        const _conf = _want==='ml' ? `✅ മനസ്സിലായി! ഇനി മുതൽ *മലയാളത്തിൽ* മാത്രം സംസാരിക്കാം. 🙏\n\n📍 നമ്മൾ ഇപ്പോൾ *${v364_4_friendlyStep(_step5,_want)}*-ൽ ആണ്. തുടരാൻ തയ്യാറാണോ?` : _want==='hi' ? `✅ समझ गया! अब से *हिन्दी* में ही बात करेंगे। 🙏\n\n📍 हम अभी *${v364_4_friendlyStep(_step5,_want)}* पर हैं। आगे बढ़ने के लिए तैयार हैं?` : `✅ Got it! From now, we will speak *only in English*. 🙏\n\n📍 We are at *${v364_4_friendlyStep(_step5,_want)}*. Are you ready to continue?`;
         // Only send confirm if this message was ONLY a language request (not "need malayalam + other content"). If it also has other content, let later handlers reply in new language.
         if(/^(need\s+(malayalam|english|hindi)|malayalam|english|hindi|change.*(malayalam|english|hindi)).*$/ .test(_low5) && _low5.length<40){
           try{ await sendWithDelay(textMessage(uid, _conf, incomingPhoneId)); }catch(_){}
@@ -6132,6 +6160,7 @@ app.post('/webhook', async(req,res)=>{
           const _q46 = _say46 + (vl==='ml' ? `\n\nഞങ്ങളിൽ നിന്ന് ഏത് opportunity ആണ് check ചെയ്യാൻ ആഗ്രഹിക്കുന്നത്?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:` : vl==='hi' ? `\n\nHumse kaun si opportunity check karna chahte hain?\n\n👇 Neeche ek par click karein:` : `\n\nWhich opportunity do you want to check from us?\n\n👇 Tap one below:`);
           const _b1 = (vl==='ml' ? 'ബിസിനസ്സ് അവസരം' : vl==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity');
           const _s1 = (vl==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : vl==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services');
+          if(state.work243 || state.driverFlow || (state.lastStep && !/First Message|Language|V296 - Universal|Voice - Ask/.test(String(state.lastStep)))){ await repeatExactLastStep(uid, {...state, lang:vl}, vl, incomingPhoneId); return; }
           await setState(uid,{...state, lang:vl, voiceFailCount:_vc, lastStep:'V364.85 - Voice - Ask Business/Service', phoneId: incomingPhoneId});
           await sendWithDelay(interactiveButton(uid,_q46,[{id:'AI_BUSINESS',title:_b1},{id:'AI_SERVICES',title:_s1}], incomingPhoneId));
           return;
@@ -6510,7 +6539,7 @@ You have seen in first video about our Company and now you are going to see abou
         await sendWithDelay(interactiveButton(uid, `👍 തുടരാം! 😊\n\n📍 നിങ്ങൾ നിർത്തിയത്: *Language selection*\n\n📋 What to do here: tap your language below, then I will ask what you need:`, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], phoneId));
         return;
       }
-      const _friendly = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep) : (state.lastStep||'last step'));
+      const _friendly = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(state.lastStep,state.lang) : (state.lastStep||'last step'));
       await sendWithDelay(textMessage(uid, v364_7_continueText(_sl, _friendly), phoneId));
       try{ await repeatLastStep(uid, state, _sl, phoneId); }catch(_){}
     }
@@ -7149,7 +7178,7 @@ You have seen in first video about our Company and now you are going to see abou
         const _m=lang==='ml' ? `💼 *ജോലി ചെയ്ത് സമ്പാദിക്കാം* 🙏\n\nനിങ്ങൾ എങ്ങനെ ജോലി ചെയ്യാൻ ആഗ്രഹിക്കുന്നു?` : lang==='hi' ? `💼 *काम करके कमाएँ* 🙏\n\nआप कैसे काम करना चाहते हैं?` : `💼 *Work and Earn* 🙏\n\nHow do you want to work?`;
         await sendWithDelay(interactiveButton(uid,_m,[{id:'WORK_BIZ',title:lang==='ml'?'ബിസിനസിനൊപ്പം':lang==='hi'?'व्यवसाय के साथ':'With Business'},{id:'WORK_PART',title:lang==='ml'?'ഭാഗിക സമയം':lang==='hi'?'आंशिक समय':'Part Time'}],incomingPhoneId)); return; }
       if(btnId==='WORK_BIZ' || btnId==='WORK_PART'){ _w.type = btnId==='WORK_BIZ' ? 'With Business' : 'Part Time'; state.lastStep='Work243 - Care Centre'; state.work243=_w; await setState(uid,state);
-        const _m=lang==='ml' ? "🏠 *പരിചരണ കേന്ദ്രം*\n\nടാക്സി സേവനത്തിനോ ബിസിനസ് പട്ടികപ്പെടുത്തലിനോ വേണ്ടി ജോലി ചെയ്യാം.\n\nരണ്ട് രീതികൾ:\n1️⃣ *സ്വയം* — സ്വന്തം പ്രചാരണം നടത്തി ആളുകളെ കൊണ്ടുവരാം.\n2️⃣ *വിവരങ്ങൾ* — കമ്പനി തരുന്ന ആളുകളുടെ വിവരങ്ങൾ പിന്തുടരാം.\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:" : lang==='hi' ? "🏠 *देखभाल केंद्र*\n\nटैक्सी सेवा या व्यवसाय सूची के लिए काम कर सकते हैं।\n\nदो तरीके:\n1️⃣ *स्वयं* — अपना प्रचार करके लोगों को ला सकते हैं।\n2️⃣ *जानकारी* — कंपनी द्वारा दी गई लोगों की जानकारी का अनुसरण कर सकते हैं।\n\n👇 एक चुनें:" : "🏠 *Care Centre*\n\nYou can work for Online Taxi or Business Listing.\n\nTwo ways:\n1️⃣ *Self* — bring people through your own marketing.\n2️⃣ *Data* — follow up the enquirer details given by the company.\n\n👇 Please choose one:";
+        const _m=lang==='ml' ? "🏠 *പരിചരണ കേന്ദ്രം*\n\nടാക്സി സേവനത്തിനോ ബിസിനസ് പട്ടികപ്പെടുത്തലിനോ വേണ്ടി ജോലി ചെയ്യാം.\n\nരണ്ട് രീതികൾ:\n1️⃣ *സ്വയം* — സ്വന്തം പ്രചാരണം നടത്തി ആളുകളെ കൊണ്ടുവരാം. (നിക്ഷേപം വേണ്ട)\n2️⃣ *വിവരങ്ങൾ* — കമ്പനി തരുന്ന ആളുകളുടെ വിവരങ്ങൾ പിന്തുടരാം. (നിക്ഷേപം വേണം)\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കുക:" : lang==='hi' ? "🏠 *देखभाल केंद्र*\n\nटैक्सी सेवा या व्यवसाय सूची के लिए काम कर सकते हैं।\n\nदो तरीके:\n1️⃣ *स्वयं* — अपना प्रचार करके लोगों को ला सकते हैं। (निवेश नहीं चाहिए)\n2️⃣ *जानकारी* — कंपनी द्वारा दी गई लोगों की जानकारी का अनुसरण कर सकते हैं। (निवेश चाहिए)\n\n👇 एक चुनें:" : "🏠 *Care Centre*\n\nYou can work for Online Taxi or Business Listing.\n\nTwo ways:\n1️⃣ *Self* — Do your own promotion and bring people. (No investment)\n2️⃣ *Data* — Follow up the details of people given by the company. (Investment required)\n\n👇 Please choose one:";
         await sendWithDelay(interactiveButton(uid,_m,[{id:'WORK_SELF',title:lang==='ml'?'സ്വയം':lang==='hi'?'स्वयं':'Self'},{id:'WORK_DATA',title:lang==='ml'?'വിവരങ്ങൾ':lang==='hi'?'जानकारी':'Data'}],incomingPhoneId)); return; }
       if(btnId==='WORK_SELF'){ _w.mode='Self'; state.lastStep='Work243 - Service'; state.work243=_w; await setState(uid,state);
         const _m = (lang==='ml' ? `✅ *സ്വയം* — ഫീസ് ഇല്ല. സ്വന്തം പ്രചാരണം നടത്തി സമ്പാദിക്കാം.\n\nഏത് സേവനത്തിന്?` : lang==='hi' ? `✅ *स्वयं* — कोई फीस नहीं। अपना प्रचार करके कमाइए।\n\nकिस सेवा के लिए?` : `✅ *Self* — no fee. Earn by your own marketing.\n\nFor which service?`);
@@ -7356,7 +7385,7 @@ Let's check Business Center details.
       await setState(uid, {...state, lastStep:'V283 - Busy No - Continue Now', phoneId: incomingPhoneId});
       // V284 GENERIC: No = continue now. Video step -> Yes seen / Watch now. Any other stuck step -> resend THAT step (repeatLastStep) with a Thanks line.
       if((state.lastStep||'').includes('Video') || (state.lastStep||'').includes('Opportunity')){
-        const _friendlyBusy = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_stuckBusy) : _stuckBusy); // V364.97: stopped-at name
+        const _friendlyBusy = (typeof v364_4_friendlyStep==='function' ? v364_4_friendlyStep(_stuckBusy,lang) : _stuckBusy); // V364.97: stopped-at name
         const thx = lang==='ml' ? `Thanks for continuing your chat 😊\n\n📍 നിങ്ങൾ നിർത്തിയത് ഇവിടെയാണ്: *${_friendlyBusy}*\n\n👉 ഇപ്പോൾ തന്നെ തുടരാം — *കണ്ടു* അല്ലെങ്കിൽ *ഇപ്പോൾ കാണാം* ബട്ടൺ തിരഞ്ഞെടുക്കൂ, അടുത്ത സ്റ്റെപ്പിലേക്ക് പോകാം:` : lang==='hi' ? `Thanks for continuing your chat 😊\n\n👉 अभी जारी रखते हैं — *देख लिया* या *अभी देखें* बटन चुनें, अगले स्टेप पर चलते हैं:` : `Thanks for continuing your chat 😊\n\n👉 Let's continue right now — please select *Yes seen* or *Watch now* button now to go to the next step:`;
         await sendWithDelay(interactiveButton(uid, thx, videoWatchYesNoButtons192(lang), incomingPhoneId));
       } else {
@@ -7999,7 +8028,9 @@ function v350DoubtAnswer(low, L){
       const _mType = msg.type||'text';
       const _isMediaU = ['image','video','document','sticker','location','reaction','contacts'].includes(_mType);
       const _isUnknownBtn = !!btnId && !['LANG_ML','LANG_EN','LANG_HI'].includes(btnId);
+      const _active250 = !!(state.work243 || state.driverFlow || (state.lastStep && !/First Message|Language|V296 - Universal|Resume - Ask|Fresh Reset/.test(String(state.lastStep))));
       // 1) Media / sticker / photo / location -> ask to type or voice, do not ignore
+      if(_isMediaU && !_rawU && _active250){ await repeatExactLastStep(uid, state, _uLang, incomingPhoneId); return; }
       if(_isMediaU && !_rawU){
         const _m = _uLang==='ml' ? `📩 കിട്ടി! 🙏\n\nPhoto / location കണ്ടു. എനിക്ക് വായിക്കാൻ പറ്റുന്നത് *ടൈപ്പ് ചെയ്ത മെസ്സേജും voice note-ഉം* ആണ്.\n\n👉 എന്താണ് വേണ്ടത് എന്ന് ഒന്ന് ടൈപ്പ് ചെയ്ത് പറയാമോ? Business Opportunity ആണോ, സേവനമാണോ?` : _uLang==='hi' ? `📩 मिल गया! 🙏\n\nPhoto / location देखा। मैं *टाइप किया मैसेज और voice note* पढ़ सकती हूँ।\n\n👉 क्या चाहिए, एक बार टाइप करके बताएँगे? Business Opportunity या Service?` : `📩 Got it! 🙏\n\nI saw your photo / location. I can read *typed messages and voice notes*.\n\n👉 Can you type what you need? Business Opportunity or a service?`;
         try{ await sendWithDelay(textMessage(uid, _m, incomingPhoneId)); }catch(e){}
@@ -8016,6 +8047,7 @@ function v350DoubtAnswer(low, L){
       const _isPriceQ = /price|fee|cost|token|vila|charge|paisa|money|payment/.test(_lowU);
       const _isShort = _rawU.length<=3 || ['k','ok','okk','yes','no','y','n','??','?','...','.','👍','👌','😊'].includes(_lowU);
       const _isEmojiOnly = _rawU.length>0 && /^[^a-zA-Z0-9\u0D00-\u0D7F\u0900-\u097F]+$/u.test(_rawU);
+      if(_active250 && (_isShort || _isEmojiOnly || _isUnknownBtn)){ await repeatExactLastStep(uid, state, _uLang, incomingPhoneId); return; } // V364.250 never generic menu inside active flow
       if(_isGreet){
         _reply = _uLang==='ml' ? `ഹായ്! 🙏😊 ഞാൻ *മായ* ആണ്. സന്തോഷം!\n\nഎന്താണ് വേണ്ടത്? 👇\n• Business Opportunity എടുത്ത് വരുമാനം ഉണ്ടാക്കണോ?\n• അതോ Bizmapia സേവനം ഉപയോഗിക്കണോ?\n\nഒന്ന് തിരഞ്ഞെടുത്താൽ മതി, ഞാൻ വഴി കാണിക്കാം.` : _uLang==='hi' ? `हाय! 🙏😊 मैं *माया* हूँ। खुशी हुई!\n\nक्या चाहिए? 👇\n• Business Opportunity लेकर कमाना है?\n• या Bizmapia service use करनी है?\n\nएक चुनें, मैं रास्ता दिखाती हूँ।` : `Hi! 🙏😊 I am *Maya*. Happy to chat!\n\nWhat do you need? 👇\n• Take Business Opportunity and earn with us?\n• Or use a Bizmapia service?\n\nPick one and I will guide you.`;
       } else if(_isThanks){
@@ -8030,7 +8062,7 @@ function v350DoubtAnswer(low, L){
         _reply = _uLang==='ml' ? `💰 *Token Fee:* Center Rs.100 | Corp / Municipal Rs.150 | District Rs.250.\n\nFull: Center ~1 Lakh | Corp ~4-5 Lakh | District ~10 Lakh.\n\nഏത് level ആണ് വേണ്ടത്?` : `💰 *Token Fee:* Center Rs.100 | Corp / Municipal Rs.150 | District Rs.250.\n\nFull: Center ~1 Lakh | Corp ~4-5 Lakh | District ~10 Lakh.\n\nWhich level do you want?`;
       } else if(_isShort || _isEmojiOnly || _isUnknownBtn){
         const _step = state.lastStep||'';
-        _reply = _uLang==='ml' ? `👍 കിട്ടി! 😊\n\nഞാൻ ഇവിടെയുണ്ട്. ഇപ്പോൾ നമ്മൾ ഇവിടെയാണ്: *${v364_4_friendlyStep(_step)}*.\n\nതുടരട്ടെ? Business Opportunity ആണോ, സേവനമാണോ?` : _uLang==='hi' ? `👍 मिल गया! 😊\n\nमैं यहाँ हूँ। अभी हम यहाँ हैं: *${v364_4_friendlyStep(_step)}*।\n\nआगे बढ़ें? Business Opportunity या Service?` : `👍 Got it! 😊\n\nI am here. Right now we are at: *${v364_4_friendlyStep(_step)}*.\n\nShall we continue? Business Opportunity or a service?`;
+        _reply = _uLang==='ml' ? `👍 കിട്ടി! 😊\n\nഞാൻ ഇവിടെയുണ്ട്. ഇപ്പോൾ നമ്മൾ ഇവിടെയാണ്: *${v364_4_friendlyStep(_step,_uLang)}*.\n\nതുടരട്ടെ? Business Opportunity ആണോ, സേവനമാണോ?` : _uLang==='hi' ? `👍 मिल गया! 😊\n\nमैं यहाँ हूँ। अभी हम यहाँ हैं: *${v364_4_friendlyStep(_step,_uLang)}*।\n\nआगे बढ़ें? Business Opportunity या Service?` : `👍 Got it! 😊\n\nI am here. Right now we are at: *${v364_4_friendlyStep(_step,_uLang)}*.\n\nShall we continue? Business Opportunity or a service?`;
       } else {
         // V364.170 FIX 2: free text not understood -> resend ONLY current step's question + buttons, never jump to start menu.
         await repeatExactLastStep(uid, state, _uLang, incomingPhoneId);
@@ -8575,7 +8607,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.242', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.249', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.250', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -8782,7 +8814,7 @@ loadDay(0);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
 app.post('/team-inbox/reply', express.json(), /* V364.234 inbox route open - NO key needed */ async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); const text=String(req.body.text||'').slice(0,1000); if(!phone||!text) return res.json({ok:false,error:'phone+text required'}); globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} const _replyBotId = resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone); teamInboxPush(phone,'team',text,'V340 Team Reply', _replyBotId); const _tm=textMessage(phone, text, _replyBotId); _tm._fromTeam=true; await sendWithDelay(_tm); try{ await saveToSheet('System_Logs',[getISTTime(),phone,'ml','V340 Team Reply',text,'Team',HELP_ADMIN,'V340 Team',''],false); }catch(e){} res.json({ok:true, phone, sent:true, botPhoneId:_replyBotId}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
-app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.249', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
+app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.250', paused:[...globalThis.__teamPaused], log: globalThis.__teamInboxLog.length}));
 
   // ===== V364.85 TEMPLATE-REMINDER (restored V364.85 pattern) =====
   // Team clicks ONE number in Team Inbox -> that user gets THIS step again, in THEIR language.
