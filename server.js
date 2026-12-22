@@ -334,7 +334,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.272 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.273 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -812,6 +812,33 @@ async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
 
 
 function awaitingCallText270(lang){ return lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\n📞 പരിശോധനയ്ക്കായി ഞങ്ങളുടെ ടീം *രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ* നിങ്ങളെ വിളിക്കും.\n\nവിളിച്ച ശേഷം ടീം പറയുമ്പോൾ മാത്രം ഇവിടെ *FORM* എന്ന് അയയ്ക്കൂ. അപ്പോൾ നിങ്ങളുടെ ഫോം അയച്ചുതരാം.\n\n⚠️ വിളിക്കുന്നതിന് മുമ്പ് FORM അയയ്ക്കരുത്.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\n📞 जाँच के लिए हमारी टीम *सुबह 11 बजे से दोपहर 3 बजे तक* आपको कॉल करेगी।\n\nकॉल के बाद, टीम के कहने पर ही यहाँ *FORM* भेजें। तब आपका फॉर्म भेज दिया जाएगा।\n\n⚠️ कॉल से पहले FORM न भेजें।':'✅ We have received your details 🙏\n\n📞 Our team will call you for verification between *11 AM and 3 PM*.\n\nAfter the call, only when the team instructs you, type *FORM* here. Your form will then be sent.\n\n⚠️ Do not type FORM before the call.'; }
+
+// V364.273 convince + difficulty
+function convinceText273(lang,kind){
+  if(kind==='video') return lang==='ml'?'😊 സാരമില്ല, പക്ഷേ ഈ വീഡിയോ കാണാതെ മുന്നോട്ട് പോയാൽ നിങ്ങൾക്ക് സംശയം ബാക്കിയാകും. 🙏\n\nകമ്പനി എന്താണ്, 4 സേവനങ്ങൾ എന്തൊക്കെ, നിങ്ങൾക്ക് എങ്ങനെ വരുമാനം കിട്ടും — ഇതെല്ലാം വീഡിയോയിൽ വ്യക്തമായി പറയുന്നുണ്ട്. കുറച്ച് മിനിറ്റ് മാത്രം. 🎥\n\nകണ്ട ശേഷം നമുക്ക് തുടരാം 👇':lang==='hi'?'😊 कोई बात नहीं, लेकिन यह वीडियो देखे बिना आगे बढ़ेंगे तो आपके मन में सवाल रह जाएँगे। 🙏\n\nकंपनी क्या है, 4 सेवाएँ कौन सी हैं, आपको आमदनी कैसे मिलेगी — यह सब वीडियो में साफ़ बताया गया है। सिर्फ़ कुछ मिनट। 🎥\n\nदेखने के बाद हम आगे बढ़ेंगे 👇':'😊 No problem, but if we move ahead without this video, your doubts will remain. 🙏\n\nWhat the company is, what the 4 services are, and how you can earn — all this is clearly explained in the video. Just a few minutes. 🎥\n\nAfter watching, we will continue 👇';
+  return lang==='ml'?'😊 സാരമില്ല, പക്ഷേ App-നകത്ത് കയറി കാണാതെ ജോലി തുടങ്ങിയാൽ എന്താണ് ചെയ്യേണ്ടതെന്ന് മനസ്സിലാകില്ല. 🙏\n\n🚖 Taxi, 🏪 Business Listing, 🛵 Delivery, 📅 Booking — നിങ്ങൾ ആളുകളെ ചേർക്കാൻ പോകുന്നത് ഈ App-ലേക്കാണ്.\n\nDownload + login വെറും 2 മിനിറ്റ്. ചെയ്ത ശേഷം നമുക്ക് തുടരാം 👇':lang==='hi'?'😊 कोई बात नहीं, लेकिन App के अंदर जाकर देखे बिना काम शुरू करेंगे तो समझ नहीं आएगा कि क्या करना है। 🙏\n\n🚖 Taxi, 🏪 Business Listing, 🛵 Delivery, 📅 Booking — आप लोगों को इसी App में जोड़ने वाले हैं।\n\nDownload + login सिर्फ़ 2 मिनट। करने के बाद हम आगे बढ़ेंगे 👇':'😊 No problem, but if you start work without entering the app, you will not understand what to do. 🙏\n\n🚖 Taxi, 🏪 Business Listing, 🛵 Delivery, 📅 Booking — you will be adding people to this app.\n\nDownload + login takes just 2 minutes. After that, we will continue 👇';
+}
+async function sendCompanyAppConfirm273(uid,lang,phoneId){
+  await sendWithDelay(interactiveButton(uid,lang==='ml'?'📱 App download ചെയ്ത് login ചെയ്തോ?':lang==='hi'?'📱 App download करके login किया?':'📱 Did you download the app and log in?',[{id:'APP_DONE273',title:lang==='ml'?'✅ ചെയ്തു':lang==='hi'?'✅ कर लिया':'✅ Done'},{id:'APP_NOTYET273',title:lang==='ml'?'❌ ഇതുവരെ ഇല്ല':lang==='hi'?'❌ अभी नहीं':'❌ Not yet'}],phoneId));
+}
+async function sendConvince273(uid,state,lang,phoneId,kind,flow){
+  state.no273=state.no273||{}; const key=flow+kind; state.no273[key]=(state.no273[key]||0)+1; const count=state.no273[key];
+  console.log('STEP CONFIRM',uid,'step='+String(state.lastStep||''),'input=no','count='+count);
+  await setState(uid,state);
+  if(count>=2){
+    const q=lang==='ml'?'🙏 എന്താണ് ബുദ്ധിമുട്ട്? താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ:':lang==='hi'?'🙏 क्या दिक्कत है? नीचे से चुनें:':'🙏 What is the difficulty? Please select below:';
+    const btns=kind==='video'
+      ?[{id:'DIFF_VID_OPEN273',title:lang==='ml'?'Video open ആകുന്നില്ല':lang==='hi'?'Video खुल नहीं रहा':'Video not opening'},{id:'DIFF_VID_TIME273',title:lang==='ml'?'സമയം ഇല്ല':lang==='hi'?'समय नहीं है':'No time'},{id:'DIFF_LATER273',title:lang==='ml'?'പിന്നീട് കാണാം':lang==='hi'?'बाद में देखूँगा':'Later'}]
+      :[{id:'DIFF_APP_DL273',title:lang==='ml'?'Download ആകുന്നില്ല':lang==='hi'?'Download नहीं हो रहा':'Download issue'},{id:'DIFF_APP_LOGIN273',title:lang==='ml'?'Login ആകുന്നില്ല':lang==='hi'?'Login नहीं हो रहा':'Login issue'},{id:'DIFF_LATER273',title:lang==='ml'?'പിന്നീട് ചെയ്യാം':lang==='hi'?'बाद में करूँगा':'Later'}];
+    state.diff273={kind,flow}; await setState(uid,state);
+    await sendWithDelay(interactiveButton(uid,q,btns,phoneId));
+    try{ scheduleIdleNudges(uid,lang,phoneId,kind==='video'?240000:300000); }catch(e){}
+    return;
+  }
+  await sendWithDelay(textMessage(uid,convinceText273(lang,kind),phoneId));
+  if(flow==='work') await sendWorkStep264(uid,state,lang,phoneId,kind==='video'?'intro':'app');
+  else { await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},phoneId)); await sendCompanyAppConfirm273(uid,lang,phoneId); try{ scheduleIdleNudges(uid,lang,phoneId,300000); }catch(e){} }
+}
 async function sendWorkStep264(uid,state,lang,phoneId,step){
  try{ const _fresh266=await getState(String(uid)); if(_fresh266) state={..._fresh266,...state,work243:state.work243||_fresh266.work243}; }catch(e){} // V364.266 stale caller state must not wipe lang/lastStep set by LANG handler
  state.lang=lang; state.work243=state.work243||{formStep:null,submitted:false}; state.phoneId=phoneId;
@@ -1031,7 +1058,7 @@ function contentDelay265(uid,msg,lang,lastStep){
 }
 
 async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
-  try{ const _st251=await getState(String(uid)); const _ls251=String((_st251&&_st251.lastStep)||''); if(/Customer App Sent|Language Selection|Waiting Language/.test(_ls251)){ console.log('V364.251 SKIP idle arm - last step only',uid,_ls251); return; } }catch(e){}
+  try{ const _st251=await getState(String(uid)); const _ls251=String((_st251&&_st251.lastStep)||''); if(/Language Selection|Waiting Language/.test(_ls251)){ console.log('V364.273 SKIP idle arm - language only',uid,_ls251); return; } }catch(e){}
   try{ const _st248=await getState(String(uid)); if(_st248 && (_st248.finalDone || _st248.noReminder)) return; }catch(e){}
   // V364.222 CADENCE: 1=reading time (~1 min), 2=1H, 3=3H, 4=6H, 5=12H, 6=24H. Stage 6 STILL at 24H so autoFire/fired timing unchanged. Reply cancels all. Old REMTIME-1 (R,2R,3R) fired 3 nudges in 3 min when R=60s.
   // V364.164: Welcome waits for Language tap - no idle / real-time reminder is armed while waiting for language.
@@ -1046,6 +1073,7 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   try{ const _stSvc = await getState(uid); if(isSvcIntroStep158(_stSvc.lastStep)){ console.log(`V364.164 SKIP idle arm - service intro uid=${uid} last=${_stSvc.lastStep} (Install Confirm owns this window)`); return; } }catch(e){}
   try{
     let base = firstDelayMs||2*60*1000;
+    try{ const _stT=await getState(uid); const _lsT=String((_stT&&_stT.lastStep)||''); const _tyT=/Intro264|Video/.test(_lsT)?'video':/App/.test(_lsT)?'app':'text'; console.log('REMINDER TIMING',uid,'step='+_lsT,'type='+_tyT,'delayMin='+(base/60000),'nextAt='+new Date(Date.now()+base).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})); }catch(e){} // V364.273
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
     const _chainId = Date.now();
     // V364.168 CAP: one full 1-2-3 cycle per step per silence. If Stage 3 already fired on this same step, do NOT restart 1-2-3 - hourly nudge only.
@@ -3170,6 +3198,7 @@ async function repeatLastStep(uid, state, lang, phoneId){
   const sub = state.sub||'';
   console.log(`REPEAT LAST STEP for ${uid} via ${phoneId} - last:${last} sub:${sub} lang:${lang}`);
   const level = state.reminderLevel || 1;
+  if(/Customer App Sent/.test(last)) return await sendCompanyAppConfirm273(uid,lang,phoneId); // V364.273 reminder = app confirm buttons
   // V364.250: Work flow repeat - exact current Work step only, never generic menu.
   if(String(last).startsWith('Work243') || state.work243 || (typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId))){
     const _w250=state.work243||{};
@@ -3714,7 +3743,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         return;
       }
       if(type.includes('maya_idle_hourly')){
-        if(/Customer App Sent|Language Selection|Waiting Language|Submitted|Cancelled/.test(String(state.lastStep||'')) || !state.lastStep) return; // V364.251 last-step only
+        if(/Language Selection|Waiting Language|Submitted|Cancelled/.test(String(state.lastStep||'')) || !state.lastStep) return; // V364.251 last-step only
         // V364.168 CAP: post-cycle hourly nudge - 1/hour, max 3, step line + Continue. Never re-arms 1-2-3.
         if(state.flow==='DONE' || state.verified || String(state.lastStep||'').includes('VERIFIED') || state.firedGate==='STOPPED') return;
         // V364.198: Business Directory Done -> NO hourly nudge. 2-min reminder already fired + stopped.
@@ -3735,7 +3764,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         return;
       }
       if(type.includes('maya_idle')){
-        if(/Customer App Sent|Language Selection|Waiting Language|Submitted|Cancelled/.test(String(state.lastStep||'')) || !state.lastStep) return; // V364.251 no idle App->Video / language
+        if(/Language Selection|Waiting Language|Submitted|Cancelled/.test(String(state.lastStep||'')) || !state.lastStep) return; // V364.251 no idle App->Video / language
         if(/Business Video Sent/.test(String(state.lastStep||''))){ const _vm251=actualLang==='ml'?'🔔 ഓർമ്മപ്പെടുത്തൽ\nകമ്പനി വീഡിയോ കണ്ടോ? കണ്ടിട്ട് പറയൂ, നമുക്ക് മുന്നോട്ട് പോകാം. 🙏':actualLang==='hi'?'🔔 याद दिलाना\nक्या आपने कंपनी वीडियो देखा? देखकर बताइए, आगे बढ़ते हैं। 🙏':'🔔 Reminder\nDid you watch the company video? Please tell me after watching, then we can continue. 🙏'; try{ await sendWithDelay(singleCta(uid,_vm251,{title:'🎥 See Video',url:getCompanyVideoUrl(actualLang)},actualPhoneId)); }catch(e){} return; }
         // V364.164: service intro = NO idle nudges at all. Only the 5-min Install Confirm speaks here.
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.164 SKIP idle - service intro uid=${uid} last=${state.lastStep}`); return; }
@@ -4500,7 +4529,7 @@ async function archiveBackfill259(){ try{ const _col=await archiveCol259(); if(!
   console.log('V364.264 archive backfill '+_n+' new, cache '+_rows.length);
 }catch(e){ console.log('V364.264 archive backfill fail',e.message); } }
 setTimeout(()=>{ archiveBackfill259(); },20000);
-function teamInboxPush(phone, who, text, step, botPhoneId, botNumber, extra){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid==='1593985863787724' && !_bn) _bn='7511157065'; if(_pid==='1461975730342179' && !_bn) _bn='9188013933'; if(_pid==='1392695460599655' && !_bn) _bn='8590175977'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ if(extra && extra.isReminder){ _e.isReminder=true; _e.reminderType=String(extra.reminderType||''); } }catch(e){} /* V364.189: reminder flag rides on the inbox entry. Redis restore parses whole objects, so the flag survives restarts. */ try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); archivePush259(_e); }catch(e){} }
+function teamInboxPush(phone, who, text, step, botPhoneId, botNumber, extra){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); const _known273={'1392695460599655':'8590175977','1481022538422254':'9995441970','1593985863787724':'7511157065','1461975730342179':'9188013933','1524831940714881':'9745228649'}; if(_known273[_pid]) _bn=_known273[_pid]; else if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid==='1593985863787724' && !_bn) _bn='7511157065'; if(_pid==='1461975730342179' && !_bn) _bn='9188013933'; if(_pid==='1392695460599655' && !_bn) _bn='8590175977'; if(_pid==='1524831940714881' && !_bn) _bn='9745228649'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ if(extra && extra.isReminder){ _e.isReminder=true; _e.reminderType=String(extra.reminderType||''); } }catch(e){} /* V364.189: reminder flag rides on the inbox entry. Redis restore parses whole objects, so the flag survives restarts. */ try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); teamInboxSaveRedis(_e); archivePush259(_e); }catch(e){} }
 async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } let _rows = []; { let _off = 0; const _PAGE221 = 2000; for(;;){ const _pg = await redis.lrange('team_inbox_log', _off, _off + _PAGE221 - 1); if(!_pg || !_pg.length) break; _rows.push(..._pg); _off += _pg.length; if(_pg.length < _PAGE221) break; } } let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.85 inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+(e.botPhoneId||'')+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+(_e.botPhoneId||'')+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>20000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-20000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364 inbox restored ${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
 // V364.164 INBOX SEPARATION - resolve any botPhoneId/number from HTML into the real phone_number_id.
 // Known: Company 1392695460599655, Malappuram 1481022538422254 (number 9995441970). HTML may send id OR number.
@@ -4513,7 +4542,7 @@ function __inboxByDate(list, from, to){
   return (list||[]).filter(r => { const d = String(r.time||'').slice(0,10); return d >= f && d <= t; });
 }
 function teamInboxChats(filterBotPhoneId, list){
- const m={}; const _f = String(filterBotPhoneId||''); const _fd = _f.replace(/[^0-9]/g,''); for(const r of (list || globalThis.__teamInboxLog)){ /* V364.189: optional list = date-filtered log, same grouping */ const _effId = String(r.botPhoneId||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(r.phone||''))) || PHONE_NUMBER_ID; if(_f){ const _rNum = String(r.botNumber||'').replace(/[^0-9]/g,'') || ((globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(_effId)) || ''); if(_effId!==_f && _rNum!==_fd) continue; } const _gk = String(r.phone)+'|'+_effId; if(!m[_gk]) m[_gk]={phone:r.phone, botPhoneId:_effId, botNumber:String(r.botNumber||'')||((globalThis.__botIdToNumber&&globalThis.__botIdToNumber.get(_effId))||''), last:r, count:0, msgs:[]}; m[_gk].count++; m[_gk].msgs.push(r); m[_gk].last=r; } for(const _c189 of Object.values(m)){ try{ const _rm189=(_c189.msgs||[]).filter(_r=>_r && _r.isReminder===true); _c189.reminderCount=_rm189.length; const _lr189=_rm189[_rm189.length-1]; _c189.lastReminderTime=_lr189?String(_lr189.time||''):null; _c189.lastReminderType=_lr189?String(_lr189.reminderType||''):null; }catch(e){ _c189.reminderCount=0; _c189.lastReminderTime=null; _c189.lastReminderType=null; } } return Object.values(m).sort((a,b)=> b.last.time.localeCompare(a.last.time)); }
+ const m={}; const _f = String(filterBotPhoneId||''); const _fd = _f.replace(/[^0-9]/g,''); for(const r of (list || globalThis.__teamInboxLog)){ /* V364.189: optional list = date-filtered log, same grouping */ const _effId = String(r.botPhoneId||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(r.phone||''))) || PHONE_NUMBER_ID; if(_f){ const _rNum = String(r.botNumber||'').replace(/[^0-9]/g,'') || ((globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(_effId)) || ''); if(_effId!==_f && _rNum!==_fd) continue; } const _gk = String(r.phone)+'|'+_effId; if(!m[_gk]) m[_gk]={phone:r.phone, botPhoneId:_effId, botNumber:({'1392695460599655':'8590175977','1481022538422254':'9995441970','1593985863787724':'7511157065','1461975730342179':'9188013933','1524831940714881':'9745228649'}[_effId]||String(r.botNumber||'')||((globalThis.__botIdToNumber&&globalThis.__botIdToNumber.get(_effId))||'')), last:r, count:0, msgs:[]}; m[_gk].count++; m[_gk].msgs.push(r); m[_gk].last=r; } for(const _c189 of Object.values(m)){ try{ const _rm189=(_c189.msgs||[]).filter(_r=>_r && _r.isReminder===true); _c189.reminderCount=_rm189.length; const _lr189=_rm189[_rm189.length-1]; _c189.lastReminderTime=_lr189?String(_lr189.time||''):null; _c189.lastReminderType=_lr189?String(_lr189.reminderType||''):null; }catch(e){ _c189.reminderCount=0; _c189.lastReminderTime=null; _c189.lastReminderType=null; } } return Object.values(m).sort((a,b)=> b.last.time.localeCompare(a.last.time)); }
 // ===== END V341 TEAM INBOX STORE =====
 
 
@@ -5065,6 +5094,21 @@ app.post('/webhook', async(req,res)=>{
 
     
 
+    // V364.273 any reply at Company app step cancels app_chain advance
+    if(/Customer App Sent/.test(String(state.lastStep||'')) && (txt || btnId)){
+      try{ for(const _kC273 of [...reminders.keys()]){ if(_kC273.startsWith(uid+':') && _kC273.includes('app_chain:')){ clearTimeout(reminders.get(_kC273)); reminders.delete(_kC273); } } if(redisReady && redis) await redis.del(`reminder:${uid}:app_chain:VIDEO`); console.log('V364.273 app_chain cancelled on reply',uid,btnId||'typed'); }catch(e){}
+    }
+    // V364.273 typed confirmation = button, checked against current step first
+    if(!btnId && txt && state.lang){
+      const _t273=String(txt).trim().toLowerCase(), _ls273=String(state.lastStep||'');
+      const _yesApp273=/^(ചെയ്തു|cheythu|done|kar liya|कर लिया|download cheythu|login cheythu|download ചെയ്തു|login ചെയ്തു)[.! ]*$/.test(_t273);
+      const _noApp273=/^(ഇതുവരെ ഇല്ല|ithuvare illa|cheythilla|ചെയ്തില്ല|not yet|abhi nahi|अभी नहीं)[.! ]*$/.test(_t273);
+      const _yesVid273=/^(കണ്ടു|kandu|watched|dekha|देखा)[.! ]*$/.test(_t273);
+      const _noVid273=/^(കണ്ടില്ല|kandilla|not watched|nahi dekha|नहीं देखा)[.! ]*$/.test(_t273);
+      if(/Customer App Sent/.test(_ls273) && (_yesApp273||_noApp273)){ btnId=_yesApp273?'APP_DONE273':'APP_NOTYET273'; console.log('STEP CONFIRM',uid,'step='+_ls273,'input=typed','value='+(_yesApp273?'yes':'no')); }
+      else if(/Work243 - Intro264/.test(_ls273) && (_yesVid273||_noVid273)){ btnId=_yesVid273?'WORK_VID_YES264':'WORK_VID_NO264'; console.log('STEP CONFIRM',uid,'step='+_ls273,'input=typed','value='+(_yesVid273?'yes':'no')); }
+      else if(/Work243 - App264/.test(_ls273) && (_yesApp273||_noApp273)){ btnId=_yesApp273?'WORK_APP_YES264':'WORK_APP_NO264'; console.log('STEP CONFIRM',uid,'step='+_ls273,'input=typed','value='+(_yesApp273?'yes':'no')); }
+    }
     // V364.270 FORM input: form only after company call
     if(!btnId && txt && state.work243 && /^["'“”‘’\s]*((self|company|google|സെൽഫ്|കമ്പനി|ഗൂഗിൾ|सेल्फ|कंपनी|गूगल)\s*)?(form|ഫോം|फॉर्म)(\s+(ayakk\w*|venam|tharu\w*|send|please|അയയ്ക്കൂ|അയക്കൂ|വേണം|भेजो|भेजिए|चाहिए))?["'“”‘’\s.!]*$/i.test(String(txt).trim())){
       const _lg270=state.lang||'ml', _w270=state.work243;
@@ -5219,7 +5263,11 @@ app.post('/webhook', async(req,res)=>{
     }
     // V364.253: no Business Opportunity escape on WorkHome - back to Work Type step
     if(isWorkHomePhoneId(incomingPhoneId) && state.lang && (btnId==='AI_BUSINESS' || btnId==='SVC_OPP' || (!btnId && txt && /business opportunity|ബിസിനസ് അവസരം|बिजनेस अवसर/i.test(String(txt))))){
-      const _lg253=state.lang; state.work243=state.work243||{formStep:null,submitted:false}; state.lastStep='Work243 - Intro264'; state.phoneId=incomingPhoneId; await setState(uid,state);
+      const _lg253=state.lang; state.work243=state.work243||{formStep:null,submitted:false};
+      const _map253={Intro264:'intro',App264:'app',Type264:'type',Voucher264:'voucher',Sourcing264:'sourcing',Terms264:'terms',Mandatory264:'mandatory'};
+      const _cur253=Object.keys(_map253).find(k=>String(state.lastStep||'').includes(k));
+      if(_cur253 && _cur253!=='Intro264'){ console.log('V364.273 BO escape repeat last',uid,state.lastStep); await sendWorkStep264(uid,state,_lg253,incomingPhoneId,_map253[_cur253]); return; }
+      state.lastStep='Work243 - Intro264'; state.phoneId=incomingPhoneId; await setState(uid,state);
       upsertWorkHome253(uid,_lg253,state.work243,'Work - Type selection');
       await sendWorkStep264(uid,state,(state.lang||'ml'),incomingPhoneId,'intro'); return;
     }
@@ -5228,23 +5276,24 @@ app.post('/webhook', async(req,res)=>{
       && !(state.work243 && (state.work243.submitted || state.work243.formStep))
       && !/Work243 - (Submitted|Cancelled)/.test(String(state.lastStep||''))
       && !String(state.lastStep||'').startsWith('Work243')
-      && !['LANG_ML','LANG_EN','LANG_HI','WORK_BIZ','WORK_PART','WORK_SUBMIT','WORK_CANCEL','WORK_VID_YES264','WORK_VID_NO264','WORK_APP_YES264','WORK_APP_NO264','WORK_VOUCHER264','WORK_DETAILS264','WORK_SELF','WORK_DATA','WORK_TERMS_YES'].includes(btnId)){
+      && !(txt && /^(form|stop|bpo|കണ്ടു|കണ്ടില്ല|ചെയ്തു|ഇതുവരെ ഇല്ല|kandu|kandilla|cheythu|ithuvare illa)\b/i.test(String(txt).trim()))
+      && !['LANG_ML','LANG_EN','LANG_HI','APP_DONE273','APP_NOTYET273','WORK_CONT264','WORK_BIZ','WORK_PART','WORK_SUBMIT','WORK_CANCEL','WORK_VID_YES264','WORK_VID_NO264','WORK_APP_YES264','WORK_APP_NO264','WORK_VOUCHER264','WORK_DETAILS264','WORK_SELF','WORK_DATA','WORK_TERMS_YES'].includes(btnId)){
       const _lg254=state.lang; console.log('V364.254 WorkHome stale-state reset',uid,'old:',state.lastStep||'');
-      await setState(uid,{lang:_lg254,lastStep:'Work243 - Intro264',phoneId:incomingPhoneId,aiMode:true,aiHistory:(state.aiHistory||[]),sheetChoice:'Work_From_Home',preIntent:null,work243:{formStep:null,submitted:false},finalDone:false,noReminder:false,lead:{...(state.lead||{}),intent:'work_earn',funnel:'WORK_EARN'}});
-      upsertWorkHome253(uid,_lg254,{formStep:null,submitted:false},'Work - Type selection');
+      await setState(uid,{lang:_lg254,lastStep:'Work243 - Intro264',phoneId:incomingPhoneId,aiMode:true,aiHistory:(state.aiHistory||[]),sheetChoice:'Work_From_Home',preIntent:null,work243:{...(state.work243||{}),formStep:(state.work243||{}).formStep||null,submitted:false},finalDone:false,noReminder:false,lead:{...(state.lead||{}),intent:'work_earn',funnel:'WORK_EARN'}}); // V364.273 merge, never wipe mode/type/service
+      upsertWorkHome253(uid,_lg254,{...(state.work243||{}),formStep:null,submitted:false},'Work - Type selection');
       await sendWorkStep264(uid,state,(state.lang||'ml'),incomingPhoneId,'intro'); return;
     }
 
 
     // V364.265 ADDENDUM-2 typed equivalents at Work button steps (ml/hi/en/Manglish), same destination as button
     if(!btnId && txt && /^Work243 - (Intro264|App264|Type264?|Voucher264|Sourcing264|Terms264?|Mandatory264)$/.test(String(state.lastStep||''))){
-      const _t265=String(txt).trim().toLowerCase(); const _ls265t=String(state.lastStep); const _lg265=state.lang||'ml';
+      const _t265=String(txt).trim().toLowerCase().replace(/^[✅❌\s]+/,''); const _ls265t=String(state.lastStep); const _lg265=state.lang||'ml';
       const _yes265=/^(yes|y|ok|okay|continue|thudaram|തുടരാം|കണ്ടു|kandu|kand|watched|seen|done|cheythu|ചെയ്തു|देखा|हाँ|हां|ठीक है|आगे बढ़ें|manassilayi|മനസ്സിലായി|understood)[.! ]*$/i.test(_t265);
-      const _no265=/^(no|not yet|kandilla|കണ്ടില്ല|not watched|illa|ഇല്ല|नहीं देखा|अभी नहीं|venda|വേണ്ട|cancel)[.! ]*$/i.test(_t265);
+      const _no265=/^(no|not yet|kandilla|കണ്ടില്ല|kandittilla|കണ്ടിട്ടില്ല|ithuvare illa|ഇതുവരെ ഇല്ല|cheythilla|ചെയ്തില്ല|not watched|illa|ഇല്ല|नहीं देखा|अभी नहीं|abhi nahi|nahi dekha|venda|വേണ്ട|cancel)[.! ]*$/i.test(_t265);
       if(_yes265||_no265){
         console.log('V364.265 typed work equivalent',uid,_ls265t,_yes265?'YES':'NO');
-        if(_ls265t.includes('Intro264')){ await sendWorkStep264(uid,state,_lg265,incomingPhoneId,_yes265?'app':'intro'); return; }
-        if(_ls265t.includes('App264')){ await sendWorkStep264(uid,state,_lg265,incomingPhoneId,_yes265?'type':'app'); return; }
+        if(_ls265t.includes('Intro264')){ if(_yes265) await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'app'); else await sendConvince273(uid,state,_lg265,incomingPhoneId,'video','work'); return; }
+        if(_ls265t.includes('App264')){ if(_yes265) await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'type'); else await sendConvince273(uid,state,_lg265,incomingPhoneId,'app','work'); return; }
         if(_ls265t.includes('Voucher264')&&_yes265){ await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'sourcing'); return; }
         if(_ls265t.includes('Terms')){ if(_yes265){ state.work243=state.work243||{}; state.work243.termsAccepted=true; await setState(uid,state); await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'mandatory'); } else { await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'terms'); } return; }
         if(_ls265t.includes('Mandatory264')&&_yes265){ state.work243=state.work243||{}; state.work243.formStep='name'; state.lastStep='Work243 - Form name'; await setState(uid,state); await sendWithDelay(textMessage(uid,_lg265==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':_lg265==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',incomingPhoneId)); return; }
@@ -6718,7 +6767,9 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
         await setState(uid,{lang:clang, lastStep:'V364.243 - Customer App Sent', phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), sheetChoice:'Franchise_Funnel', preIntent:null, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'APP_SENT', appSentAt:Date.now()}});
         const _appTxt243 = clang==='ml' ? `📱 ആദ്യം ഞങ്ങളുടെ Customer App ഡൗൺലോഡ് ചെയ്ത് അനുഭവിക്കൂ! 🙏\n\nBizmapia-യിൽ 4 സേവനങ്ങൾ:\n🚖 Online Taxi\n🏪 Business Listing\n🛵 Online Delivery\n📅 Online Booking\n\n👇 Download App ക്ലിക്ക് ചെയ്യൂ:` : clang==='hi' ? `📱 पहले हमारा Customer App download करके अनुभव करें! 🙏\n\nBizmapia में 4 सेवाएँ:\n🚖 Online Taxi\n🏪 Business Listing\n🛵 Online Delivery\n📅 Online Booking\n\n👇 Download App क्लिक करें:` : `📱 First, download and experience our Customer App! 🙏\n\n4 services in Bizmapia:\n🚖 Online Taxi\n🏪 Business Listing\n🛵 Online Delivery\n📅 Online Booking\n\n👇 Tap Download App:`;
         try{ await sendWithDelay(singleCta(uid,_appTxt243,{title:'📱 Download App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_appTxt243, incomingPhoneId)); }
+        await sendCompanyAppConfirm273(uid,clang,incomingPhoneId); // V364.273 confirmation buttons
         try{ scheduleReminder(uid,'app_chain:VIDEO',clang,5*60*1000,incomingPhoneId); }catch(e){ console.log('V364.244 app_chain schedule fail',e.message); }
+        // V364.273 single timer: app_chain only for silent user, no idle double
       }
 await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId, isWorkHomePhoneId(incomingPhoneId)?'LANG tap -> Work - intro':(isFranchiseePhoneId(incomingPhoneId)&&state.preIntent!=='business_opportunity')?'LANG tap -> Taxi Driver/Customer Choice':'LANG tap -> Customer App Sent','Lang',HELP_ADMIN,'Lang',''],false); // V364.252 label per route, was old '2 buttons Business + Use Other Services' for all
       return;
@@ -7637,15 +7688,45 @@ You have seen in first video about our Company and now you are going to see abou
       await sendWithDelay(interactiveButton(uid, oppProgress(lang,2)+'\n\n'+oppCongrats(lang,2)+'\n\n'+q1Income, L.oppButtons, incomingPhoneId));
       return;
     }
+    if(btnId==='APP_DONE273' || btnId==='APP_NOTYET273' || String(btnId||'').startsWith('DIFF_')){
+      console.log('STEP CONFIRM',uid,'step='+String(state.lastStep||''),'input=button','value='+btnId);
+      if(btnId==='APP_NOTYET273'){ await sendConvince273(uid,state,lang,incomingPhoneId,'app','company'); return; }
+      if(btnId==='APP_DONE273'){
+        state.no273={}; try{ for(const _k273 of [...reminders.keys()]){ if(_k273.startsWith(uid+':') && _k273.includes('app_chain:')){ clearTimeout(reminders.get(_k273)); reminders.delete(_k273); } } if(redisReady && redis) await redis.del(`reminder:${uid}:app_chain:VIDEO`); }catch(e){}
+        state.lastStep='V270 - Business Video Sent'; state.phoneId=incomingPhoneId; state.lead={...(state.lead||{}),intent:'business_opportunity',funnel:'VIDEO_SENT'}; await setState(uid,state);
+        const _hope273=lang==='ml'?'😊 നന്നായി! ഇനി Bizmapia-യെ വിശദമായി അറിയൂ 👇':lang==='hi'?'😊 बढ़िया! अब Bizmapia को विस्तार से जानें 👇':'😊 Great! Now know Bizmapia in detail 👇';
+        try{ await sendWithDelay(singleCta(uid,_hope273,{title:'🎥 See Video',url:getCompanyVideoUrl(lang)},incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_hope273,incomingPhoneId)); }
+        scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3',lang,3*60*1000,incomingPhoneId);
+        try{ scheduleIdleNudges(uid,lang,incomingPhoneId,240000); }catch(e){}
+        return;
+      }
+      // difficulty answers
+      const _d273=state.diff273||{kind:'app',flow:'company'};
+      if(btnId==='DIFF_LATER273'){
+        await sendWithDelay(textMessage(uid,lang==='ml'?'👍 ശരി, പിന്നീട് ചെയ്യാം. ഞാൻ ഓർമ്മപ്പെടുത്താം 🙏':lang==='hi'?'👍 ठीक है, बाद में करें। मैं याद दिलाऊँगा 🙏':'👍 Okay, do it later. I will remind you 🙏',incomingPhoneId));
+        try{ scheduleIdleNudges(uid,lang,incomingPhoneId,_d273.kind==='video'?240000:300000); }catch(e){}
+        return;
+      }
+      const _help273={
+        DIFF_VID_OPEN273:lang==='ml'?'🎥 Video open ആകുന്നില്ലെങ്കിൽ See Video ബട്ടൺ ഒന്നുകൂടി അമർത്തൂ, internet ഉണ്ടെന്ന് ഉറപ്പാക്കൂ.':lang==='hi'?'🎥 Video नहीं खुल रहा तो See Video बटन फिर दबाएँ, internet जाँचें।':'🎥 If the video is not opening, tap See Video again and check your internet.',
+        DIFF_VID_TIME273:lang==='ml'?'⏰ കുറച്ച് മിനിറ്റ് മാത്രം. സമയം കിട്ടുമ്പോൾ കണ്ടാൽ മതി, ഞാൻ ഓർമ്മപ്പെടുത്താം.':lang==='hi'?'⏰ सिर्फ़ कुछ मिनट। समय मिले तब देखें, मैं याद दिलाऊँगा।':'⏰ Just a few minutes. Watch when you get time, I will remind you.',
+        DIFF_APP_DL273:lang==='ml'?'📱 Download ആകുന്നില്ലെങ്കിൽ phone-ൽ സ്ഥലമുണ്ടോ, internet ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കൂ.':lang==='hi'?'📱 Download नहीं हो रहा तो phone में जगह और internet जाँचकर फिर कोशिश करें।':'📱 If download fails, check phone storage and internet, then try again.',
+        DIFF_APP_LOGIN273:lang==='ml'?'🔑 Login ആകുന്നില്ലെങ്കിൽ mobile number ശരിയാണോ എന്ന് നോക്കൂ, OTP വരാൻ കുറച്ച് കാത്തിരിക്കൂ.':lang==='hi'?'🔑 Login नहीं हो रहा तो mobile number जाँचें, OTP के लिए थोड़ा प्रतीक्षा करें।':'🔑 If login fails, check your mobile number and wait a little for the OTP.'
+      }[btnId]||'';
+      if(_help273) await sendWithDelay(textMessage(uid,_help273,incomingPhoneId));
+      if(_d273.flow==='work') await sendWorkStep264(uid,state,lang,incomingPhoneId,_d273.kind==='video'?'intro':'app');
+      else { await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},incomingPhoneId)); await sendCompanyAppConfirm273(uid,lang,incomingPhoneId); try{ scheduleIdleNudges(uid,lang,incomingPhoneId,300000); }catch(e){} }
+      return;
+    }
     if(btnId==='Q1_WORK' || btnId==='WORK_VID_YES264' || btnId==='WORK_VID_NO264' || btnId==='WORK_APP_YES264' || btnId==='WORK_APP_NO264' || btnId==='WORK_VOUCHER264' || btnId==='WORK_DETAILS264' || btnId==='WORK_BIZ' || btnId==='WORK_PART' || btnId==='WORK_SELF' || btnId==='WORK_DATA' || btnId==='WORK_TERMS_YES' || btnId==='WORK_CAB' || btnId==='WORK_BIZDATA' || btnId==='WORK_SUBMIT' || btnId==='WORK_CANCEL' || btnId==='WORK_CONT264'){
-      if(btnId==='WORK_CONT264'){ const _lsC=String(state.lastStep||''); if(_lsC.includes('Mandatory')){ state.work243=state.work243||{}; state.work243.formStep='name'; state.lastStep='Work243 - Form name'; await setState(uid,state); await sendWithDelay(textMessage(uid,lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',incomingPhoneId)); return; } await sendWorkStep264(uid,state,lang,incomingPhoneId,_lsC.includes('Voucher')?'sourcing':'intro'); return; }
+      if(btnId==='WORK_CONT264'){ const _lsC=String(state.lastStep||''); if(_lsC.includes('Mandatory')){ state.work243=state.work243||{}; state.work243.formStep='name'; state.lastStep='Work243 - Form name'; await setState(uid,state); await sendWithDelay(textMessage(uid,lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',incomingPhoneId)); return; } const _mapC={Intro264:'intro',App264:'app',Type264:'type',Voucher264:'sourcing',Sourcing264:'sourcing',Terms264:'terms',Mandatory264:'mandatory'}; const _keyC=Object.keys(_mapC).find(k=>_lsC.includes(k)); console.log('V364.273 WORK_CONT264 repeat',uid,_lsC); await sendWorkStep264(uid,state,lang,incomingPhoneId,_keyC?_mapC[_keyC]:'intro'); return; }
       state.work243 = state.work243 || {}; const _w=state.work243; state.phoneId=incomingPhoneId; clearReminders(uid);
       if(btnId==='Q1_WORK'){ _w.formStep=null; _w.submitted=false; state.finalDone=false; state.noReminder=false; state.lastStep='Work243 - Intro264'; state.work243=_w; await setState(uid,state);
         await sendWorkStep264(uid,state,lang,incomingPhoneId,'intro'); return; }
-      if(btnId==='WORK_VID_NO264'){ await sendWorkStep264(uid,state,lang,incomingPhoneId,'intro'); return; }
-      if(btnId==='WORK_VID_YES264'){ await sendWorkStep264(uid,state,lang,incomingPhoneId,'app'); return; }
-      if(btnId==='WORK_APP_NO264'){ await sendWorkStep264(uid,state,lang,incomingPhoneId,'app'); return; }
-      if(btnId==='WORK_APP_YES264'){ await sendWorkStep264(uid,state,lang,incomingPhoneId,'type'); return; }
+      if(btnId==='WORK_VID_NO264'){ await sendConvince273(uid,state,lang,incomingPhoneId,'video','work'); return; }
+      if(btnId==='WORK_VID_YES264'){ state.no273={}; await sendWorkStep264(uid,state,lang,incomingPhoneId,'app'); return; }
+      if(btnId==='WORK_APP_NO264'){ await sendConvince273(uid,state,lang,incomingPhoneId,'app','work'); return; }
+      if(btnId==='WORK_APP_YES264'){ state.no273={}; await sendWorkStep264(uid,state,lang,incomingPhoneId,'type'); return; }
       if(btnId==='WORK_VOUCHER264'){ await sendWorkStep264(uid,state,lang,incomingPhoneId,'sourcing'); return; }
       if(btnId==='WORK_DETAILS264'){ _w.formStep='name'; state.lastStep='Work243 - Form name'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Details for verification');
         await sendWithDelay(textMessage(uid, lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:', incomingPhoneId)); return; }
