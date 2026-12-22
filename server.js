@@ -1,3 +1,4 @@
+// Server V364.276 - A: compulsory Service choice (Cab Data / Business Data) after Terms, before Mandatory details; sheet Service column written. C: Google Form service answer also writes Service column; upsert never wipes existing Type/Mode/Service/Name/Address/Place/Contact with empty. Built from 275, nothing else changed.
 // Server V364.271a - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.242 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
@@ -334,7 +335,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.275 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.276 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -842,9 +843,9 @@ async function sendConvince273(uid,state,lang,phoneId,kind,flow){
 async function sendWorkStep264(uid,state,lang,phoneId,step){
  try{ const _fresh266=await getState(String(uid)); if(_fresh266) state={..._fresh266,...state,work243:state.work243||_fresh266.work243}; }catch(e){} // V364.266 stale caller state must not wipe lang/lastStep set by LANG handler
  state.lang=lang; state.work243=state.work243||{formStep:null,submitted:false}; state.phoneId=phoneId;
- const names={intro:'Work243 - Intro264',app:'Work243 - App264',type:'Work243 - Type264',voucher:'Work243 - Voucher264',sourcing:'Work243 - Sourcing264',terms:'Work243 - Terms264',mandatory:'Work243 - Mandatory264'};
+ const names={intro:'Work243 - Intro264',app:'Work243 - App264',type:'Work243 - Type264',voucher:'Work243 - Voucher264',sourcing:'Work243 - Sourcing264',terms:'Work243 - Terms264',service:'Work243 - Service276',mandatory:'Work243 - Mandatory264'};
  state.lastStep=names[step]||state.lastStep; await setState(uid,state);
- try{ if(typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,step==='sourcing'?'Work - Sourcing choice':step==='mandatory'?'Work - Details for verification':step==='terms'?(state.work243.mode==='Data'?'Work - Company Data Sourcing':'Work - Self Data Sourcing'):'Work - '+step); }catch(e){}
+ try{ if(typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,step==='sourcing'?'Work - Sourcing choice':step==='service'?'Work - Service choice':step==='mandatory'?'Work - Details for verification':step==='terms'?(state.work243.mode==='Data'?'Work - Company Data Sourcing':'Work - Self Data Sourcing'):'Work - '+step); }catch(e){}
  if(step==='intro'){ await sendWithDelay(singleCta(uid,workText264('intro',lang),{title:lang==='ml'?'🎥 വീഡിയോ കാണൂ':lang==='hi'?'🎥 वीडियो देखें':'🎥 See Video',url:getCompanyVideoUrl(lang)},phoneId));
    await sendWithDelay(interactiveButton(uid,lang==='ml'?'🎬 വീഡിയോ കണ്ടോ?':lang==='hi'?'🎬 वीडियो देखा?':'🎬 Did you watch the video?',workBtn264(lang,'yesno'),phoneId)); }
  if(step==='app'){ await sendWithDelay(singleCta(uid,workText264('app',lang),{title:lang==='ml'?'📱 ആപ്പ് ഡൗൺലോഡ്':lang==='hi'?'📱 ऐप डाउनलोड':'📱 App Download',url:PLAY_STORE},phoneId));
@@ -853,7 +854,8 @@ async function sendWorkStep264(uid,state,lang,phoneId,step){
  if(step==='voucher') await sendWithDelay(interactiveButton(uid,workText264('voucher',lang),[{id:'WORK_VOUCHER264',title:lang==='ml'?'✅ തുടരാം':lang==='hi'?'✅ आगे बढ़ें':'✅ Continue'}],phoneId));
  if(step==='sourcing') await sendWithDelay(interactiveButton(uid,workText264('sourcing',lang),workBtn264(lang,'sourcing'),phoneId));
  if(step==='terms') await sendWithDelay(interactiveButton(uid,workText264('terms',lang,state.work243.mode),workBtn264(lang,'terms'),phoneId));
- if(step==='mandatory') await sendWithDelay(interactiveButton(uid,workText264('mandatory',lang),[{id:'WORK_DETAILS264',title:lang==='ml'?'✅ തുടരാം':lang==='hi'?'✅ आगे बढ़ें':'✅ Continue'}],phoneId));
+ if(step==='service') await sendWithDelay(interactiveButton(uid,lang==='ml'?'🚕 ഏത് ഡാറ്റയ്ക്ക് വേണ്ടിയാണ് നിങ്ങൾ ജോലി ചെയ്യുന്നത്?\n\n👇 ഒന്ന് തിരഞ്ഞെടുക്കൂ (നിർബന്ധം):':lang==='hi'?'🚕 आप किस डेटा के लिए काम करेंगे?\n\n👇 एक चुनें (अनिवार्य):':'🚕 Which data will you work for?\n\n👇 Please choose one (compulsory):',[{id:'WORK_CAB',title:lang==='ml'?'🚕 ടാക്സി വിവരങ്ങൾ':lang==='hi'?'🚕 टैक्सी जानकारी':'🚕 Cab Data'},{id:'WORK_BIZDATA',title:lang==='ml'?'🏢 ബിസിനസ് വിവരങ്ങൾ':lang==='hi'?'🏢 व्यवसाय जानकारी':'🏢 Business Data'}],phoneId));
+  if(step==='mandatory') await sendWithDelay(interactiveButton(uid,workText264('mandatory',lang),[{id:'WORK_DETAILS264',title:lang==='ml'?'✅ തുടരാം':lang==='hi'?'✅ आगे बढ़ें':'✅ Continue'}],phoneId));
  try{ const _d266=step==='intro'?240000:step==='app'?300000:contentDelay265(String(uid),{type:'text',text:{body:workText264(step,lang,state.work243&&state.work243.mode)}},lang,state.lastStep); scheduleIdleNudges(uid,lang,phoneId,_d266); }catch(e){ console.log('V364.266 work arm fail',e.message); }
 }
 
@@ -2581,6 +2583,7 @@ function upsertWorkHome253(uid, lang, work, position, _retry265){
     let found=-1;
     for(let i=1;i<rows.length;i++){ if(rows[i]&&v202_samePhone(rows[i][1],uid)){ found=i; break; } }
     const target=(found>=0?found:rows.length)+1;
+    if(found>=0){ const _ex=rows[found]||[]; for(let _i=3;_i<=9;_i++){ if(!String(row[_i]||'').trim() && String(_ex[_i]||'').trim()) row[_i]=_ex[_i]; } } // V364.276 never wipe saved fields with empty
     await sheets.spreadsheets.values.update({spreadsheetId:SHEET_ID_WORKHOME,range:`'Work_From_Home'!A${target}:K${target}`,valueInputOption:'USER_ENTERED',requestBody:{values:[row]}});
     console.log('V364.256 WorkHome row',found>=0?'updated row '+target:'appended row '+target,uid,position);
   }catch(e){ console.log('V364.256 WorkHome row fail (reply not blocked)',e.message); if(!_retry265 && /quota/i.test(e.message)){ console.log('V364.265 WorkHome quota retry in 65s',uid); setTimeout(()=>{ try{ upsertWorkHome253(uid,lang,work,position,true); console.log('V364.265 WorkHome quota retry fired',uid); }catch(_){} },65000); } } })();
@@ -3210,7 +3213,8 @@ async function repeatLastStep(uid, state, lang, phoneId){
     if(/App264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'app');
     if(/Voucher264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'voucher');
     if(/Sourcing264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'sourcing');
-    if(/Mandatory264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'mandatory');
+    if(/Service276/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'service');
+     if(/Mandatory264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'mandatory');
     if(/Work243 - Type/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'type');
     if(/Care Centre/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'sourcing');
     if(/Service/.test(last)) return await sendWithDelay(interactiveButton(uid, lang==='ml'?'ഏത് സേവനത്തിന്?':lang==='hi'?'किस सेवा के लिए?':'For which service?', [{id:'WORK_CAB',title:lang==='ml'?'ടാക്സി വിവരങ്ങൾ':lang==='hi'?'टैक्सी जानकारी':'Cab Data'},{id:'WORK_BIZDATA',title:lang==='ml'?'ബിസിനസ് വിവരങ്ങൾ':lang==='hi'?'व्यवसाय जानकारी':'Business Data'}], phoneId));
@@ -5265,7 +5269,7 @@ app.post('/webhook', async(req,res)=>{
     // V364.253: no Business Opportunity escape on WorkHome - back to Work Type step
     if(isWorkHomePhoneId(incomingPhoneId) && state.lang && (btnId==='AI_BUSINESS' || btnId==='SVC_OPP' || (!btnId && txt && /business opportunity|ബിസിനസ് അവസരം|बिजनेस अवसर/i.test(String(txt))))){
       const _lg253=state.lang; state.work243=state.work243||{formStep:null,submitted:false};
-      const _map253={Intro264:'intro',App264:'app',Type264:'type',Voucher264:'voucher',Sourcing264:'sourcing',Terms264:'terms',Mandatory264:'mandatory'};
+      const _map253={Intro264:'intro',App264:'app',Type264:'type',Voucher264:'voucher',Sourcing264:'sourcing',Terms264:'terms',Service276:'service',Mandatory264:'mandatory'};
       const _cur253=Object.keys(_map253).find(k=>String(state.lastStep||'').includes(k));
       if(_cur253 && _cur253!=='Intro264'){ console.log('V364.273 BO escape repeat last',uid,state.lastStep); await sendWorkStep264(uid,state,_lg253,incomingPhoneId,_map253[_cur253]); return; }
       state.lastStep='Work243 - Intro264'; state.phoneId=incomingPhoneId; await setState(uid,state);
@@ -5278,7 +5282,7 @@ app.post('/webhook', async(req,res)=>{
       && !/Work243 - (Submitted|Cancelled)/.test(String(state.lastStep||''))
       && !String(state.lastStep||'').startsWith('Work243')
       && !(txt && /^(form|stop|bpo|കണ്ടു|കണ്ടില്ല|ചെയ്തു|ഇതുവരെ ഇല്ല|kandu|kandilla|cheythu|ithuvare illa)\b/i.test(String(txt).trim()))
-      && !['LANG_ML','LANG_EN','LANG_HI','APP_DONE273','APP_NOTYET273','WORK_CONT264','WORK_BIZ','WORK_PART','WORK_SUBMIT','WORK_CANCEL','WORK_VID_YES264','WORK_VID_NO264','WORK_APP_YES264','WORK_APP_NO264','WORK_VOUCHER264','WORK_DETAILS264','WORK_SELF','WORK_DATA','WORK_TERMS_YES'].includes(btnId)){
+      && !['LANG_ML','LANG_EN','LANG_HI','APP_DONE273','APP_NOTYET273','WORK_CONT264','WORK_BIZ','WORK_PART','WORK_SUBMIT','WORK_CANCEL','WORK_VID_YES264','WORK_VID_NO264','WORK_APP_YES264','WORK_APP_NO264','WORK_VOUCHER264','WORK_DETAILS264','WORK_SELF','WORK_DATA','WORK_TERMS_YES','WORK_CAB','WORK_BIZDATA'].includes(btnId)){
       const _lg254=state.lang; console.log('V364.254 WorkHome stale-state reset',uid,'old:',state.lastStep||'');
       await setState(uid,{lang:_lg254,lastStep:'Work243 - Intro264',phoneId:incomingPhoneId,aiMode:true,aiHistory:(state.aiHistory||[]),sheetChoice:'Work_From_Home',preIntent:null,work243:{...(state.work243||{}),formStep:(state.work243||{}).formStep||null,submitted:false},finalDone:false,noReminder:false,lead:{...(state.lead||{}),intent:'work_earn',funnel:'WORK_EARN'}}); // V364.273 merge, never wipe mode/type/service
       upsertWorkHome253(uid,_lg254,{...(state.work243||{}),formStep:null,submitted:false},'Work - Type selection');
@@ -5296,7 +5300,7 @@ app.post('/webhook', async(req,res)=>{
         if(_ls265t.includes('Intro264')){ if(_yes265) await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'app'); else await sendConvince273(uid,state,_lg265,incomingPhoneId,'video','work'); return; }
         if(_ls265t.includes('App264')){ if(_yes265) await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'type'); else await sendConvince273(uid,state,_lg265,incomingPhoneId,'app','work'); return; }
         if(_ls265t.includes('Voucher264')&&_yes265){ await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'sourcing'); return; }
-        if(_ls265t.includes('Terms')){ if(_yes265){ state.work243=state.work243||{}; state.work243.termsAccepted=true; await setState(uid,state); await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'mandatory'); } else { await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'terms'); } return; }
+        if(_ls265t.includes('Terms')){ if(_yes265){ state.work243=state.work243||{}; state.work243.termsAccepted=true; await setState(uid,state); await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'service'); } else { await sendWorkStep264(uid,state,_lg265,incomingPhoneId,'terms'); } return; }
         if(_ls265t.includes('Mandatory264')&&_yes265){ state.work243=state.work243||{}; state.work243.formStep='name'; state.lastStep='Work243 - Form name'; await setState(uid,state); await sendWithDelay(textMessage(uid,_lg265==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':_lg265==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',incomingPhoneId)); return; }
       }
     }
@@ -7720,7 +7724,7 @@ You have seen in first video about our Company and now you are going to see abou
       return;
     }
     if(btnId==='Q1_WORK' || btnId==='WORK_VID_YES264' || btnId==='WORK_VID_NO264' || btnId==='WORK_APP_YES264' || btnId==='WORK_APP_NO264' || btnId==='WORK_VOUCHER264' || btnId==='WORK_DETAILS264' || btnId==='WORK_BIZ' || btnId==='WORK_PART' || btnId==='WORK_SELF' || btnId==='WORK_DATA' || btnId==='WORK_TERMS_YES' || btnId==='WORK_CAB' || btnId==='WORK_BIZDATA' || btnId==='WORK_SUBMIT' || btnId==='WORK_CANCEL' || btnId==='WORK_CONT264'){
-      if(btnId==='WORK_CONT264'){ const _lsC=String(state.lastStep||''); if(_lsC.includes('Mandatory')){ state.work243=state.work243||{}; state.work243.formStep='name'; state.lastStep='Work243 - Form name'; await setState(uid,state); await sendWithDelay(textMessage(uid,lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',incomingPhoneId)); return; } const _mapC={Intro264:'intro',App264:'app',Type264:'type',Voucher264:'sourcing',Sourcing264:'sourcing',Terms264:'terms',Mandatory264:'mandatory'}; const _keyC=Object.keys(_mapC).find(k=>_lsC.includes(k)); console.log('V364.273 WORK_CONT264 repeat',uid,_lsC); await sendWorkStep264(uid,state,lang,incomingPhoneId,_keyC?_mapC[_keyC]:'intro'); return; }
+      if(btnId==='WORK_CONT264'){ const _lsC=String(state.lastStep||''); if(_lsC.includes('Mandatory')){ state.work243=state.work243||{}; state.work243.formStep='name'; state.lastStep='Work243 - Form name'; await setState(uid,state); await sendWithDelay(textMessage(uid,lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:',incomingPhoneId)); return; } const _mapC={Intro264:'intro',App264:'app',Type264:'type',Voucher264:'sourcing',Sourcing264:'sourcing',Terms264:'terms',Service276:'service',Mandatory264:'mandatory'}; const _keyC=Object.keys(_mapC).find(k=>_lsC.includes(k)); console.log('V364.273 WORK_CONT264 repeat',uid,_lsC); await sendWorkStep264(uid,state,lang,incomingPhoneId,_keyC?_mapC[_keyC]:'intro'); return; }
       state.work243 = state.work243 || {}; const _w=state.work243; state.phoneId=incomingPhoneId; clearReminders(uid);
       if(btnId==='Q1_WORK'){ _w.formStep=null; _w.submitted=false; state.finalDone=false; state.noReminder=false; state.lastStep='Work243 - Intro264'; state.work243=_w; await setState(uid,state);
         await sendWorkStep264(uid,state,lang,incomingPhoneId,'intro'); return; }
@@ -7734,9 +7738,8 @@ You have seen in first video about our Company and now you are going to see abou
       if(btnId==='WORK_BIZ' || btnId==='WORK_PART'){ _w.type = btnId==='WORK_BIZ' ? 'With Business' : 'Part Time'; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'voucher'); return; }
       if(btnId==='WORK_SELF'){ _w.mode='Self'; state.work243=_w; await sendWorkStep264(uid,state,lang,incomingPhoneId,'terms'); return; } // V364.270 terms first
       if(btnId==='WORK_DATA'){ _w.mode='Data'; state.work243=_w; await sendWorkStep264(uid,state,lang,incomingPhoneId,'terms'); return; } // V364.270 terms first
-      if(btnId==='WORK_TERMS_YES'){ _w.termsAccepted=true; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'mandatory'); return; }
-      if(btnId==='WORK_CAB' || btnId==='WORK_BIZDATA'){ _w.service = btnId==='WORK_CAB' ? 'Cab' : 'Business'; _w.formStep='name'; state.lastStep='Work243 - Form name'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Name asked');
-        await sendWithDelay(textMessage(uid, lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:', incomingPhoneId)); return; }
+      if(btnId==='WORK_TERMS_YES'){ _w.termsAccepted=true; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'service'); return; }
+      if(btnId==='WORK_CAB' || btnId==='WORK_BIZDATA'){ _w.service = btnId==='WORK_CAB' ? 'Cab' : 'Business'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Service '+_w.service); await sendWorkStep264(uid,state,lang,incomingPhoneId,'mandatory'); return; } // V364.276 compulsory service, then mandatory
       if(btnId==='WORK_CANCEL'){ _w.formStep=null; state.finalDone=true; state.noReminder=true; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Cancelled - DONE No Reminders'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Cancelled');
         await sendWithDelay(textMessage(uid, lang==='ml'?'👍 ശരി, റദ്ദാക്കിയിരിക്കുന്നു.':lang==='hi'?'👍 ठीक है, रद्द कर दिया है।':'👍 Okay, cancelled.', incomingPhoneId)); return; }
       if(btnId==='WORK_SUBMIT'){ if(_w.submitted) return; _w.submitted=true; _w.formStep=null; state.finalDone=false; state.noReminder=false; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Awaiting Company Call270'; state.work243=_w; await setState(uid,state);
@@ -8688,6 +8691,7 @@ app.post('/work-form-submitted', async(req,res)=>{
     uid=uid.replace(/[^0-9]/g,''); if(uid.length===10)uid='91'+uid;
     if(uid.length<10){ console.log('V364.271 FORM NO WHATSAPP NUMBER in answers'); res.sendStatus(200); return; }
     const st=(await getState(uid))||{}; st.work243=st.work243||{}; const lang=st.lang||'ml';
+    try{ const _svc276=findVal(/service|which data|cab data|business data|data type|work for/i); if(_svc276){ if(/cab|taxi|ടാക്സി|टैक्सी/i.test(_svc276)) st.work243.service='Cab'; else if(/business|ബിസിനസ്|व्यवसाय/i.test(_svc276)) st.work243.service='Business'; if(st.work243.service) console.log('V364.276 FORM SERVICE',uid,st.work243.service); } }catch(e){}
     const savedMode = st.work243.mode==='Data' ? 'Company' : (st.work243.mode||''); // V364.271a bot mode Data = form Company
     if(savedMode && savedMode!==formType){
       console.log('V364.271 FORM MODE MISMATCH',uid,'form='+formType,'saved='+savedMode);
@@ -9269,7 +9273,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.268', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.276', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -9297,7 +9301,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.271 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.276 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
