@@ -1,3 +1,4 @@
+// Server V364.277 ONE PATCH (all last 3) - Form immediately after details, Company form first then mandatory Rs.1,000, final message after PDF (+receipt Company). Built from 276.
 // Server V364.276 - A: compulsory Service choice (Cab Data / Business Data) after Terms, before Mandatory details; sheet Service column written. C: Google Form service answer also writes Service column; upsert never wipes existing Type/Mode/Service/Name/Address/Place/Contact with empty. Built from 275, nothing else changed.
 // Server V364.271a - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.242 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
@@ -335,7 +336,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.276 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.277 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -777,38 +778,69 @@ function workBtn264(lang,kind){
 // V364.269 Razorpay Company Data Rs.1000 + Self/Company Google Forms
 const WORK_SELF_FORM269='https://docs.google.com/forms/d/1FWzmcqrpFGzZdVBANzmjrFYwOf6f7KSVz49bJ_gicQ4/viewform';
 const WORK_COMPANY_FORM269='https://docs.google.com/forms/d/1JmrQBI3KE_RllIC8P4IC1FmP8YN16z5BcVkVD0g-Ziw/viewform';
-async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
-  state.work243=state.work243||{}; state.work243.mode=mode; state.phoneId=phoneId;
-  if(mode==='Self'){
-    state.lastStep='Work243 - Self Form269'; await setState(uid,state);
-    if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Self Data Form Sent');
-    const body=lang==='ml'?'🙋 *Self Data* തിരഞ്ഞെടുത്തതിന് നന്ദി 🙏\n\nപണം അടയ്ക്കേണ്ടതില്ല. താഴെയുള്ള ഫോം പൂരിപ്പിച്ച് അയയ്ക്കൂ 👇':lang==='hi'?'🙋 *Self Data* चुनने के लिए धन्यवाद 🙏\n\nकोई पेमेंट नहीं करना है। नीचे दिया गया फॉर्म भरकर भेजें 👇':'🙋 Thanks for choosing *Self Data* 🙏\n\nNo payment is needed. Please fill and submit the form below 👇';
-    await sendWithDelay(singleCta(uid,body,{title:lang==='ml'?'📝 ഫോം പൂരിപ്പിക്കൂ':lang==='hi'?'📝 फॉर्म भरें':'📝 Fill Form',url:WORK_SELF_FORM269},phoneId));
-    console.log('V364.269 SELF FORM SENT',uid); return;
-  }
-  if(state.work243.paid){ // V364.270 already paid: form directly, never second pay link
-    state.lastStep='Work243 - Company Data Paid269'; await setState(uid,state);
-    const _pb=lang==='ml'?'✅ നിങ്ങളുടെ പേയ്മെന്റ് നേരത്തെ ഉറപ്പായിട്ടുണ്ട് 🙏\n\nഫോം വീണ്ടും അയയ്ക്കുന്നു 👇':lang==='hi'?'✅ आपका पेमेंट पहले ही पक्का हो चुका है 🙏\n\nफॉर्म फिर से भेज रहे हैं 👇':'✅ Your payment is already confirmed 🙏\n\nSending the form again 👇';
-    await sendWithDelay(singleCta(uid,_pb,{title:'📝 Form Fill Cheyyu',url:WORK_COMPANY_FORM269},phoneId)); return;
-  }
-  // Company Data: only 100 numbers / Rs.1000, per-candidate link
-  let shortUrl='';
+
+function finalText277(lang,company){
+ if(company) return lang==='ml'?'🎉 അഭിനന്ദനങ്ങൾ! നിങ്ങളുടെ രജിസ്ട്രേഷൻ പൂർത്തിയായി ✅🙏\n\n📄 പൂരിപ്പിച്ച Google Form-ന്റെ PDF-ഉം 💳 Payment Receipt-ഉം മുകളിൽ അയച്ചിട്ടുണ്ട്. ദയവായി രണ്ടും ഡൗൺലോഡ് ചെയ്ത് സൂക്ഷിക്കുക.\n\n📞 പരിശോധനയ്ക്കായി ഞങ്ങളുടെ ടീം *രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ* നിങ്ങളെ വിളിക്കും. ആ സമയത്ത് ഫോൺ എടുക്കാൻ ശ്രദ്ധിക്കുമല്ലോ.\n\n🎓 പരിശോധനയ്ക്ക് ശേഷം ടീം നിങ്ങൾക്കുള്ള ട്രെയിനിംഗ്, 🔐 ലോഗിൻ ഡീറ്റെയിൽസ്, Company Data എന്നിവ നൽകി, ഈ അവസരം ഉപയോഗിക്കാനുള്ള മുഴുവൻ സഹായങ്ങളും നൽകുന്നതാണ്. 🤝\n\n🙏 ഒരിക്കൽ കൂടി താങ്കളുടെ സഹകരണത്തിന് നന്ദി അറിയിക്കുന്നു.\n💰 ബിസ്മാപ്പിയയോടൊപ്പം നിങ്ങളുടെ വരുമാനം സ്വന്തമാക്കൂ!\n\n— ടീം ബിസ്മാപ്പിയ 💚':lang==='hi'?'🎉 बधाई हो! आपका रजिस्ट्रेशन पूरा हो गया ✅🙏\n\n📄 भरे हुए Google Form की PDF और 💳 Payment Receipt ऊपर भेज दी गई है। कृपया दोनों डाउनलोड करके रखें।\n\n📞 जाँच के लिए हमारी टीम *सुबह 11 बजे से दोपहर 3 बजे तक* आपको कॉल करेगी। कृपया उस समय फोन उठाएँ।\n\n🎓 जाँच के बाद टीम आपको ट्रेनिंग, 🔐 लॉगिन डिटेल्स और Company Data देकर इस अवसर का पूरा लाभ लेने में मदद करेगी। 🤝\n\n🙏 एक बार फिर आपके सहयोग के लिए धन्यवाद।\n💰 बिस्मापिया के साथ अपनी कमाई अपने नाम करें!\n\n— टीम बिस्मापिया 💚':'🎉 Congratulations! Your registration is complete ✅🙏\n\n📄 Your filled Google Form PDF and 💳 Payment Receipt are sent above. Please download and keep both.\n\n📞 Our team will call you for verification between *11 AM and 3 PM*. Please attend the call at that time.\n\n🎓 After verification, the team will provide your training, 🔐 login details and Company Data, with full support to use this opportunity. 🤝\n\n🙏 Thank you once again for your cooperation.\n💰 Earn your income with Bizmapia!\n\n— Team Bizmapia 💚';
+ return lang==='ml'?'🎉 അഭിനന്ദനങ്ങൾ! നിങ്ങളുടെ രജിസ്ട്രേഷൻ പൂർത്തിയായി ✅🙏\n\n📄 പൂരിപ്പിച്ച Google Form-ന്റെ PDF മുകളിൽ അയച്ചിട്ടുണ്ട്. ദയവായി അത് ഡൗൺലോഡ് ചെയ്ത് സൂക്ഷിക്കുക.\n\n📞 പരിശോധനയ്ക്കായി ഞങ്ങളുടെ ടീം *രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ* നിങ്ങളെ വിളിക്കും. ആ സമയത്ത് ഫോൺ എടുക്കാൻ ശ്രദ്ധിക്കുമല്ലോ.\n\n🎓 പരിശോധനയ്ക്ക് ശേഷം ടീം നിങ്ങൾക്കുള്ള ട്രെയിനിംഗ്, 🔐 ലോഗിൻ ഡീറ്റെയിൽസ് എന്നിവ നൽകി, ഈ അവസരം ഉപയോഗിക്കാനുള്ള മുഴുവൻ സഹായങ്ങളും നൽകുന്നതാണ്. 🤝\n\n🙏 ഒരിക്കൽ കൂടി താങ്കളുടെ സഹകരണത്തിന് നന്ദി അറിയിക്കുന്നു.\n💰 ബിസ്മാപ്പിയയോടൊപ്പം നിങ്ങളുടെ വരുമാനം സ്വന്തമാക്കൂ!\n\n— ടീം ബിസ്മാപ്പിയ 💚':lang==='hi'?'🎉 बधाई हो! आपका रजिस्ट्रेशन पूरा हो गया ✅🙏\n\n📄 भरे हुए Google Form की PDF ऊपर भेज दी गई है। कृपया उसे डाउनलोड करके रखें।\n\n📞 जाँच के लिए हमारी टीम *सुबह 11 बजे से दोपहर 3 बजे तक* आपको कॉल करेगी। कृपया उस समय फोन उठाएँ।\n\n🎓 जाँच के बाद टीम आपको ट्रेनिंग और 🔐 लॉगिन डिटेल्स देकर इस अवसर का पूरा लाभ लेने में मदद करेगी। 🤝\n\n🙏 एक बार फिर आपके सहयोग के लिए धन्यवाद।\n💰 बिस्मापिया के साथ अपनी कमाई अपने नाम करें!\n\n— टीम बिस्मापिया 💚':'🎉 Congratulations! Your registration is complete ✅🙏\n\n📄 Your filled Google Form PDF is sent above. Please download and keep it.\n\n📞 Our team will call you for verification between *11 AM and 3 PM*. Please attend the call at that time.\n\n🎓 After verification, the team will provide your training and 🔐 login details, with full support to use this opportunity. 🤝\n\n🙏 Thank you once again for your cooperation.\n💰 Earn your income with Bizmapia!\n\n— Team Bizmapia 💚';
+}
+async function sendFinal277(uid,state,lang,company){
+ if(state.work243.finalSent277) return false;
+ state.work243.finalSent277=true; state.lastStep='Work243 - Completed - Awaiting Staff Verification277'; state.noReminder=true; state.finalDone=true;
+ try{clearReminders(uid);}catch(e){} try{clearIdleNudges(uid);}catch(e){}
+ await setState(uid,state);
+ await sendWithDelay(textMessage(uid,finalText277(lang,company),PHONE_NUMBER_ID_WORKHOME));
+ console.log('V364.277 FINAL SENT',uid,company?'Company':'Self'); return true;
+}
+
+async function sendCompanyPay277(uid,state,lang,phoneId,body){
+  state.work243=state.work243||{}; let shortUrl='';
   try{
     if(!RAZORPAY_KEY_ID||!RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY keys missing in env');
     const resp=await fetch('https://api.razorpay.com/v1/payment_links',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Basic '+Buffer.from(RAZORPAY_KEY_ID+':'+RAZORPAY_KEY_SECRET).toString('base64')},body:JSON.stringify({amount:100000,currency:'INR',accept_partial:false,description:'Bizmapia Work From Home - Company Data 100 numbers',customer:{contact:'+'+String(uid).replace(/[^0-9]/g,'')},notify:{sms:false,email:false},reminder_enable:false,notes:{type:'work_company_data',whatsapp:String(uid),package:'100'},reference_id:('work_'+String(uid).slice(-10)+'_'+Date.now().toString(36)).slice(0,40)})});
     const data=await resp.json().catch(()=>({}));
     if(!resp.ok||!data.short_url) throw new Error('Razorpay ' + resp.status + ' ' + JSON.stringify(data).slice(0,300));
     shortUrl=data.short_url; state.work243.payLinkId=data.id||''; state.work243.payLinkUrl=shortUrl; state.work243.package=100;
-    console.log('V364.269 RAZORPAY LINK CREATED',uid,data.id,shortUrl);
-  }catch(e){ console.log('RAZORPAY LINK FAIL',uid,e.message); }
+    console.log('V364.277 RAZORPAY LINK CREATED',uid,data.id);
+  }catch(e){ console.log('V364.277 RAZORPAY LINK FAIL',uid,e.message); }
   state.lastStep=shortUrl?'Work243 - Company Data Pay269':'Work243 - Company Data Pay Fail269'; await setState(uid,state);
-  if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Data Pay Link Sent':'Work - Company Data Pay Link Failed');
-  if(!shortUrl){
-    await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nടീം നിങ്ങളെ സഹായിക്കും. ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nटीम आपकी मदद करेगी। कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nOur team will help you. Please wait 🙏',phoneId));
+  upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Form Submitted - Awaiting Payment':'Work - Company Data Pay Link Failed');
+  if(!shortUrl){ await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nനിങ്ങളുടെ ഫോം സുരക്ഷിതമായി ലഭിച്ചിട്ടുണ്ട്. ടീം നിങ്ങളെ സഹായിക്കും, ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nआपका फॉर्म सुरक्षित मिल गया है। टीम आपकी मदद करेगी, कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nYour form is safely received. Our team will help you, please wait 🙏',phoneId)); return false; }
+  await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1,000',url:shortUrl},phoneId)); try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
+}
+async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
+  state.work243=state.work243||{}; state.work243.mode=mode; state.phoneId=phoneId;
+  if(mode==='Self' && state.work243.formSubmitted277){
+    await sendWithDelay(textMessage(uid,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചിട്ടുണ്ട്, പൂരിപ്പിച്ച ഫോമിന്റെ PDF ഇവിടെ അയച്ചിട്ടുണ്ട് 🙏':lang==='hi'?'✅ आपका फॉर्म मिल गया है और भरे हुए फॉर्म की PDF यहाँ भेज दी गई है 🙏':'✅ Your form is received and your filled form PDF has been sent here 🙏',phoneId)); return;
+  }
+  if(mode==='Self'){
+    state.lastStep='Work243 - Self Form269'; await setState(uid,state);
+    if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Self Data Form Sent');
+    const body=lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\nപേയ്മെന്റ് ഒന്നും അടയ്ക്കേണ്ടതില്ല. താഴെയുള്ള ബട്ടൺ അമർത്തി Google Form പൂരിപ്പിച്ച് Submit ചെയ്യൂ. ഫോം ലഭിച്ചാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\nकोई पेमेंट नहीं करना है। नीचे दिए गए बटन से Google Form भरकर Submit करें। फॉर्म मिलने पर भरे हुए फॉर्म की PDF यहाँ भेज दी जाएगी।':'✅ We have received your details 🙏\n\nNo payment is needed. Please tap the button below, fill the Google Form and Submit it. Once received, your filled form PDF will be sent here.';
+    await sendWithDelay(singleCta(uid,body,{title:'📝 Google Form Fill Cheyyu',url:WORK_SELF_FORM269},phoneId));
+    try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){}
+    console.log('V364.277 FORM SENT',uid,'mode=Self'); return;
+  }
+  // V364.277 Company: form first, then mandatory payment. PDF after payment only.
+  const _formTitle277=lang==='ml'?'📝 ഫോം പൂരിപ്പിക്കൂ':lang==='hi'?'📝 फॉर्म भरें':'📝 Fill Form';
+  if(state.work243.paid && state.work243.formSubmitted277){
+    state.lastStep='Work243 - Company Data Paid269'; await setState(uid,state);
+    await sendWithDelay(textMessage(uid,lang==='ml'?'✅ നിങ്ങളുടെ പേയ്മെന്റ് ഉറപ്പായിട്ടുണ്ട്, ഫോമും ലഭിച്ചിട്ടുണ്ട് 🙏\n\nപൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചിട്ടുണ്ട്.':lang==='hi'?'✅ आपका पेमेंट पक्का हो चुका है और फॉर्म भी मिल गया है 🙏\n\nभरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी गई है।':'✅ Your payment is confirmed and your form is received 🙏\n\nYour filled form PDF copy has been sent here.',phoneId)); return;
+  }
+  if(state.work243.paid){ // legacy paid-first: form directly, never second pay link
+    state.lastStep='Work243 - Company Data Paid269'; await setState(uid,state);
+    const _pb=lang==='ml'?'✅ നിങ്ങളുടെ പേയ്മെന്റ് നേരത്തെ ഉറപ്പായിട്ടുണ്ട് 🙏\n\nഫോം വീണ്ടും അയയ്ക്കുന്നു 👇':lang==='hi'?'✅ आपका पेमेंट पहले ही पक्का हो चुका है 🙏\n\nफॉर्म फिर से भेज रहे हैं 👇':'✅ Your payment is already confirmed 🙏\n\nSending the form again 👇';
+    await sendWithDelay(singleCta(uid,_pb,{title:_formTitle277,url:WORK_COMPANY_FORM269},phoneId)); return;
+  }
+  if(state.work243.formSubmitted277){ // form done, payment pending: pay link only, never form again
+    await sendCompanyPay277(uid,state,lang,phoneId,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചിട്ടുണ്ട് 🙏\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ *Rs.1,000* പേയ്മെന്റ് നിർബന്ധമാണ്. താഴെയുള്ള ബട്ടൺ അമർത്തി അടയ്ക്കൂ 👇\nപേയ്മെന്റ് ഉറപ്പായാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपका फॉर्म मिल गया है 🙏\n\nरजिस्ट्रेशन पूरा करने के लिए *Rs.1,000* पेमेंट अनिवार्य है। नीचे दिए गए बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी जाएगी।':'✅ Your form is received 🙏\n\nTo complete registration, the *Rs.1,000* payment is mandatory. Please pay using the button below 👇\nAfter payment confirmation, your filled form PDF copy will be sent here.');
     return;
   }
-  const body=lang==='ml'?'📋 *Company Data* — 100 numbers\n💰 തുക: *Rs.1,000*\n\nതാഴെയുള്ള ബട്ടൺ അമർത്തി പണം അടയ്ക്കൂ 👇\nപണം ഉറപ്പായാൽ ഫോം ഇവിടെ തന്നെ അയച്ചുതരാം 🙏':lang==='hi'?'📋 *Company Data* — 100 numbers\n💰 राशि: *Rs.1,000*\n\nनीचे दिए गए बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही फॉर्म यहीं भेज दिया जाएगा 🙏':'📋 *Company Data* — 100 numbers\n💰 Amount: *Rs.1,000*\n\nPlease pay using the button below 👇\nOnce payment is confirmed, the form will be sent here 🙏';
-  await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1000',url:shortUrl},phoneId));
+  state.lastStep='Work243 - Company Form Sent277'; state.work243.formSentAt=getISTTime(); await setState(uid,state);
+  if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Company Data Form Sent - Awaiting Submission');
+  const _fb=lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\nനിങ്ങളുടെ അവസരം ഉറപ്പാക്കുന്നതിന് മുമ്പ്, കമ്പനിയെക്കുറിച്ച് കൂടുതൽ അറിയണമെങ്കിൽ online-il “Bizmapia” എന്ന് search ചെയ്ത് ഞങ്ങളുടെ വിവരങ്ങൾ പരിശോധിക്കൂ. പൂർണ്ണ ബോധ്യത്തോടെ മാത്രം തുടരുക.\n\nആദ്യം താഴെയുള്ള ബട്ടൺ അമർത്തി Google Form പൂരിപ്പിച്ച് Submit ചെയ്യൂ. ഫോം ലഭിച്ച ശേഷം Company Data 100 നമ്പറുകൾക്കുള്ള നിർബന്ധിത Rs.1,000 പേയ്മെന്റ് ലിങ്ക് ഇവിടെ തന്നെ അയച്ചുതരാം.\n\nപേയ്മെന്റ് ഉറപ്പായാൽ Payment Confirmation-ഉം പൂരിപ്പിച്ച ഫോമിന്റെ PDF-ഉം ഇവിടെ ലഭിക്കും. Company data നൽകുന്നതിന് മുമ്പ് ടീം verification-നായി വിളിക്കും.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\nअपना अवसर पक्का करने से पहले, कंपनी के बारे में और जानना हो तो online में “Bizmapia” search करके हमारी जानकारी जाँच लें। पूरी तरह संतुष्ट होकर ही आगे बढ़ें।\n\nपहले नीचे दिए गए बटन से Google Form भरकर Submit करें। फॉर्म मिलने के बाद Company Data 100 नंबरों के लिए अनिवार्य Rs.1,000 पेमेंट लिंक यहीं भेज दिया जाएगा।\n\nपेमेंट पक्का होते ही Payment Confirmation और भरे हुए फॉर्म की PDF यहाँ मिलेगी। Company data देने से पहले टीम verification के लिए कॉल करेगी।':'✅ We have received your details 🙏\n\nBefore confirming your opportunity, if you wish to know more about the company, search “Bizmapia” online and verify our details. Continue only when fully convinced.\n\nFirst tap the button below, fill the Google Form and Submit it. After your form is received, the mandatory Rs.1,000 payment link for Company Data 100 numbers will be sent here.\n\nOnce payment is confirmed, you will receive the Payment Confirmation and filled form PDF here. The team will call for verification before giving Company data.';
+  await sendWithDelay(singleCta(uid,_fb,{title:'📝 Google Form Fill Cheyyu',url:WORK_COMPANY_FORM269},phoneId));
+  try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){}
+  console.log('V364.277 FORM SENT',uid,'mode=Company'); return;
 }
 
 
@@ -3206,7 +3238,11 @@ async function repeatLastStep(uid, state, lang, phoneId){
   // V364.250: Work flow repeat - exact current Work step only, never generic menu.
   if(String(last).startsWith('Work243') || state.work243 || (typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId))){
     const _w250=state.work243||{};
-    if(/Awaiting Company Call270/.test(last)) return await sendWithDelay(textMessage(uid,awaitingCallText270(lang),phoneId)); // V364.270 reminder: this step only, no form link
+    if(/Completed - Awaiting Staff Verification277|Cancelled/.test(last) || _w250.finalSent277) return; // V364.277 final: no reminders
+    if(/Awaiting Company Call270|Company Form Sent277|Self Form269|Company Data Pay269|Company Form Submitted277|Company Data Paid269/.test(last)){
+      if(_w250.mode==='Self'||_w250.mode==='Data') return await sendWorkSourcing269(uid,state,lang,phoneId,_w250.mode); // V364.277 reminder reopens same form / pay link
+      return;
+    }
     if(_w250.submitted || /Submitted|Cancelled/.test(last)) return;
     if(/WorkHome Confirm262/.test(last)) return await sendWithDelay(interactiveButton(uid, lang==='ml'?'😊 ഇത് വീട്ടിലിരുന്ന് ജോലി ചെയ്യാനുള്ള number ആണ്. 🙏\nനിങ്ങൾക്ക് വേണ്ടത് ഏതാണ്?':lang==='hi'?'😊 यह घर बैठे काम करने का नंबर है। 🙏\nआपको क्या चाहिए?':'😊 This number is for work from home. 🙏\nWhat do you want?', [{id:'WORKHOME_WORK262',title:lang==='ml'?'💼 വീട്ടിലിരുന്ന് ജോലി':lang==='hi'?'💼 घर बैठे काम':'💼 Work From Home'},{id:'WORKHOME_BO262',title:lang==='ml'?'🏢 ബിസിനസ് അവസരം':lang==='hi'?'🏢 बिजनेस अवसर':'🏢 Business Opp.'}], phoneId)); // V364.264
     if(/Intro264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'intro');
@@ -5120,11 +5156,10 @@ app.post('/webhook', async(req,res)=>{
       if(_w270.submitted && (_w270.mode==='Self'||_w270.mode==='Data')){
         console.log('V364.270 FORM INPUT',uid,'mode='+_w270.mode);
         await sendWorkSourcing269(uid,state,_lg270,incomingPhoneId,_w270.mode);
-        if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,_lg270,_w270,'Work - Form Requested After Call');
         return;
       }
       if(_w270.submitted && !_w270.mode){ await sendWorkStep264(uid,state,_lg270,incomingPhoneId,'sourcing'); return; }
-      await sendWithDelay(textMessage(uid,_lg270==='ml'?'🙏 ആദ്യം ഇപ്പോഴത്തെ step പൂർത്തിയാക്കൂ. വിവരങ്ങൾ സമർപ്പിച്ച ശേഷം ടീം വിളിക്കും, അതിന് ശേഷം മാത്രം FORM അയയ്ക്കാം.':_lg270==='hi'?'🙏 पहले अभी वाला step पूरा करें। जानकारी जमा करने के बाद टीम कॉल करेगी, उसके बाद ही FORM भेजें।':'🙏 Please complete the current step first. After you submit your details, the team will call you. Type FORM only after that call.',incomingPhoneId));
+      await sendWithDelay(textMessage(uid,_lg270==='ml'?'🙏 ആദ്യം ഇപ്പോഴത്തെ step പൂർത്തിയാക്കൂ. വിവരങ്ങൾ സമർപ്പിച്ച ഉടനെ Google Form button ഇവിടെ തന്നെ ലഭിക്കും.':_lg270==='hi'?'🙏 पहले अभी वाला step पूरा करें। जानकारी जमा करते ही Google Form button यहीं मिल जाएगा।':'🙏 Please complete the current step first. As soon as you submit your details, the Google Form button will be sent here.',incomingPhoneId));
       await repeatExactLastStep(uid,state,_lg270,incomingPhoneId); return;
     }
     // ===== V364.264 FORM GUARD + WHY + LANGUAGE SWITCH (typed/voice text only, real taps unchanged) =====
@@ -7742,13 +7777,13 @@ You have seen in first video about our Company and now you are going to see abou
       if(btnId==='WORK_CAB' || btnId==='WORK_BIZDATA'){ _w.service = btnId==='WORK_CAB' ? 'Cab' : 'Business'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Service '+_w.service); await sendWorkStep264(uid,state,lang,incomingPhoneId,'mandatory'); return; } // V364.276 compulsory service, then mandatory
       if(btnId==='WORK_CANCEL'){ _w.formStep=null; state.finalDone=true; state.noReminder=true; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Cancelled - DONE No Reminders'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Cancelled');
         await sendWithDelay(textMessage(uid, lang==='ml'?'👍 ശരി, റദ്ദാക്കിയിരിക്കുന്നു.':lang==='hi'?'👍 ठीक है, रद्द कर दिया है।':'👍 Okay, cancelled.', incomingPhoneId)); return; }
-      if(btnId==='WORK_SUBMIT'){ if(_w.submitted) return; _w.submitted=true; _w.formStep=null; state.finalDone=false; state.noReminder=false; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Awaiting Company Call270'; state.work243=_w; await setState(uid,state);
-        if(isWorkHomePhoneId(incomingPhoneId)){ upsertWorkHome253(uid,lang,_w,'Work - Details Submitted - Awaiting Call'); }
+      if(btnId==='WORK_SUBMIT'){ if(_w.submitted) return; _w.submitted=true; _w.formStep=null; state.finalDone=false; state.noReminder=false; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Details Submitted277'; state.work243=_w; await setState(uid,state);
+        if(isWorkHomePhoneId(incomingPhoneId)){ upsertWorkHome253(uid,lang,_w,'Work - Details Submitted - Form Sending'); }
         else { const _tab243 = isFranchiseePhoneId(incomingPhoneId) ? 'Ride_Hailing' : 'Franchise_Funnel';
-        const _row243=[getISTTime(),uid,lang,_w.type||'',_w.mode||'',_w.service||'',_w.name||'',_w.address||'',_w.place||'',_w.contact||'','Accepted','Details Submitted - Awaiting Call'];
+        const _row243=[getISTTime(),uid,lang,_w.type||'',_w.mode||'',_w.service||'',_w.name||'',_w.address||'',_w.place||'',_w.contact||'','Accepted','Details Submitted - Form Sent277'];
         try{ const _sheets243=await getSheets(); if(_sheets243) await _sheets243.spreadsheets.values.append({spreadsheetId:getSheetIdForUid(uid, incomingPhoneId),range:`'${_tab243}'!A:L`,valueInputOption:'USER_ENTERED',insertDataOption:'INSERT_ROWS',requestBody:{values:[_row243]}}); }catch(e){ console.log('V364.243 work sheet fail',e.message); } }
-        await sendWithDelay(textMessage(uid,awaitingCallText270(lang),incomingPhoneId));
-        try{ scheduleIdleNudges(uid,lang,incomingPhoneId,180000); }catch(e){}
+        if(_w.mode==='Self'||_w.mode==='Data') await sendWorkSourcing269(uid,state,lang,incomingPhoneId,_w.mode);
+        else await sendWorkStep264(uid,state,lang,incomingPhoneId,'sourcing');
         return; }
     }
     if(btnId==='Q1_JUST'){
@@ -8699,18 +8734,9 @@ app.post('/work-form-submitted', async(req,res)=>{
       await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ഫോം ലഭിച്ചു. ടീം പരിശോധിച്ച് ഉറപ്പാക്കിയ ശേഷം അറിയിക്കും.':lang==='hi'?'🙏 फॉर्म मिल गया है। टीम जाँच करके बताएगी।':'🙏 Form received. Our team will verify and inform you.',PHONE_NUMBER_ID_WORKHOME));
       res.sendStatus(200); return;
     }
-    if(formType==='Company'){
-      const formPayId=findVal(/payment/i).trim(); const verifiedId=(st.work243.paid&&st.work243.paid.paymentId)||'';
-      if(!verifiedId||formPayId!==verifiedId){
-        console.log('V364.271 FORM PAYMENT MISMATCH',uid,'formPaymentId='+(formPayId||'none'));
-        upsertWorkHome253(uid,lang,st.work243,'Work - Form Payment Mismatch - Team Check');
-        await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ഫോം ലഭിച്ചു. പേയ്മെന്റ് വിവരം ടീം പരിശോധിച്ച് ഉറപ്പാക്കിയ ശേഷം അറിയിക്കും.':lang==='hi'?'🙏 फॉर्म मिल गया है। पेमेंट जानकारी टीम जाँच करके बताएगी।':'🙏 Form received. Our team will verify the payment details and inform you.',PHONE_NUMBER_ID_WORKHOME));
-        res.sendStatus(200); return;
-      }
-    }
-    const revised=!!st.work243.pdfSentAt;
+    const revised=!!st.work243.formSubmitted277; // V364.277
     const rows=[['Form',(revised?'Revised ':'')+formType+' Data Sourcing'],['Submitted',submittedAt]];
-    if(formType==='Company') rows.push(['Package','100 numbers'],['Amount','Rs.1000'],['Payment ID',st.work243.paid.paymentId]);
+    if(formType==='Company') rows.push(['Package','100 numbers'],['Amount','Rs.1000'],['Payment ID',(st.work243.paid&&st.work243.paid.paymentId)||'Pending']);
     for(const k of Object.keys(answers)){
       let v=String(answers[k]==null?'':answers[k]);
       if(/bank|account/i.test(k)){ const d=v.replace(/[^0-9]/g,''); if(d.length>4) v='XXXX'+d.slice(-4); }
@@ -8720,13 +8746,21 @@ app.post('/work-form-submitted', async(req,res)=>{
     const pdf=buildFilledPdf271((revised?'Revised ':'')+'Filled Form Copy - '+formType+' Data',rows);
     const token=crypto.randomBytes(16).toString('hex');
     st.work243.pdf271={token,filename,b64:pdf.toString('base64'),at:getISTTime()};
-    st.work243.pdfSentAt=getISTTime(); st.lastStep='Work243 - Filled Form PDF Sent271'; st.phoneId=PHONE_NUMBER_ID_WORKHOME;
+    st.work243.formSubmitted277=true; st.work243.formSubmittedAt277=submittedAt; st.work243.formAnswers277=answers; st.phoneId=PHONE_NUMBER_ID_WORKHOME;
+    if(formType==='Company' && !st.work243.paid){ // V364.277 form first: save PDF pending, send mandatory pay link, no PDF yet
+      delete st.work243.pdfSentAt; st.lastStep='Work243 - Company Form Submitted277'; await setState(uid,st);
+      upsertWorkHome253(uid,lang,st.work243,'Work - Company Form Submitted - Awaiting Payment');
+      console.log('V364.277 COMPANY FORM SUBMITTED',uid,'awaiting-payment'+(revised?' revised':''));
+      await sendCompanyPay277(uid,st,lang,PHONE_NUMBER_ID_WORKHOME,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചു 🙏\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തി *Rs.1,000* അടയ്ക്കൂ 👇\n⚠️ ഈ പേയ്മെന്റ് നിർബന്ധമാണ്. പേയ്മെന്റ് ഉറപ്പായാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपका फॉर्म मिल गया है 🙏\n\nरजिस्ट्रेशन पूरा करने के लिए नीचे दिए गए बटन से *Rs.1,000* पेमेंट करें 👇\n⚠️ यह पेमेंट अनिवार्य है। पेमेंट पक्का होते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी जाएगी।':'✅ Your form is received 🙏\n\nTo complete registration, please pay *Rs.1,000* using the button below 👇\n⚠️ This payment is mandatory. After payment confirmation, your filled form PDF copy will be sent here.');
+      res.sendStatus(200); return;
+    }
+    st.work243.pdfSentAt=getISTTime(); st.lastStep='Work243 - Filled Form PDF Sent271';
     await setState(uid,st);
     const caption=lang==='ml'?'📄 നിങ്ങൾ പൂരിപ്പിച്ച ഫോമിന്റെ പകർപ്പ്. ഡൗൺലോഡ് ചെയ്ത് സൂക്ഷിക്കൂ, നിങ്ങളുടെ ആവശ്യത്തിനായി ഒരു പ്രിന്റ് എടുത്തുവെക്കൂ 🙏':lang==='hi'?'📄 आपके भरे हुए फॉर्म की कॉपी। डाउनलोड करके रखें और अपने लिए एक प्रिंट निकाल लें 🙏':'📄 Your filled form copy. Please download and keep a printout for your reference 🙏';
     try{
       const sent=await sendWithDelay({messaging_product:'whatsapp',to:uid,type:'document',document:{link:BASE_URL+'/work-form-pdf/'+uid+'/'+token,filename,caption},_phoneId:PHONE_NUMBER_ID_WORKHOME});
       if(sent===false) throw new Error('document send returned false');
-      upsertWorkHome253(uid,lang,st.work243,'Work - Filled Form PDF Sent');
+      upsertWorkHome253(uid,lang,st.work243,formType==='Company'?'Work - Company Data Paid - PDF Sent - Awaiting Staff Verification':'Work - Self Form Done - PDF Sent - Awaiting Staff Verification'); await sendFinal277(uid,st,lang,formType==='Company');
       console.log('V364.271 FILLED PDF SENT',uid,'mode='+formType+(revised?' revised':''));
     }catch(e){
       console.log('V364.271 FILLED PDF SEND FAIL',uid,e.message);
@@ -8783,8 +8817,26 @@ app.post('/razorpay-webhook', async(req,res)=>{
       await setState(_wu,_wst);
       upsertWorkHome253(_wu,_wlang,_wst.work243,'Work - Company Data Paid');
       try{ await saveToSheet('Payments',[getISTTime(),_wu,_wlang,'Work Company Data 100',paymentId,'PAID Rs.1000',HELP_MARKETING,'Razorpay work_company_data '+event,JSON.stringify(notes)],true); }catch(e){ console.log('V364.269 Payments sheet fail',e.message); }
-      const _wbody=_wlang==='ml'?`✅ *പേയ്മെന്റ് ഉറപ്പായി* 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nഇനി താഴെയുള്ള ഫോം പൂരിപ്പിച്ച് അയയ്ക്കൂ 👇`:_wlang==='hi'?`✅ *पेमेंट पक्का हो गया* 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nअब नीचे दिया गया फॉर्म भरकर भेजें 👇`:`✅ *Payment confirmed* 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nNow please fill and submit the form below 👇`;
-      await sendWithDelay(singleCta(_wu,_wbody,{title:'📝 Form Fill Cheyyu',url:WORK_COMPANY_FORM269},PHONE_NUMBER_ID_WORKHOME));
+      if(_wst.work243.formSubmitted277){ // V364.277 form already done: confirmation + filled PDF, never form again
+        const _cb=_wlang==='ml'?`✅ *പേയ്മെന്റ് ഉറപ്പായി* 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}`:_wlang==='hi'?`✅ *पेमेंट पक्का हो गया* 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}`:`✅ *Payment confirmed* 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}`;
+        await sendWithDelay(textMessage(_wu,_cb,PHONE_NUMBER_ID_WORKHOME));
+        try{
+          const _ans=_wst.work243.formAnswers277||{}; const _rows=[['Form','Company Data Sourcing'],['Submitted',_wst.work243.formSubmittedAt277||''],['Package','100 numbers'],['Amount','Rs.1000'],['Payment ID',paymentId]];
+          for(const k of Object.keys(_ans)){ let v=String(_ans[k]==null?'':_ans[k]); if(/bank|account/i.test(k)){ const d=v.replace(/[^0-9]/g,''); if(d.length>4) v='XXXX'+d.slice(-4); } _rows.push([k,v]); }
+          const _pdf=buildFilledPdf271('Filled Form Copy - Company Data',_rows); const _tok=crypto.randomBytes(16).toString('hex');
+          _wst.work243.pdf271={token:_tok,filename:'Bizmapia-Company-Data-Form-Copy.pdf',b64:_pdf.toString('base64'),at:getISTTime()};
+          _wst.work243.pdfSentAt=getISTTime(); _wst.lastStep='Work243 - Filled Form PDF Sent271'; await setState(_wu,_wst);
+          const _cap=_wlang==='ml'?'📄 നിങ്ങൾ പൂരിപ്പിച്ച ഫോമിന്റെ പകർപ്പ്. ഡൗൺലോഡ് ചെയ്ത് സൂക്ഷിക്കൂ, നിങ്ങളുടെ ആവശ്യത്തിനായി ഒരു പ്രിന്റ് എടുത്തുവെക്കൂ 🙏':_wlang==='hi'?'📄 आपके भरे हुए फॉर्म की कॉपी। डाउनलोड करके रखें और अपने लिए एक प्रिंट निकाल लें 🙏':'📄 Your filled form copy. Please download and keep a printout for your reference 🙏';
+          const _sent=await sendWithDelay({messaging_product:'whatsapp',to:_wu,type:'document',document:{link:BASE_URL+'/work-form-pdf/'+_wu+'/'+_tok,filename:'Bizmapia-Company-Data-Form-Copy.pdf',caption:_cap},_phoneId:PHONE_NUMBER_ID_WORKHOME});
+          if(_sent===false) throw new Error('document send returned false');
+          upsertWorkHome253(_wu,_wlang,_wst.work243,'Work - Company Data Paid - PDF Sent - Awaiting Staff Verification'); await sendFinal277(_wu,_wst,_wlang,true);
+          console.log('V364.277 PAYMENT CONFIRMED + FILLED PDF + FINAL SENT',_wu);
+        }catch(e){ console.log('V364.277 FILLED PDF SEND FAIL',_wu,e.message); upsertWorkHome253(_wu,_wlang,_wst.work243,'Work - Company Data Paid - PDF Manual Send'); }
+      } else { // legacy paid-first
+        const _wbody=_wlang==='ml'?`✅ *പേയ്മെന്റ് ഉറപ്പായി* 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nഇനി താഴെയുള്ള ഫോം പൂരിപ്പിച്ച് അയയ്ക്കൂ 👇`:_wlang==='hi'?`✅ *पेमेंट पक्का हो गया* 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nअब नीचे दिया गया फॉर्म भरकर भेजें 👇`:`✅ *Payment confirmed* 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nNow please fill and submit the form below 👇`;
+        await sendWithDelay(singleCta(_wu,_wbody,{title:_wlang==='ml'?'📝 ഫോം പൂരിപ്പിക്കൂ':_wlang==='hi'?'📝 फॉर्म भरें':'📝 Fill Form',url:WORK_COMPANY_FORM269},PHONE_NUMBER_ID_WORKHOME));
+        console.log('V364.277 legacy-paid-first form sent',_wu);
+      }
       console.log(`RAZORPAY VERIFIED work_company_data ${_wu} amount=1000 payment_id=${paymentId}`);
       res.sendStatus(200); return;
     }
@@ -9273,7 +9325,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.276', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.277', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -9301,7 +9353,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.276 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.277 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
