@@ -1,3 +1,5 @@
+// Server V364.279a - 279 + day-end ADMIN_ALERT explicit skip. Version stamp V364.279.
+// Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
 // Server V364.277 ONE PATCH (all last 3) - Form immediately after details, Company form first then mandatory Rs.1,000, final message after PDF (+receipt Company). Built from 276.
@@ -338,7 +340,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.278 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.279 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -554,7 +556,7 @@ async function buildDayEndSectionForSheet(sheetId, todayStr, dmy, toDayKey, isTo
   const timeOf = (ts) => { const m = String(ts||'').match(/(\d{1,2}):(\d{2})/); return m ? `${String(m[1]).padStart(2,'0')}:${m[2]}` : '--:--'; };
   const mask = (p) => '...'+String(p||'').slice(-4);
   const cleanPhones = (arr) => [...new Set(arr.map(p => String(p||'').trim()).filter(p => p && p !== 'ALL' && p !== 'SERVER' && p !== 'BATCH1'))];
-  const todayLogs = logs.filter(r => isToday(r[0]) && !String(evOf(r)).includes('Day-End')); // V364.222: Day-End rows contain 'Hi / First Message' + 'Pay Token' in their detail - they faked Conversations/Hot counts. Drop them before any counting or listing.
+  const todayLogs = logs.filter(r => isToday(r[0]) && !String(evOf(r)).includes('Day-End') && !String(evOf(r)).includes('ADMIN_ALERT')); // V364.279 alert rows never count in Leads/Talk/Hot/Stop // V364.222: Day-End rows contain 'Hi / First Message' + 'Pay Token' in their detail - they faked Conversations/Hot counts. Drop them before any counting or listing.
   const todayPays = pays.filter(r => isToday(r[0]));
   const firstRows = todayLogs.filter(r => /First Message|Hi Received/i.test(restOf(r)));
   const firstPhones = cleanPhones(firstRows.map(r => r[1]));
@@ -1387,7 +1389,7 @@ async function callMayaAI(lang, userText, history){
       const out = j?.choices?.[0]?.message?.content||'';
       if(out.trim()) return parseMayaAIOutput(out);
     }
-  }catch(e){ console.log('Maya AI fail', e.message); }
+  }catch(e){ console.log('Maya AI fail', e.message); alertAdmin279('AI_FAIL','unknown',e.message); }
   return null;
 }
 // ===== V364.242 - AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT HELPERS =====
@@ -2550,12 +2552,25 @@ function v222_inferSheet(st){
   }catch(_){}
   return null;
 }
+async function alertAdmin279(kind, uid, detail, phoneId){
+  try{
+    const _k=String(uid||'unknown')+':'+kind;
+    globalThis.__alert279=globalThis.__alert279||{};
+    if(Date.now()-Number(globalThis.__alert279[_k]||0)<3600000) return;
+    globalThis.__alert279[_k]=Date.now();
+    console.log('ADMIN ALERT',kind,uid,String(detail||'').slice(0,160));
+    if(/payment/i.test(String(detail||''))) return; // app payment silent
+    const sheets=await getSheets(); if(!sheets) return;
+    const sheetId=getSheetIdForUid(String(uid||''), phoneId);
+    await sheets.spreadsheets.values.append({spreadsheetId:sheetId,range:`'System_Logs'!A:D`,valueInputOption:'USER_ENTERED',insertDataOption:'INSERT_ROWS',requestBody:{values:[[getISTTime(),String(uid||''),'ADMIN_ALERT_'+kind,String(detail||'').slice(0,200)]]}});
+  }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
+}
 async function saveToSheet(tab, row, isNew){
   let cleanTab = String(tab||'').trim();
   try{ // V364.278 do not record undelivered message as sent when thread taken
     const _uid278 = String(Array.isArray(row)?row[1]:'');
     const _ev278 = String(Array.isArray(row)?(row[3]||row[2]||''):'');
-    if(_uid278 && !/THREAD_TAKEN|Day-End|Payment|Fired/i.test(_ev278)){
+    if(_uid278 && !/THREAD_TAKEN|Day-End|Payment|Fired|ADMIN_ALERT/i.test(_ev278)){
       const _st278 = await getState(_uid278);
       if(_st278 && _st278.threadTakenByOtherApp && Number(_st278.lastSendFailAt||0) > Number(_st278.lastUserAt||_st278.lastUserTextAt||0)){
         console.log('SHEET SKIP false-sent row, thread taken', _uid278, _ev278);
@@ -2606,7 +2621,7 @@ async function saveToSheet(tab, row, isNew){
       else { await upsertSheetRow(cleanTab, cols, [1]); }
       console.log(`SHEET SAVED ${cleanTab} -> ${cols[1]||''} : ${cols[3]||''}`);
       return;
-    }catch(e){ lastSheetError = e.message; console.log(`SHEET FAIL ${cleanTab} attempt ${attempt+1}`, e.message, cols); sheetsClient = null; sheetsClientAt = 0; if(attempt===1) return; }
+    }catch(e){ lastSheetError = e.message; console.log(`SHEET FAIL ${cleanTab} attempt ${attempt+1}`, e.message, cols); sheetsClient = null; sheetsClientAt = 0; if(attempt===1){ if(cleanTab!=='Payments') alertAdmin279('SHEET_FAIL',cols[1],cleanTab+' '+e.message); return; } }
   }
 }
 
@@ -3043,7 +3058,7 @@ async function sendWithDelay(msg){
         console.log('SEND FAIL RETRY OK to ' + msg.to);
         return {retry:true};
       }
-    }catch(e2){ console.log('SEND FAIL FINAL to ' + (msg.to||'unknown') + ' : ' + (e2.message||e2)); try{ const _sf = await getState(msg.to); if(_sf){ _sf.lastSendFailAt = Date.now(); _sf.lastSendFailCode = String(e2?.response?.data?.error?.code || e2?.code || e2.message || 'SEND_FAIL_FINAL'); await setState(msg.to, _sf); } }catch(_){} }
+    }catch(e2){ alertAdmin279('SEND_FAIL',msg.to,e2.message||e2,phoneIdToUse); console.log('SEND FAIL FINAL to ' + (msg.to||'unknown') + ' : ' + (e2.message||e2)); try{ const _sf = await getState(msg.to); if(_sf){ _sf.lastSendFailAt = Date.now(); _sf.lastSendFailCode = String(e2?.response?.data?.error?.code || e2?.code || e2.message || 'SEND_FAIL_FINAL'); await setState(msg.to, _sf); } }catch(_){} }
     if(err?.code===130429 || JSON.stringify(err).includes('too many messages')){
       blockUntil = Date.now()+62*60*1000;
       console.log(`130429 DETECTED BLOCKING 65 MIN - V364: alert both team numbers via Sheet + log`);
@@ -3450,42 +3465,47 @@ async function restoreRemindersFromRedis(){
   if(!redisReady || !redis) { console.log('V253 restore skipped - Redis not ready'); return 0; }
   try{
     const keys = await redis.keys('reminder:*');
-    let restored = 0;
-    // V362: DEDUPE maya_idle on boot - keep only NEWEST per uid+stage, drop stale overdue idle (cause of 10:32:17 + 10:32:20 double Stage-1)
-    const _idleBest = {}; // uid:stage -> {key,d,remaining}
-    const _idleDrop = [];
-    for(let k of keys){
-      try{
-        const raw = await redis.get(k); if(!raw) continue;
-        const d = JSON.parse(raw);
-        if(String(d.type||'').includes('maya_idle')){
-          const _stage = String(d.type).split(':')[0]; // maya_idle_1
-          const _uk = d.uid+':'+_stage;
-          const _rem = (d.due||0)-Date.now();
-          if(_rem <= -5*60*1000){ _idleDrop.push(k); continue; } // stale >5min overdue idle -> drop, do NOT fire
-          if(!_idleBest[_uk] || (d.due||0) > (_idleBest[_uk].d.due||0)){ if(_idleBest[_uk]) _idleDrop.push(_idleBest[_uk].key); _idleBest[_uk]={key:k,d}; }
-          else _idleDrop.push(k);
-        }
-      }catch(e){}
+    console.log('REMINDER RESTORE SCAN keys='+keys.length);
+    const all=[];
+    for(let k of keys){ try{ const raw=await redis.get(k); if(!raw) continue; const d=JSON.parse(raw); if(d&&d.uid&&d.type) all.push({key:k,d}); }catch(e){} }
+    // V364.279 dedupe: newest maya_idle per uid only; others newest per uid+type
+    const best={};
+    for(const it of all){
+      const isIdle=String(it.d.type).includes('maya_idle');
+      const bk=isIdle?it.d.uid+':maya_idle':it.d.uid+':'+it.d.type;
+      if(!best[bk]||Number(it.d.due||0)>Number(best[bk].d.due||0)){ if(best[bk]) redis.del(best[bk].key).catch(()=>{}); best[bk]=it; }
+      else redis.del(it.key).catch(()=>{});
     }
-    for(let k of _idleDrop){ try{ await redis.del(k); }catch(e){} }
-    for(let k of keys){
+    let list=Object.values(best).sort((a,b)=>Number(b.d.due||0)-Number(a.d.due||0)).slice(0,200);
+    let restored=0; const perType={};
+    const hash279=(x)=>{let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))>>>0;return h;};
+    for(const it of list){
+      const d=it.d;
       try{
-        const raw = await redis.get(k);
-        if(!raw) continue;
-        const d = JSON.parse(raw);
-        const memKey = `${d.uid}:${d.type}`;
-        if(reminders.has(memKey)) continue; // already has in-memory timer
-        const remaining = (d.due || 0) - Date.now();
-        const ms = remaining <= 0 ? 5000 : Math.min(remaining, 24*60*60*1000);
-        // V362: NEVER restore maya_idle from Redis. Old idle timers (34 restored in V362 boot) fire out-of-order. Fresh idle chain is re-armed on next user message.
-        if(String(d.type||'').includes('maya_idle')){ try{ await redis.del(k); }catch(e){} continue; }
-        // V364.114: STALE-DROP on boot restore - non-idle reminder >5 min overdue is deleted, NEVER re-fired. Before: it fired 5s after boot (the 'restored 5 reminders' line after every deploy).
-        if(remaining <= -5*60*1000){ try{ await redis.del(k); }catch(e){} console.log(`V364.114 STALE-DROP restore ${d.type} for ${d.uid} overdue=${Math.round(-remaining/1000)}s`); continue; }
-        scheduleReminder(d.uid, d.type, d.lang||'ml', ms, d.phoneId||PHONE_NUMBER_ID);
-        restored++;
-      }catch(e){ console.log('V253 restore one fail', e.message); }
+        if(reminders.has(d.uid+':'+d.type)) continue;
+        const st=await getState(d.uid);
+        let skip='';
+        if(st&&(st.flow==='DONE'||st.finalDone)) skip='done';
+        else if(st&&(st.firedGate==='STOPPED'||st.stopped===true||st.flow==='STOPPED'||st.flow==='BLOCKED')) skip='stopped';
+        else if(st&&st.threadTakenByOtherApp) skip='thread-taken';
+        else if(st&&st.lead&&st.lead.jobSeeker===true) skip='job-seeker';
+        else if(st&&(st.noReminder||(st.paused===true&&st.pausedByUser===true))) skip='paused-by-user';
+        if(skip){ console.log('REMINDER RESTORE SKIP',skip,d.uid,d.type); continue; }
+        const remaining=Number(d.due||0)-Date.now();
+        const isIdle=String(d.type).includes('maya_idle');
+        const isStep=/OPP_BENEFITS_3MIN|COMPANY_VIDEO|VIDEO_[25]MIN|app_chain|drv_chain/.test(String(d.type));
+        let ms;
+        if(remaining>0) ms=Math.min(remaining,24*60*60*1000);
+        else if(isIdle) ms=(10+(hash279(d.uid)%50))*60000;
+        else if(isStep||remaining>=-2*60*60*1000) ms=(2+(hash279(d.uid)%8))*60000;
+        else ms=(10+(hash279(d.uid)%50))*60000;
+        if(remaining<=0) console.log('REMINDER RESTORE REARM',d.uid,d.type,'delayMin='+Math.round(ms/60000));
+        await scheduleReminder(d.uid,d.type,d.lang||'ml',ms,d.phoneId||PHONE_NUMBER_ID);
+        if(reminders.has(d.uid+':'+d.type)){ restored++; perType[d.type]=(perType[d.type]||0)+1; }
+        else console.log('REMINDER RESTORE SKIP quality',d.uid,d.type);
+      }catch(e){ console.log('V279 restore one fail',d.uid,d.type,e.message); }
     }
+    console.log('REMINDER RESTORED count='+restored,JSON.stringify(perType));
     console.log(`V364 restored ${restored} reminders from Redis`);
     return restored;
   }catch(e){ console.log('V253 restore fail', e.message); return 0; }
@@ -4181,7 +4201,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         }
       }
     try{ const isThird = /noLang3|noService3|:24$/.test(type); if(isThird){ await autoFireLoser(uid, type); } }catch(_){}
-    }catch(e){ console.log('reminder error', e.message, e.stack); }
+    }catch(e){ console.log('reminder error', e.message, e.stack); alertAdmin279('REMINDER_FAIL',uid,type+' '+e.message,phoneId); }
   }, ms);
   reminders.set(key, t);
 }
@@ -9349,7 +9369,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.278', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.279', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -9377,7 +9397,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.278 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.279 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
