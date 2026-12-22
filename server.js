@@ -334,7 +334,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.273 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.274 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -837,7 +837,7 @@ async function sendConvince273(uid,state,lang,phoneId,kind,flow){
   }
   await sendWithDelay(textMessage(uid,convinceText273(lang,kind),phoneId));
   if(flow==='work') await sendWorkStep264(uid,state,lang,phoneId,kind==='video'?'intro':'app');
-  else { await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},phoneId)); await sendCompanyAppConfirm273(uid,lang,phoneId); try{ scheduleIdleNudges(uid,lang,phoneId,300000); }catch(e){} }
+  else { state.appConvince273=true; await setState(uid,state); await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},phoneId)); await sendCompanyAppConfirm273(uid,lang,phoneId); try{ scheduleIdleNudges(uid,lang,phoneId,300000); }catch(e){} }
 }
 async function sendWorkStep264(uid,state,lang,phoneId,step){
  try{ const _fresh266=await getState(String(uid)); if(_fresh266) state={..._fresh266,...state,work243:state.work243||_fresh266.work243}; }catch(e){} // V364.266 stale caller state must not wipe lang/lastStep set by LANG handler
@@ -1058,7 +1058,7 @@ function contentDelay265(uid,msg,lang,lastStep){
 }
 
 async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
-  try{ const _st251=await getState(String(uid)); const _ls251=String((_st251&&_st251.lastStep)||''); if(/Language Selection|Waiting Language/.test(_ls251)){ console.log('V364.273 SKIP idle arm - language only',uid,_ls251); return; } }catch(e){}
+  try{ const _st251=await getState(String(uid)); const _ls251=String((_st251&&_st251.lastStep)||''); if(/Language Selection|Waiting Language/.test(_ls251) || (/Customer App Sent/.test(_ls251) && !(_st251&&_st251.appConvince273))){ console.log('V364.274 SKIP idle arm - silent app_chain only',uid,_ls251); return; } }catch(e){}
   try{ const _st248=await getState(String(uid)); if(_st248 && (_st248.finalDone || _st248.noReminder)) return; }catch(e){}
   // V364.222 CADENCE: 1=reading time (~1 min), 2=1H, 3=3H, 4=6H, 5=12H, 6=24H. Stage 6 STILL at 24H so autoFire/fired timing unchanged. Reply cancels all. Old REMTIME-1 (R,2R,3R) fired 3 nudges in 3 min when R=60s.
   // V364.164: Welcome waits for Language tap - no idle / real-time reminder is armed while waiting for language.
@@ -1073,6 +1073,7 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   try{ const _stSvc = await getState(uid); if(isSvcIntroStep158(_stSvc.lastStep)){ console.log(`V364.164 SKIP idle arm - service intro uid=${uid} last=${_stSvc.lastStep} (Install Confirm owns this window)`); return; } }catch(e){}
   try{
     let base = firstDelayMs||2*60*1000;
+    try{ const _stF=await getState(uid); const _lsF=String((_stF&&_stF.lastStep)||''); if(/App264|Customer App/.test(_lsF)) base=300000; else if(/Intro264|Video Sent|Business Video/.test(_lsF)) base=240000; }catch(e){} // V364.274 force app5/video4, wrapper stale-step 3min override
     try{ const _stT=await getState(uid); const _lsT=String((_stT&&_stT.lastStep)||''); const _tyT=/Intro264|Video/.test(_lsT)?'video':/App/.test(_lsT)?'app':'text'; console.log('REMINDER TIMING',uid,'step='+_lsT,'type='+_tyT,'delayMin='+(base/60000),'nextAt='+new Date(Date.now()+base).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})); }catch(e){} // V364.273
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
     const _chainId = Date.now();
@@ -7692,7 +7693,7 @@ You have seen in first video about our Company and now you are going to see abou
       console.log('STEP CONFIRM',uid,'step='+String(state.lastStep||''),'input=button','value='+btnId);
       if(btnId==='APP_NOTYET273'){ await sendConvince273(uid,state,lang,incomingPhoneId,'app','company'); return; }
       if(btnId==='APP_DONE273'){
-        state.no273={}; try{ for(const _k273 of [...reminders.keys()]){ if(_k273.startsWith(uid+':') && _k273.includes('app_chain:')){ clearTimeout(reminders.get(_k273)); reminders.delete(_k273); } } if(redisReady && redis) await redis.del(`reminder:${uid}:app_chain:VIDEO`); }catch(e){}
+        state.no273={}; state.appConvince273=false; try{ for(const _k273 of [...reminders.keys()]){ if(_k273.startsWith(uid+':') && _k273.includes('app_chain:')){ clearTimeout(reminders.get(_k273)); reminders.delete(_k273); } } if(redisReady && redis) await redis.del(`reminder:${uid}:app_chain:VIDEO`); }catch(e){}
         state.lastStep='V270 - Business Video Sent'; state.phoneId=incomingPhoneId; state.lead={...(state.lead||{}),intent:'business_opportunity',funnel:'VIDEO_SENT'}; await setState(uid,state);
         const _hope273=lang==='ml'?'😊 നന്നായി! ഇനി Bizmapia-യെ വിശദമായി അറിയൂ 👇':lang==='hi'?'😊 बढ़िया! अब Bizmapia को विस्तार से जानें 👇':'😊 Great! Now know Bizmapia in detail 👇';
         try{ await sendWithDelay(singleCta(uid,_hope273,{title:'🎥 See Video',url:getCompanyVideoUrl(lang)},incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_hope273,incomingPhoneId)); }
@@ -7701,7 +7702,7 @@ You have seen in first video about our Company and now you are going to see abou
         return;
       }
       // difficulty answers
-      const _d273=state.diff273||{kind:'app',flow:'company'};
+      const _d273=state.diff273||{kind:'app',flow:'company'}; if(_d273.flow==='company'){ state.appConvince273=true; await setState(uid,state); }
       if(btnId==='DIFF_LATER273'){
         await sendWithDelay(textMessage(uid,lang==='ml'?'👍 ശരി, പിന്നീട് ചെയ്യാം. ഞാൻ ഓർമ്മപ്പെടുത്താം 🙏':lang==='hi'?'👍 ठीक है, बाद में करें। मैं याद दिलाऊँगा 🙏':'👍 Okay, do it later. I will remind you 🙏',incomingPhoneId));
         try{ scheduleIdleNudges(uid,lang,incomingPhoneId,_d273.kind==='video'?240000:300000); }catch(e){}
