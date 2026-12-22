@@ -334,7 +334,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.274 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.275 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -1058,7 +1058,7 @@ function contentDelay265(uid,msg,lang,lastStep){
 }
 
 async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
-  try{ const _st251=await getState(String(uid)); const _ls251=String((_st251&&_st251.lastStep)||''); if(/Language Selection|Waiting Language/.test(_ls251) || (/Customer App Sent/.test(_ls251) && !(_st251&&_st251.appConvince273))){ console.log('V364.274 SKIP idle arm - silent app_chain only',uid,_ls251); return; } }catch(e){}
+  try{ const _st251=await getState(String(uid)); const _ls251=String((_st251&&_st251.lastStep)||''); if(['918590183646','918590175977','918590183646'].includes(String(uid))){ console.log('V364.275 SKIP idle arm - team number',uid); return; } if(String(_ls251).startsWith('Payment ')){ console.log('V364.275 SKIP idle arm - payment step',uid,_ls251); return; } if(/Language Selection|Waiting Language/.test(_ls251) || (/Customer App Sent/.test(_ls251) && !(_st251&&_st251.appConvince273))){ console.log('V364.274 SKIP idle arm - silent app_chain only',uid,_ls251); return; } }catch(e){}
   try{ const _st248=await getState(String(uid)); if(_st248 && (_st248.finalDone || _st248.noReminder)) return; }catch(e){}
   // V364.222 CADENCE: 1=reading time (~1 min), 2=1H, 3=3H, 4=6H, 5=12H, 6=24H. Stage 6 STILL at 24H so autoFire/fired timing unchanged. Reply cancels all. Old REMTIME-1 (R,2R,3R) fired 3 nudges in 3 min when R=60s.
   // V364.164: Welcome waits for Language tap - no idle / real-time reminder is armed while waiting for language.
@@ -8787,6 +8787,9 @@ app.post('/razorpay-webhook', async(req,res)=>{
     // V251: Perfect verification - only captured/authorized counts, amount must be 100/150/250
     const isCaptured = ['payment.captured','payment.authorized','payment_link.paid','order.paid'].includes(event) || event==='' || payment.status==='captured' || payment.status==='authorized';
     if(!isCaptured){ console.log('V251 IGNORE non-captured event', event, paymentId); res.sendStatus(200); return; }
+    // V364.275 app payment silent: bot link = notes signal or payment_link entity. App order checkout has neither.
+    const _botLink275 = !!(notes && (notes.type || notes.whatsapp || notes.fee)) || !!(plink && plink.id) || !!payment.payment_link_id;
+    if(!_botLink275){ processedPaymentIds.add(paymentId); console.log('V364.275 APP PAYMENT IGNORED', String(uid||'').replace(/[^0-9]/g,''), amount, paymentId); res.sendStatus(200); return; }
     // ===== V364.85 WEBHOOK-AMOUNT-GATE - ONLY 100/150/250 CAN VERIFY =====
     // No driver-subscription webhook exists. Any other amount (e.g. Rs 49) is UNMATCHED:
     // never verified, never Tender, never Details step. Admin notified, team checks manually.
@@ -8799,11 +8802,11 @@ app.post('/razorpay-webhook', async(req,res)=>{
         if(_u.length>=10){
           const _st = await getState(_u);
           const _lang = _st?.lang || 'en';
-          const _pid = _st?.phoneId || PHONE_NUMBER_ID;
+          const _pid = _st?.phoneId || null; if(!_pid) console.log('V364.275 PAYMENT NO PHONEID SILENT',_u,paymentId);
           // Do NOT set verified:true, do NOT clear reminders, do NOT send Tender.
-          await setState(_u,{..._st, lastStep:'Payment UNMATCHED Rs'+amount+' '+paymentId, verified:false, phoneId:_pid});
+          if(_pid){ await setState(_u,{..._st, lastStep:'Payment UNMATCHED Rs'+amount+' '+paymentId, verified:false, phoneId:_pid}); try{ clearReminders(_u); }catch(e){} }
           const _msg = _lang==='ml' ? `🙏 Rs.${amount} പേയ്മെന്റ് കിട്ടി (${paymentId}).\n\n⚠️ ഇത് രജിസ്ട്രേഷൻ ടോക്കൺ (Rs.100 / 150 / 250) അല്ല, അതുകൊണ്ട് ഇത് ഇതുവരെ വെരിഫൈ ചെയ്തിട്ടില്ല.\n\nടീം മാനുവലായി പരിശോധിച്ച് അറിയിക്കും.` : _lang==='hi' ? `🙏 Rs.${amount} पेमेंट मिला (${paymentId}).\n\n⚠️ यह रजिस्ट्रेशन टोकन (Rs.100 / 150 / 250) नहीं है, इसलिए यह अभी वेरिफाई नहीं हुआ है।\n\nटीम मैन्युअली चेक करके बताएगी।` : `🙏 Rs.${amount} payment received (${paymentId}).\n\n⚠️ This is not a Registration Token (Rs.100 / 150 / 250), so it is NOT verified yet.\n\nTeam will check manually and update you.`;
-          await sendWithDelay(textMessage(_u, _msg, _pid));
+          if(_pid) await sendWithDelay(textMessage(_u, _msg, _pid));
           await saveToSheet('Payments', [getISTTime(), _u, _lang, 'UNMATCHED', paymentId, 'UNMATCHED Rs'+amount+' - NO VERIFY, NO TENDER', HELP_MARKETING, 'Webhook unmatched amount '+event, JSON.stringify(notes)], true);
           await saveToSheet('Franchise_Funnel', [getISTTime(), _u, _lang, 'UNMATCHED', paymentId, 'UNPAID', HELP_MARKETING, 'Webhook unmatched amount '+event, ''], false);
           try{ await notifyAdminPayment({uid:_u, amount, paymentId, event, lang:_lang, state:_st, fee:'', verified:false}); }catch(e){ console.log('V364.85 unmatched admin notify fail', e.message); }
@@ -8833,10 +8836,10 @@ app.post('/razorpay-webhook', async(req,res)=>{
         if(_u2.length>=10){
           const _st2 = await getState(_u2);
           const _lang2 = _st2?.lang || 'en';
-          const _pid2 = _st2?.phoneId || PHONE_NUMBER_ID;
-          await setState(_u2,{..._st2, lastStep:'Payment APP_RECHARGE Rs'+amount+' '+paymentId, verified:false, phoneId:_pid2});
+          const _pid2 = _st2?.phoneId || null; if(!_pid2) console.log('V364.275 PAYMENT NO PHONEID SILENT',_u2,paymentId);
+          if(_pid2){ await setState(_u2,{..._st2, lastStep:'Payment APP_RECHARGE Rs'+amount+' '+paymentId, verified:false, phoneId:_pid2}); try{ clearReminders(_u2); }catch(e){} }
           const _msg2 = _lang2==='ml' ? `🙏 Rs.${amount} പേയ്മെന്റ് കിട്ടി (${paymentId}).\n\nℹ️ ഇത് Bizmapia App recharge / മറ്റൊരു പേയ്മെന്റ് ആണെന്ന് കാണുന്നു, അതുകൊണ്ട് ഇത് ഫ്രാഞ്ചൈസി ടോക്കൺ ആയി വെരിഫൈ ചെയ്തിട്ടില്ല.\n\nApp recharge ടീം / ആപ്പിൽ തന്നെ പരിശോധിക്കും.` : _lang2==='hi' ? `🙏 Rs.${amount} पेमेंट मिला (${paymentId}).\n\nℹ️ यह Bizmapia App recharge / कोई अन्य पेमेंट लगता है, इसलिए इसे फ्रेंचाइजी टोकन के रूप में वेरिफाई नहीं किया गया है।\n\nApp recharge टीम / ऐप में ही चेक होगा।` : `🙏 Rs.${amount} payment received (${paymentId}).\n\nℹ️ This looks like a Bizmapia App recharge / other payment, so it is NOT verified as a franchise token.\n\nApp recharge will be checked by the team / in the app itself.`;
-          await sendWithDelay(textMessage(_u2, _msg2, _pid2));
+          if(_pid2) await sendWithDelay(textMessage(_u2, _msg2, _pid2));
           await saveToSheet('Payments', [getISTTime(), _u2, _lang2, 'APP_RECHARGE', paymentId, 'APP_RECHARGE Rs'+amount+' - NO VERIFY, NO TENDER', HELP_MARKETING, 'Webhook link gate '+event+' link='+_linkId, JSON.stringify(notes)], true);
           await saveToSheet('Franchise_Funnel', [getISTTime(), _u2, _lang2, 'APP_RECHARGE', paymentId, 'UNPAID', HELP_MARKETING, 'Webhook link gate '+event, ''], false);
           try{ await notifyAdminPayment({uid:_u2, amount, paymentId, event, lang:_lang2, state:_st2, fee:'', verified:false}); }catch(e){ console.log('V364.85 app-recharge admin notify fail', e.message); }
