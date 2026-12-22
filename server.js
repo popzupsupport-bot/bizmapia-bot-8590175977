@@ -1,4 +1,4 @@
-// Server V364.268 - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
+// Server V364.271a - FIXES: (0) AI KEY FINDER + DOUBT-CONFIRM + REPEAT + HARASSMENT (screenshot 918606309622 'സ് kandu'): every typed/voice message that matches no regex goes through AI (Gemini/OpenAI) to find the match key. High confidence -> apply key. Medium -> doubt-confirm message with [Yes]/[No] buttons, proceed on answer. Repeat of same button/typed/voice 3x with no step advance -> AI identifies requirement, asks confirm. Harassment/bullying -> warn once, then FIRE from bot usage. Voice covered: voice transcript becomes txt and flows through same path. // V364.237 - FIXES: (0) KANDU TYPED-MESSAGE FIX (Company screenshot 918606309622): user typed 'സ് kandu' on Benefits step -> bot re-sent Benefits forever. Global kandu matcher was anchored ^(kandu)$ + required /Video/ in lastStep, so stray prefix + Benefits step both missed it. Now kandu-family words match in ANY step with negation guard. // V364.236 - FIXES: (0) STOP-RETURN: RESUME_CONTINUE/RESUME_NEW now clear firedGate STOPPED (stopped users who came back via Hi -> Continue/New died on next message: fired gate silenced them). (1) NEED-TIME TOP GUARD: typed/tapped 'samayam venam' before language confirm no longer gets Welcome again. (2) CALL BUTTONS HONEST: TALK_TO_TEAM no longer sends fake CALL_NOW dialer button that led to 'team will NEVER call you' lecture; all call paths now send call-rule + real tappable contacts card. (3) SVC_DRIVER/SVC_CUSTOMER/SVC_DIRECTORY now handled INSIDE generic SVC_ block (235 handlers were dead code - generic block returned first). (4) CAP_30K_1L + CAP_5L_15L bridges to OPP_CENTER/OPP_DISTRICT (only 2L-5L was bridged). (5) sendDialer = contacts card first. // V364.235 - FIXES: (1) Opp-Video reminders no longer skipped for Company-Video watchers; Busy-Check schedules next-day follow-up. (2) SVC_DRIVER + SVC_CUSTOMER handlers (were sent but never handled). (3) Sheet step names: V-prefix stripped, Language Confirm Sent -> Selecting language. (4) Sheet Talking column = exact position in user language. (5) Capacity sentence = user exact sentence in all 3 languages. (6) Pre-language opportunity intent skips generic question.
 // V364.242 TRIVANDRUM SLOT ONLY, built from V364.238: added Trivandrum 91880 13933 / 1461975730342179, Sheet 1-RUgI4ZprCDC3Y6HrhAfXMClNwQPgET_myx_RUlSHnI, voucher FRERNNORP125, same PopzUp token fallback as Malappuram/Calicut. 238 had NO Trivandrum (234-238 chain was built from 232, not 233). No message text, button, step, video, pay flow, or 238 AI-key-finder/doubt-confirm changed. Render env SHEET_ID_TRIVANDRUM + PHONE_NUMBER_ID_91880 already saved.
 // V364.234 - Built from V364.233 - ONE FIX: keyWarn banner never shows (it said 'reply is blocked' without ?key=, wrong since 233 opened reply/pause). No bot flow, no inbox logic changed. Do NOT deploy 229/230/231/232/233.
 // V364.234 - Built from V364.232 - INBOX WITHOUT KEY: /team-inbox, /team-inbox-data, /team-inbox/reply, /team-inbox/pause, /team-inbox/template-reminder all work with NO ?key= in URL, per owner request. WARNING: anyone with the inbox URL can now read chats and send replies - do NOT share the link publicly. All OTHER admin routes (wipe/export/fire/clear/sheet-data) stay fail-closed behind ADMIN_KEY. Inbox-complete fix from 232 kept. Do NOT deploy 229/230/231/232.
@@ -334,11 +334,11 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.268 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.268 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.268 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.268 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
-console.log('V364.268 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
+console.log('V364.271a BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.271 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
 dbg97452('BOOT',{pid:PHONE_NUMBER_ID_WORKHOME,sheetId:SHEET_ID_WORKHOME});
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
@@ -772,6 +772,46 @@ function workBtn264(lang,kind){
  if(kind==='terms') return [{id:'WORK_TERMS_YES',title:lang==='ml'?'✅ മനസ്സിലായി':lang==='hi'?'✅ ठीक है':'✅ Understood'},{id:'WORK_CANCEL',title:lang==='ml'?'❌ വേണ്ട':lang==='hi'?'❌ नहीं चाहिए':'❌ No'}];
  return [{id:'WORK_CONT264',title:lang==='ml'?'✅ തുടരാം':lang==='hi'?'✅ आगे बढ़ें':'✅ Continue'}];
 }
+
+// V364.269 Razorpay Company Data Rs.1000 + Self/Company Google Forms
+const WORK_SELF_FORM269='https://docs.google.com/forms/d/1FWzmcqrpFGzZdVBANzmjrFYwOf6f7KSVz49bJ_gicQ4/viewform';
+const WORK_COMPANY_FORM269='https://docs.google.com/forms/d/1JmrQBI3KE_RllIC8P4IC1FmP8YN16z5BcVkVD0g-Ziw/viewform';
+async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
+  state.work243=state.work243||{}; state.work243.mode=mode; state.phoneId=phoneId;
+  if(mode==='Self'){
+    state.lastStep='Work243 - Self Form269'; await setState(uid,state);
+    if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Self Data Form Sent');
+    const body=lang==='ml'?'🙋 *Self Data* തിരഞ്ഞെടുത്തതിന് നന്ദി 🙏\n\nപണം അടയ്ക്കേണ്ടതില്ല. താഴെയുള്ള ഫോം പൂരിപ്പിച്ച് അയയ്ക്കൂ 👇':lang==='hi'?'🙋 *Self Data* चुनने के लिए धन्यवाद 🙏\n\nकोई पेमेंट नहीं करना है। नीचे दिया गया फॉर्म भरकर भेजें 👇':'🙋 Thanks for choosing *Self Data* 🙏\n\nNo payment is needed. Please fill and submit the form below 👇';
+    await sendWithDelay(singleCta(uid,body,{title:lang==='ml'?'📝 ഫോം പൂരിപ്പിക്കൂ':lang==='hi'?'📝 फॉर्म भरें':'📝 Fill Form',url:WORK_SELF_FORM269},phoneId));
+    console.log('V364.269 SELF FORM SENT',uid); return;
+  }
+  if(state.work243.paid){ // V364.270 already paid: form directly, never second pay link
+    state.lastStep='Work243 - Company Data Paid269'; await setState(uid,state);
+    const _pb=lang==='ml'?'✅ നിങ്ങളുടെ പേയ്മെന്റ് നേരത്തെ ഉറപ്പായിട്ടുണ്ട് 🙏\n\nഫോം വീണ്ടും അയയ്ക്കുന്നു 👇':lang==='hi'?'✅ आपका पेमेंट पहले ही पक्का हो चुका है 🙏\n\nफॉर्म फिर से भेज रहे हैं 👇':'✅ Your payment is already confirmed 🙏\n\nSending the form again 👇';
+    await sendWithDelay(singleCta(uid,_pb,{title:'📝 Form Fill Cheyyu',url:WORK_COMPANY_FORM269},phoneId)); return;
+  }
+  // Company Data: only 100 numbers / Rs.1000, per-candidate link
+  let shortUrl='';
+  try{
+    if(!RAZORPAY_KEY_ID||!RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY keys missing in env');
+    const resp=await fetch('https://api.razorpay.com/v1/payment_links',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Basic '+Buffer.from(RAZORPAY_KEY_ID+':'+RAZORPAY_KEY_SECRET).toString('base64')},body:JSON.stringify({amount:100000,currency:'INR',accept_partial:false,description:'Bizmapia Work From Home - Company Data 100 numbers',customer:{contact:'+'+String(uid).replace(/[^0-9]/g,'')},notify:{sms:false,email:false},reminder_enable:false,notes:{type:'work_company_data',whatsapp:String(uid),package:'100'},reference_id:('work_'+String(uid).slice(-10)+'_'+Date.now().toString(36)).slice(0,40)})});
+    const data=await resp.json().catch(()=>({}));
+    if(!resp.ok||!data.short_url) throw new Error('Razorpay ' + resp.status + ' ' + JSON.stringify(data).slice(0,300));
+    shortUrl=data.short_url; state.work243.payLinkId=data.id||''; state.work243.payLinkUrl=shortUrl; state.work243.package=100;
+    console.log('V364.269 RAZORPAY LINK CREATED',uid,data.id,shortUrl);
+  }catch(e){ console.log('RAZORPAY LINK FAIL',uid,e.message); }
+  state.lastStep=shortUrl?'Work243 - Company Data Pay269':'Work243 - Company Data Pay Fail269'; await setState(uid,state);
+  if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Data Pay Link Sent':'Work - Company Data Pay Link Failed');
+  if(!shortUrl){
+    await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nടീം നിങ്ങളെ സഹായിക്കും. ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nटीम आपकी मदद करेगी। कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nOur team will help you. Please wait 🙏',phoneId));
+    return;
+  }
+  const body=lang==='ml'?'📋 *Company Data* — 100 numbers\n💰 തുക: *Rs.1,000*\n\nതാഴെയുള്ള ബട്ടൺ അമർത്തി പണം അടയ്ക്കൂ 👇\nപണം ഉറപ്പായാൽ ഫോം ഇവിടെ തന്നെ അയച്ചുതരാം 🙏':lang==='hi'?'📋 *Company Data* — 100 numbers\n💰 राशि: *Rs.1,000*\n\nनीचे दिए गए बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही फॉर्म यहीं भेज दिया जाएगा 🙏':'📋 *Company Data* — 100 numbers\n💰 Amount: *Rs.1,000*\n\nPlease pay using the button below 👇\nOnce payment is confirmed, the form will be sent here 🙏';
+  await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1000',url:shortUrl},phoneId));
+}
+
+
+function awaitingCallText270(lang){ return lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\n📞 പരിശോധനയ്ക്കായി ഞങ്ങളുടെ ടീം *രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ* നിങ്ങളെ വിളിക്കും.\n\nവിളിച്ച ശേഷം ടീം പറയുമ്പോൾ മാത്രം ഇവിടെ *FORM* എന്ന് അയയ്ക്കൂ. അപ്പോൾ നിങ്ങളുടെ ഫോം അയച്ചുതരാം.\n\n⚠️ വിളിക്കുന്നതിന് മുമ്പ് FORM അയയ്ക്കരുത്.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\n📞 जाँच के लिए हमारी टीम *सुबह 11 बजे से दोपहर 3 बजे तक* आपको कॉल करेगी।\n\nकॉल के बाद, टीम के कहने पर ही यहाँ *FORM* भेजें। तब आपका फॉर्म भेज दिया जाएगा।\n\n⚠️ कॉल से पहले FORM न भेजें।':'✅ We have received your details 🙏\n\n📞 Our team will call you for verification between *11 AM and 3 PM*.\n\nAfter the call, only when the team instructs you, type *FORM* here. Your form will then be sent.\n\n⚠️ Do not type FORM before the call.'; }
 async function sendWorkStep264(uid,state,lang,phoneId,step){
  try{ const _fresh266=await getState(String(uid)); if(_fresh266) state={..._fresh266,...state,work243:state.work243||_fresh266.work243}; }catch(e){} // V364.266 stale caller state must not wipe lang/lastStep set by LANG handler
  state.lang=lang; state.work243=state.work243||{formStep:null,submitted:false}; state.phoneId=phoneId;
@@ -3133,6 +3173,7 @@ async function repeatLastStep(uid, state, lang, phoneId){
   // V364.250: Work flow repeat - exact current Work step only, never generic menu.
   if(String(last).startsWith('Work243') || state.work243 || (typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId))){
     const _w250=state.work243||{};
+    if(/Awaiting Company Call270/.test(last)) return await sendWithDelay(textMessage(uid,awaitingCallText270(lang),phoneId)); // V364.270 reminder: this step only, no form link
     if(_w250.submitted || /Submitted|Cancelled/.test(last)) return;
     if(/WorkHome Confirm262/.test(last)) return await sendWithDelay(interactiveButton(uid, lang==='ml'?'😊 ഇത് വീട്ടിലിരുന്ന് ജോലി ചെയ്യാനുള്ള number ആണ്. 🙏\nനിങ്ങൾക്ക് വേണ്ടത് ഏതാണ്?':lang==='hi'?'😊 यह घर बैठे काम करने का नंबर है। 🙏\nआपको क्या चाहिए?':'😊 This number is for work from home. 🙏\nWhat do you want?', [{id:'WORKHOME_WORK262',title:lang==='ml'?'💼 വീട്ടിലിരുന്ന് ജോലി':lang==='hi'?'💼 घर बैठे काम':'💼 Work From Home'},{id:'WORKHOME_BO262',title:lang==='ml'?'🏢 ബിസിനസ് അവസരം':lang==='hi'?'🏢 बिजनेस अवसर':'🏢 Business Opp.'}], phoneId)); // V364.264
     if(/Intro264/.test(last)) return await sendWorkStep264(uid,state,lang,phoneId,'intro');
@@ -5024,6 +5065,19 @@ app.post('/webhook', async(req,res)=>{
 
     
 
+    // V364.270 FORM input: form only after company call
+    if(!btnId && txt && state.work243 && /^(form|google\s*form|ഫോം|ഗൂഗിൾ\s*ഫോം|फॉर्म|गूगल\s*फॉर्म)[\s.!]*$/i.test(String(txt).trim())){
+      const _lg270=state.lang||'ml', _w270=state.work243;
+      if(_w270.submitted && (_w270.mode==='Self'||_w270.mode==='Data')){
+        console.log('V364.270 FORM INPUT',uid,'mode='+_w270.mode);
+        await sendWorkSourcing269(uid,state,_lg270,incomingPhoneId,_w270.mode);
+        if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,_lg270,_w270,'Work - Form Requested After Call');
+        return;
+      }
+      if(_w270.submitted && !_w270.mode){ await sendWorkStep264(uid,state,_lg270,incomingPhoneId,'sourcing'); return; }
+      await sendWithDelay(textMessage(uid,_lg270==='ml'?'🙏 ആദ്യം ഇപ്പോഴത്തെ step പൂർത്തിയാക്കൂ. വിവരങ്ങൾ സമർപ്പിച്ച ശേഷം ടീം വിളിക്കും, അതിന് ശേഷം മാത്രം FORM അയയ്ക്കാം.':_lg270==='hi'?'🙏 पहले अभी वाला step पूरा करें। जानकारी जमा करने के बाद टीम कॉल करेगी, उसके बाद ही FORM भेजें।':'🙏 Please complete the current step first. After you submit your details, the team will call you. Type FORM only after that call.',incomingPhoneId));
+      await repeatExactLastStep(uid,state,_lg270,incomingPhoneId); return;
+    }
     // ===== V364.264 FORM GUARD + WHY + LANGUAGE SWITCH (typed/voice text only, real taps unchanged) =====
     if(btnId==='WORK_SVC_YES261' || btnId==='WORK_SVC_NO261'){
       const _w261=state.work243||{}, _lg261=state.lang||'ml';
@@ -7596,19 +7650,21 @@ You have seen in first video about our Company and now you are going to see abou
       if(btnId==='WORK_DETAILS264'){ _w.formStep='name'; state.lastStep='Work243 - Form name'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Details for verification');
         await sendWithDelay(textMessage(uid, lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:', incomingPhoneId)); return; }
       if(btnId==='WORK_BIZ' || btnId==='WORK_PART'){ _w.type = btnId==='WORK_BIZ' ? 'With Business' : 'Part Time'; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'voucher'); return; }
-      if(btnId==='WORK_SELF'){ _w.mode='Self'; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'terms'); return; }
-      if(btnId==='WORK_DATA'){ _w.mode='Data'; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'terms'); return; }
+      if(btnId==='WORK_SELF'){ _w.mode='Self'; state.work243=_w; await sendWorkStep264(uid,state,lang,incomingPhoneId,'terms'); return; } // V364.270 terms first
+      if(btnId==='WORK_DATA'){ _w.mode='Data'; state.work243=_w; await sendWorkStep264(uid,state,lang,incomingPhoneId,'terms'); return; } // V364.270 terms first
       if(btnId==='WORK_TERMS_YES'){ _w.termsAccepted=true; state.work243=_w; await setState(uid,state); await sendWorkStep264(uid,state,lang,incomingPhoneId,'mandatory'); return; }
       if(btnId==='WORK_CAB' || btnId==='WORK_BIZDATA'){ _w.service = btnId==='WORK_CAB' ? 'Cab' : 'Business'; _w.formStep='name'; state.lastStep='Work243 - Form name'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Name asked');
         await sendWithDelay(textMessage(uid, lang==='ml'?'👤 നിങ്ങളുടെ പേര് അയയ്ക്കൂ:':lang==='hi'?'👤 अपना नाम भेजिए:':'👤 Please send your name:', incomingPhoneId)); return; }
       if(btnId==='WORK_CANCEL'){ _w.formStep=null; state.finalDone=true; state.noReminder=true; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Cancelled - DONE No Reminders'; state.work243=_w; await setState(uid,state); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,lang,_w,'Work - Cancelled');
         await sendWithDelay(textMessage(uid, lang==='ml'?'👍 ശരി, റദ്ദാക്കിയിരിക്കുന്നു.':lang==='hi'?'👍 ठीक है, रद्द कर दिया है।':'👍 Okay, cancelled.', incomingPhoneId)); return; }
-      if(btnId==='WORK_SUBMIT'){ if(_w.submitted) return; _w.submitted=true; _w.formStep=null; state.finalDone=true; state.noReminder=true; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Submitted - DONE No Reminders'; state.work243=_w; await setState(uid,state);
-        if(isWorkHomePhoneId(incomingPhoneId)){ upsertWorkHome253(uid,lang,_w,'Work - Submitted'); }
+      if(btnId==='WORK_SUBMIT'){ if(_w.submitted) return; _w.submitted=true; _w.formStep=null; state.finalDone=false; state.noReminder=false; clearReminders(uid); try{clearIdleNudges(uid);}catch(e){} state.lastStep='Work243 - Awaiting Company Call270'; state.work243=_w; await setState(uid,state);
+        if(isWorkHomePhoneId(incomingPhoneId)){ upsertWorkHome253(uid,lang,_w,'Work - Details Submitted - Awaiting Call'); }
         else { const _tab243 = isFranchiseePhoneId(incomingPhoneId) ? 'Ride_Hailing' : 'Franchise_Funnel';
-        const _row243=[getISTTime(),uid,lang,_w.type||'',_w.mode||'',_w.service||'',_w.name||'',_w.address||'',_w.place||'',_w.contact||'','Accepted','Submitted'];
+        const _row243=[getISTTime(),uid,lang,_w.type||'',_w.mode||'',_w.service||'',_w.name||'',_w.address||'',_w.place||'',_w.contact||'','Accepted','Details Submitted - Awaiting Call'];
         try{ const _sheets243=await getSheets(); if(_sheets243) await _sheets243.spreadsheets.values.append({spreadsheetId:getSheetIdForUid(uid, incomingPhoneId),range:`'${_tab243}'!A:L`,valueInputOption:'USER_ENTERED',insertDataOption:'INSERT_ROWS',requestBody:{values:[_row243]}}); }catch(e){ console.log('V364.243 work sheet fail',e.message); } }
-        await sendWithDelay(textMessage(uid, lang==='ml' ? (_w.mode==='Data' ? "🎉 *അഭിനന്ദനങ്ങൾ!* 🙏\nനിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു.\n\n*ജോലി ചെയ്യേണ്ട രീതി:*\n1️⃣ പിന്തുടരൽ *സന്ദേശം വഴിയും വിളി വഴിയും* ചെയ്യണം. ആദ്യം സന്ദേശത്തിൽ പരിചയപ്പെടുത്തുക. മറുപടി ഇല്ലെങ്കിൽ മാന്യമായി വിളിക്കുക.\n2️⃣ നിങ്ങൾക്ക് തീർക്കാൻ കഴിയാത്ത സംശയമുള്ളവരോട് ഞങ്ങളുടെ സംഘത്തിന്റെ നമ്പറിൽ *രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ* വിളിക്കാൻ പറയുക.\n3️⃣ തന്ന വിവരങ്ങൾ *10 ദിവസത്തിനുള്ളിൽ* പിന്തുടർന്ന് പൂർത്തിയാക്കണം.\n4️⃣ രജിസ്ട്രേഷൻ പൂർത്തിയായാൽ മാത്രമേ വരുമാനം കണക്കാക്കുകയുള്ളൂ.\n5️⃣ ആർക്കും തെറ്റായ വാഗ്ദാനം കൊടുക്കരുത്. ഉറപ്പുള്ള വരുമാനം, സൗജന്യ രജിസ്ട്രേഷൻ, കമ്പനി പറയാത്ത ആനുകൂല്യം, നിശ്ചിത ദിവസത്തിനുള്ളിൽ വരുമാനം എന്നിവ വാഗ്ദാനം ചെയ്യരുത്. കമ്പനി പറഞ്ഞ കാര്യങ്ങൾ മാത്രം പറയുക. തന്ന വിവരങ്ങൾ മറ്റാർക്കും കൈമാറരുത്. സ്വന്തം നമ്പറിലേക്ക് പണം വാങ്ങരുത്. ആരോടും മോശമായി സംസാരിക്കരുത്.\n\n✅ *ഞങ്ങളുടെ സംഘം നിങ്ങളെ ബന്ധപ്പെടും.*\nദയവായി കാത്തിരിക്കുക. 🙏" : "🎉 *അഭിനന്ദനങ്ങൾ!* 🙏\nനിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു.\n\n✅ *ഞങ്ങളുടെ സംഘം നിങ്ങളെ ബന്ധപ്പെടും.*\nദയവായി കാത്തിരിക്കുക. 🙏") : lang==='hi' ? (_w.mode==='Data' ? "🎉 *बधाई हो!* 🙏\nआपकी जानकारी मिल गई है।\n\n*काम करने का तरीका:*\n1️⃣ अनुसरण *संदेश से भी और कॉल से भी* करना है। पहले संदेश में अपना परिचय दें। उत्तर न मिले तो सम्मानपूर्वक कॉल करें।\n2️⃣ जिनके संदेह आप दूर न कर सकें, उनसे हमारी टीम के नंबर पर *सुबह 11 बजे से दोपहर 3 बजे तक* कॉल करने को कहें।\n3️⃣ दी गई जानकारी का अनुसरण *10 दिनों के भीतर* पूरा करना है।\n4️⃣ पंजीकरण पूरा होने पर ही आय गिनी जाएगी।\n5️⃣ किसी को गलत वादा न करें। निश्चित आय, मुफ़्त पंजीकरण, कंपनी द्वारा न बताई गई सुविधा, निश्चित दिनों में आय का वादा न करें। केवल कंपनी द्वारा बताई गई बातें ही कहें। दी गई जानकारी किसी और को न दें। अपने निजी नंबर पर पैसे न लें। किसी से बुरा व्यवहार न करें।\n\n✅ *हमारी टीम आपसे संपर्क करेगी।*\nकृपया प्रतीक्षा करें। 🙏" : "🎉 *बधाई हो!* 🙏\nआपकी जानकारी मिल गई है।\n\n✅ *हमारी टीम आपसे संपर्क करेगी।*\nकृपया प्रतीक्षा करें। 🙏") : (_w.mode==='Data' ? "🎉 *Congratulations!* 🙏\nWe have received your details.\n\n*How to do the work:*\n1️⃣ Follow up through *both chat and call*. First introduce yourself in chat. If there is no reply, call politely.\n2️⃣ If you cannot clear someone's doubt, ask them to call our team number between *11 in the morning and 3 in the afternoon*.\n3️⃣ Complete the follow-up of the given details *within 10 days*.\n4️⃣ Earnings will be counted only after registration is completed.\n5️⃣ Do not give false promises to anyone. Do not promise fixed income, free registration, any offer not announced by the company, or earnings within a fixed number of days. Say only what the company has told you. Do not pass the given details to anyone else. Do not collect money to your personal number. Do not speak rudely to anyone.\n\n✅ *Our team will contact you.*\nPlease wait. 🙏" : "🎉 *Congratulations!* 🙏\nWe have received your details.\n\n✅ *Our team will contact you.*\nPlease wait. 🙏"), incomingPhoneId)); return; }
+        await sendWithDelay(textMessage(uid,awaitingCallText270(lang),incomingPhoneId));
+        try{ scheduleIdleNudges(uid,lang,incomingPhoneId,180000); }catch(e){}
+        return; }
     }
     if(btnId==='Q1_JUST'){
       // V364.85 Q1 - Just Enquiry -> SERVICES ONLY. NO Business Opportunity button, NO business opportunity in body.
@@ -8501,6 +8557,99 @@ function v350DoubtAnswer(low, L){
 // Set in Render: FRANCHISE_PAYMENT_LINK_IDS=plink_xxx,plink_yyy,plink_zzz (the real Payment Link IDs from Razorpay Dashboard > Payment Links for the 3 links above).
 // Until those IDs are set, the link check is bypassed and only the amount gate + notes/recharge check apply.
 const FRANCHISE_PAYMENT_LINK_IDS = (process.env.FRANCHISE_PAYMENT_LINK_IDS || '').split(',').map(s=>s.trim()).filter(Boolean);
+
+// V364.271 Filled form PDF after Google Form submission (Apps Script POST)
+function buildFilledPdf271(title,rows){
+  const esc=t=>String(t==null?'':t).replace(/[^\x20-\x7E]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  let lines=[title,'Bizmapia - Work From Home',''];
+  for(const [k,v] of rows){ const text=String(k)+': '+String(v==null?'':v); for(let i=0;i<text.length;i+=92) lines.push(text.slice(i,i+92)); }
+  lines.push('','Declaration: I confirm the above details are correct.','This is a copy of the filled form for your reference.');
+  const pages=[]; for(let i=0;i<lines.length;i+=46) pages.push(lines.slice(i,i+46));
+  const objs=[]; const add=o=>{objs.push(o);return objs.length;};
+  const fontId=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const pageIds=[];
+  for(const pg of pages){
+    let stream='BT /F1 13 Tf 48 792 Td 16 TL\n';
+    pg.forEach((ln,idx)=>{ stream+=(idx===0?'':'T*\n')+'('+esc(ln)+') Tj\n'; });
+    stream+='ET';
+    const contentId=add('<< /Length '+Buffer.byteLength(stream)+' >>\nstream\n'+stream+'\nendstream');
+    pageIds.push(add('<< /Type /Page /Parent PAGES_ID 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 '+fontId+' 0 R >> >> /Contents '+contentId+' 0 R >>'));
+  }
+  const pagesId=add('<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageIds.length+' >>');
+  for(const id of pageIds) objs[id-1]=objs[id-1].replace('PAGES_ID',pagesId);
+  const catalogId=add('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
+  let pdf='%PDF-1.4\n'; const offsets=[0];
+  objs.forEach((o,i)=>{ offsets.push(Buffer.byteLength(pdf)); pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'; });
+  const xref=Buffer.byteLength(pdf);
+  pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';
+  for(let i=1;i<=objs.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalogId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  return Buffer.from(pdf,'latin1');
+}
+app.get('/work-form-pdf/:uid/:token', async(req,res)=>{
+  try{ const st=await getState(String(req.params.uid)); const p=st&&st.work243&&st.work243.pdf271;
+    if(!p||p.token!==req.params.token){ res.sendStatus(404); return; }
+    res.setHeader('Content-Type','application/pdf'); res.setHeader('Content-Disposition','attachment; filename="'+p.filename+'"');
+    res.send(Buffer.from(p.b64,'base64'));
+  }catch(e){ res.sendStatus(500); }
+});
+app.post('/work-form-submitted', async(req,res)=>{
+  try{
+    const secret=process.env.WORK_FORM_SECRET||'';
+    if(!secret){ console.log('V364.271 WORK_FORM_SECRET missing - form post rejected'); res.sendStatus(503); return; }
+    const given=String(req.headers['x-form-secret']||'');
+    if(given.length!==secret.length||!crypto.timingSafeEqual(Buffer.from(given),Buffer.from(secret))){ console.log('V364.271 FORM SECRET MISMATCH rejected'); res.sendStatus(401); return; }
+    const formType=req.body&&req.body.formType==='Company'?'Company':'Self';
+    const answers=(req.body&&req.body.answers)||{}; const submittedAt=(req.body&&req.body.submittedAt)||getISTTime();
+    const findVal=(re)=>{ for(const k of Object.keys(answers)) if(re.test(k)) return String(answers[k]==null?'':answers[k]); return ''; };
+    let uid=findVal(/whatsapp/i)||findVal(/contact|phone|mobile/i);
+    uid=uid.replace(/[^0-9]/g,''); if(uid.length===10)uid='91'+uid;
+    if(uid.length<10){ console.log('V364.271 FORM NO WHATSAPP NUMBER in answers'); res.sendStatus(200); return; }
+    const st=(await getState(uid))||{}; st.work243=st.work243||{}; const lang=st.lang||'ml';
+    const savedMode = st.work243.mode==='Data' ? 'Company' : (st.work243.mode||''); // V364.271a bot mode Data = form Company
+    if(savedMode && savedMode!==formType){
+      console.log('V364.271 FORM MODE MISMATCH',uid,'form='+formType,'saved='+savedMode);
+      upsertWorkHome253(uid,lang,st.work243,'Work - Form Mode Mismatch - Team Check');
+      await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ഫോം ലഭിച്ചു. ടീം പരിശോധിച്ച് ഉറപ്പാക്കിയ ശേഷം അറിയിക്കും.':lang==='hi'?'🙏 फॉर्म मिल गया है। टीम जाँच करके बताएगी।':'🙏 Form received. Our team will verify and inform you.',PHONE_NUMBER_ID_WORKHOME));
+      res.sendStatus(200); return;
+    }
+    if(formType==='Company'){
+      const formPayId=findVal(/payment/i).trim(); const verifiedId=(st.work243.paid&&st.work243.paid.paymentId)||'';
+      if(!verifiedId||formPayId!==verifiedId){
+        console.log('V364.271 FORM PAYMENT MISMATCH',uid,'formPaymentId='+(formPayId||'none'));
+        upsertWorkHome253(uid,lang,st.work243,'Work - Form Payment Mismatch - Team Check');
+        await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ഫോം ലഭിച്ചു. പേയ്മെന്റ് വിവരം ടീം പരിശോധിച്ച് ഉറപ്പാക്കിയ ശേഷം അറിയിക്കും.':lang==='hi'?'🙏 फॉर्म मिल गया है। पेमेंट जानकारी टीम जाँच करके बताएगी।':'🙏 Form received. Our team will verify the payment details and inform you.',PHONE_NUMBER_ID_WORKHOME));
+        res.sendStatus(200); return;
+      }
+    }
+    const revised=!!st.work243.pdfSentAt;
+    const rows=[['Form',(revised?'Revised ':'')+formType+' Data Sourcing'],['Submitted',submittedAt]];
+    if(formType==='Company') rows.push(['Package','100 numbers'],['Amount','Rs.1000'],['Payment ID',st.work243.paid.paymentId]);
+    for(const k of Object.keys(answers)){
+      let v=String(answers[k]==null?'':answers[k]);
+      if(/bank|account/i.test(k)){ const d=v.replace(/[^0-9]/g,''); if(d.length>4) v='XXXX'+d.slice(-4); }
+      rows.push([k,v]);
+    }
+    const filename=formType==='Company'?'Bizmapia-Company-Data-Form-Copy.pdf':'Bizmapia-Self-Data-Form-Copy.pdf';
+    const pdf=buildFilledPdf271((revised?'Revised ':'')+'Filled Form Copy - '+formType+' Data',rows);
+    const token=crypto.randomBytes(16).toString('hex');
+    st.work243.pdf271={token,filename,b64:pdf.toString('base64'),at:getISTTime()};
+    st.work243.pdfSentAt=getISTTime(); st.lastStep='Work243 - Filled Form PDF Sent271'; st.phoneId=PHONE_NUMBER_ID_WORKHOME;
+    await setState(uid,st);
+    const caption=lang==='ml'?'📄 നിങ്ങൾ പൂരിപ്പിച്ച ഫോമിന്റെ പകർപ്പ്. ഡൗൺലോഡ് ചെയ്ത് സൂക്ഷിക്കൂ, നിങ്ങളുടെ ആവശ്യത്തിനായി ഒരു പ്രിന്റ് എടുത്തുവെക്കൂ 🙏':lang==='hi'?'📄 आपके भरे हुए फॉर्म की कॉपी। डाउनलोड करके रखें और अपने लिए एक प्रिंट निकाल लें 🙏':'📄 Your filled form copy. Please download and keep a printout for your reference 🙏';
+    try{
+      const sent=await sendWithDelay({messaging_product:'whatsapp',to:uid,type:'document',document:{link:BASE_URL+'/work-form-pdf/'+uid+'/'+token,filename,caption},_phoneId:PHONE_NUMBER_ID_WORKHOME});
+      if(sent===false) throw new Error('document send returned false');
+      upsertWorkHome253(uid,lang,st.work243,'Work - Filled Form PDF Sent');
+      console.log('V364.271 FILLED PDF SENT',uid,'mode='+formType+(revised?' revised':''));
+    }catch(e){
+      console.log('V364.271 FILLED PDF SEND FAIL',uid,e.message);
+      upsertWorkHome253(uid,lang,st.work243,'Work - Filled Form PDF Send Failed - Manual Send');
+    }
+    res.sendStatus(200);
+  }catch(e){ console.log('V364.271 work-form-submitted error',e.message); res.sendStatus(200); }
+});
+
 app.post('/razorpay-webhook', async(req,res)=>{
   try{
     const signature = req.headers['x-razorpay-signature'] || '';
@@ -8536,6 +8685,23 @@ app.post('/razorpay-webhook', async(req,res)=>{
     const paymentId = payment.id || payment.payment_id || plink?.payment_id || ('pay_'+Date.now());
     // V251: Duplicate webhook guard - Razorpay retries, don't notify twice
     if(processedPaymentIds.has(paymentId)){ console.log('V251 DUPLICATE webhook ignored', paymentId); res.sendStatus(200); return; }
+    // V364.269 Work Company Data Rs.1000 - BEFORE franchise fee mapping / amount gate
+    if(notes.type==='work_company_data'){
+      if(!['payment_link.paid','payment.captured'].includes(event)){ console.log('V364.269 IGNORE work_company_data event',event,paymentId); res.sendStatus(200); return; }
+      if(amountPaise!==100000){ console.log('V364.269 WRONG AMOUNT work_company_data ignored',paymentId,'amountPaise='+amountPaise); res.sendStatus(200); return; }
+      processedPaymentIds.add(paymentId);
+      let _wu=String(notes.whatsapp||uid||'').replace(/[^0-9]/g,''); if(_wu.length===10)_wu='91'+_wu;
+      const _wst=(await getState(_wu))||{}; const _wlang=_wst.lang||'ml';
+      _wst.work243=_wst.work243||{}; _wst.work243.mode='Data'; _wst.work243.paid={paymentId,amount:1000,package:100,paidAt:getISTTime()};
+      _wst.lastStep='Work243 - Company Data Paid269'; _wst.phoneId=PHONE_NUMBER_ID_WORKHOME;
+      await setState(_wu,_wst);
+      upsertWorkHome253(_wu,_wlang,_wst.work243,'Work - Company Data Paid');
+      try{ await saveToSheet('Payments',[getISTTime(),_wu,_wlang,'Work Company Data 100',paymentId,'PAID Rs.1000',HELP_MARKETING,'Razorpay work_company_data '+event,JSON.stringify(notes)],true); }catch(e){ console.log('V364.269 Payments sheet fail',e.message); }
+      const _wbody=_wlang==='ml'?`✅ *പേയ്മെന്റ് ഉറപ്പായി* 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nഇനി താഴെയുള്ള ഫോം പൂരിപ്പിച്ച് അയയ്ക്കൂ 👇`:_wlang==='hi'?`✅ *पेमेंट पक्का हो गया* 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nअब नीचे दिया गया फॉर्म भरकर भेजें 👇`:`✅ *Payment confirmed* 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nNow please fill and submit the form below 👇`;
+      await sendWithDelay(singleCta(_wu,_wbody,{title:'📝 Form Fill Cheyyu',url:WORK_COMPANY_FORM269},PHONE_NUMBER_ID_WORKHOME));
+      console.log(`RAZORPAY VERIFIED work_company_data ${_wu} amount=1000 payment_id=${paymentId}`);
+      res.sendStatus(200); return;
+    }
     // V251: Perfect verification - only captured/authorized counts, amount must be 100/150/250
     const isCaptured = ['payment.captured','payment.authorized','payment_link.paid','order.paid'].includes(event) || event==='' || payment.status==='captured' || payment.status==='authorized';
     if(!isCaptured){ console.log('V251 IGNORE non-captured event', event, paymentId); res.sendStatus(200); return; }
@@ -9015,7 +9181,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
       if(redisReady && redis){ redisDeleted = await redis.del(...exactKeys); }
       else redisError='redis-not-ready';
     }catch(e){ redisError=String(e.message||e); if(redisError.includes('max requests')) globalThis.__v364_1_checkerBackoffUntil = Date.now()+10*60*1000; }
-    return res.json({ok:true, version:'V364.268', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
+    return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
 app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.268', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
@@ -9046,7 +9212,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.268 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.271 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
@@ -9263,7 +9429,7 @@ app.get('/team-inbox/health', (req,res)=>res.json({ok:true, version:'V364.268', 
 // 7 Losers return confirm  8 Instant Team Notification  9 Day End Report 8 PM
 // NO other V362 logic touched. Button Only. No link / number in chat body.
 // ============================================================================
-const V364_VERSION = 'V364.268';
+const V364_VERSION = 'V364.271';
 const V364_TEAM_BO = '918590175977';
 const V364_TEAM_SERVICES = '918590183646';
 const V364_DAY_END_TO = ['918590175977','918590183646'];
