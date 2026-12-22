@@ -334,7 +334,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.271a BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.272 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -5066,7 +5066,7 @@ app.post('/webhook', async(req,res)=>{
     
 
     // V364.270 FORM input: form only after company call
-    if(!btnId && txt && state.work243 && /^(form|google\s*form|ഫോം|ഗൂഗിൾ\s*ഫോം|फॉर्म|गूगल\s*फॉर्म)[\s.!]*$/i.test(String(txt).trim())){
+    if(!btnId && txt && state.work243 && /^["'“”‘’\s]*((self|company|google|സെൽഫ്|കമ്പനി|ഗൂഗിൾ|सेल्फ|कंपनी|गूगल)\s*)?(form|ഫോം|फॉर्म)(\s+(ayakk\w*|venam|tharu\w*|send|please|അയയ്ക്കൂ|അയക്കൂ|വേണം|भेजो|भेजिए|चाहिए))?["'“”‘’\s.!]*$/i.test(String(txt).trim())){
       const _lg270=state.lang||'ml', _w270=state.work243;
       if(_w270.submitted && (_w270.mode==='Self'||_w270.mode==='Data')){
         console.log('V364.270 FORM INPUT',uid,'mode='+_w270.mode);
