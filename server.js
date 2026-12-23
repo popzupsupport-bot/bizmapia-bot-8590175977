@@ -1,4 +1,4 @@
-// Server V364.281a LAYER2 wording fix on 281 - on 280a - NEEDS TEAM escalation T1-T4, sheet+inbox badge. Version stamp V364.281.
+// Server V364.282 LAYER3 on 281a - KB question answer + step repeat. Version stamp V364.282.
 // Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -340,7 +340,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.281 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.282 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -2564,6 +2564,121 @@ async function alertAdmin279(kind, uid, detail, phoneId){
   }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
 }
 // ===== V364.281 LAYER2 NEEDS TEAM escalation =====
+const KB282=`BIZMAPIA KNOWLEDGE BASE V1 - MAYA ANSWER SOURCE (OWNER VERIFY BEFORE LIVE)
+RULE: AI ee file-il ulla fact mathram answer cheyyanam. Illatha fact invent cheyyaruthu -> Layer 2 NEEDS TEAM.
+[VERIFY] = owner confirm cheyyathe AI parayaruthu. Confirm cheythittu tag remove cheyyuka.
+Language: user language-il answer, Manglish venda, number body-il venda, call 11AM-3PM button mathram.
+
+================================================================
+1) BIZMAPIA ENTHANU
+================================================================
+Bizmapia oru platform aanu, 4 services: 1) Ride Hailing (Taxi/Auto/Car booking, vehicle attach)
+2) Business Directory (business listing, customers-inu kandetham) 3) Online Delivery (10 Kg vare)
+4) Online Booking (Dine-in, Room, Appointments, Movie thudangiyava).
+Website: bizmapia.com. Customer app + Partner app (Driver / Delivery Partner / Business Owner) undu.
+
+================================================================
+2) BUSINESS OPPORTUNITY - FEES
+================================================================
+- Business Centre: Rs.1 Lakh range
+- Municipal / Corporation Franchisee: Rs.4-5 Lakh range
+- District Franchisee: Rs.10-15 Lakh range
+- Registration fee (bot payment link vazhi): Rs.100 / Rs.150 / Rs.250 (package anusarichu)
+- Token/advance + EMI option undu [VERIFY exact terms, AI number parayaruthu until confirm]
+- Driver Care Centre: franchise fee illa, Rs.10,000 refundable caution deposit.
+  Refund: daily/monthly target meet cheythu second level promotion aayal mathram.
+- Business Center maintained / registered under them cheyyunna each work-il ninnu Municipal/Corporation Franchisee-ku 5%, District Franchisee-ku 10% benefit kittum.
+- Registration fee risk mathram, Annexure B-il details. Agreement 200 rupee stamp paper MOU [VERIFY]
+- Voucher code franchisee flow-il mandatory aanu. Code AI parayaruthu / guess cheyyaruthu.
+
+================================================================
+3) RIDE HAILING / DRIVER
+================================================================
+- Customer taxi/auto/car book cheyyam app vazhi / bot vazhi.
+- Vehicle owner vehicle attach cheyyam. Driver app vere aanu, customer app vere aanu. Mix cheyyaruthu.
+- Each trip fare-inte 10% service charge customer-il ninnu mathram collect cheyyum, driver-il ninnu alla.
+- Driver recharge/subscription app-il aanu. App payment-inu WhatsApp message/sheet illa.
+- Driver onboarding: app install, permissions, Google sign-in, mobile OTP, name/password,
+  clear photo, license validity, vehicle documents.
+- District Franchisee, Franchisees, Business Centers opportunity koduthu agreement aayal reward: Business Center Rs.5,000, Municipal/Corporation Rs.25,000, District Rs.50,000.
+- Ee reward opportunity kodukkunnathil kooduthal concentration varaan aanu.
+
+================================================================
+4) BUSINESS DIRECTORY / LISTING
+================================================================
+- Business listing base plan Rs.99 for 1 month.
+- Poster/video ads option undu [VERIFY price, AI parayaruthu until confirm]
+- Business data verification work: successful verification-inu Rs.50.
+
+================================================================
+5) DELIVERY / BOOKING
+================================================================
+- Online delivery 10 Kg vare.
+- Booking: Dine-in, Room, Appointments, Movie aanu main. Stage show, Carnival, Exhibitions,
+  Cultural programs entertainment section-il.
+- Price/availability AI invent cheyyaruthu. App-il nokkan / team-ine vilikkan parayuka 11AM-3PM.
+
+================================================================
+6) WORK FROM HOME / WORK AND EARN
+================================================================
+- 2 methods: 1) Self Data: investment illa, swantham data kandethi verification/finalize cheyyanam, form mathram.
+  2) Company Data: Rs.1,000 payment first, pinne Google Form. Company leads data kittum.
+- Work: vehicle registration, business listing verification sahayam. Mobile mathram mathi, anytime anywhere.
+- Successful verification-inu Rs.50. Payment team verification kazhinje, chat information mathram.
+- Form submitted paranjal form veendum ayakkilla, checking reply + PDF vannal ayakkum.
+
+================================================================
+7) TRUST / PAYMENT / REFUND
+================================================================
+- Payment Razorpay vazhi, payment ID + receipt kittum (Company Data / registration).
+- Refund promise AI cheyyaruthu. Refund/complaint -> Layer 2 NEEDS TEAM, 11AM-3PM vilikkam.
+- Company number body-il parayaruthu, call button mathram. Team vilikkum ennu promise illa, chat-only.
+
+================================================================
+8) AI PARAYARUTHU (NEVER)
+================================================================
+- KB-il illatha fee, commission, income guarantee, profit promise, date, offer, discount.
+- Voucher code, admin key, token, secret, mattoru user-inte details.
+- Competitor name compare cheyyaruthu.
+- "Team reply tharum / vilikkum" promise venda. "Team check cheyyum, 11AM-3PM vilikkam" mathram.
+- Doubt undengil guess venda -> doubt-confirm button, illengil Layer 2 escalation.
+
+================================================================
+OWNER VERIFY LIST (live aakum munpu)
+================================================================
+[ ] EMI terms  [ ] Poster/video ad price  [ ] MOU/Annexure wording
+`;
+// ===== V364.282 LAYER3 KB QA =====
+async function answerKB282(uid,state,lang,phoneId,txt){
+  const _step=String(state.lastStep||''), _q=String(txt||'').trim();
+  const _norm=_q.toLowerCase().replace(/\s+/g,' ');
+  state.qa282=(state.qa282&&state.qa282.q===_norm&&state.qa282.step===_step)?{q:_norm,step:_step,count:Number(state.qa282.count||0)+1}:{q:_norm,step:_step,count:1};
+  await setState(uid,state);
+  if(state.qa282.count>=3){ console.log('V364.282 QA',uid,'intent=QUESTION kb=repeat3 step='+_step); await escalate281(uid,state,lang,phoneId,'T2',_q,true); return; }
+  if(/(guarantee|profit guarantee|income guarantee|voucher code|admin key|token.*parayu|secret)/i.test(_q)){
+    await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, അത് ഉറപ്പ് പറയാനോ പങ്കുവെക്കാനോ കഴിയില്ല.':lang==='hi'?'🙏 क्षमा करें, इसकी गारंटी या जानकारी मैं नहीं दे सकती।':'🙏 Sorry, I cannot guarantee or share that.',phoneId));
+    console.log('V364.282 QA',uid,'intent=QUESTION kb=refuse step='+_step);
+    try{ await repeatExactLastStep(uid,state,lang,phoneId); }catch(e){} return;
+  }
+  const _p='Answer ONLY from this knowledge base. Facts tagged [VERIFY] must NOT be stated: if the answer needs a [VERIFY] fact, or fact is not in KB, return hit=false. Max 4-5 short lines, language '+(lang==='ml'?'Malayalam script only, no Manglish':lang==='hi'?'Hindi script only':'English')+', few emoji, no phone number, no income guarantee, no competitor compare. Current step: '+_step+'. Return ONLY JSON {"hit":true/false,"answer":"..."}.\nKB:\n'+KB282+'\nQuestion: '+_q.slice(0,300);
+  let _out=null;
+  const _call=async()=>{
+    if(GEMINI_API_KEY){ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+AI_MODEL+':generateContent?key='+GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:_p}]}],generationConfig:{temperature:0,maxOutputTokens:300}})}); const j=await r.json(); return j?.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')||null; }
+    if(OPENAI_API_KEY){ const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OPENAI_API_KEY},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:_p}],temperature:0,max_tokens:300})}); const j=await r.json(); return j?.choices?.[0]?.message?.content||null; }
+    return null;
+  };
+  try{ _out=await Promise.race([_call(),new Promise(res=>setTimeout(()=>res(null),9000))]); }catch(e){ console.log('V364.282 QA AI fail',e.message); }
+  let _a=null; try{ const _m=String(_out||'').match(/\{[\s\S]*\}/); if(_m) _a=JSON.parse(_m[0]); }catch(e){}
+  if(_a && _a.hit===true && String(_a.answer||'').trim()){
+    console.log('V364.282 QA',uid,'intent=QUESTION kb=hit step='+_step);
+    await sendWithDelay(textMessage(uid,String(_a.answer).slice(0,900),phoneId));
+  } else {
+    console.log('V364.282 QA',uid,'intent=QUESTION kb=miss step='+_step);
+    await escalate281(uid,state,lang,phoneId,'T2',_q,false);
+    await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ഈ വിവരം ടീം പരിശോധിക്കണം. ടീമിനെ അറിയിച്ചിട്ടുണ്ട്, ആവശ്യമെങ്കിൽ രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ വിളിക്കാം 😊':lang==='hi'?'🙏 यह जानकारी टीम को जाँचनी होगी। टीम को बता दिया है, ज़रूरत हो तो सुबह 11 से दोपहर 3 बजे तक कॉल कर सकते हैं 😊':'🙏 This detail needs the team to check. I have informed the team, if needed you can call between 11 AM and 3 PM 😊',phoneId));
+  }
+  try{ await repeatExactLastStep(uid,state,lang,phoneId); }catch(e){} // pending step, state untouched, no reminder reset
+}
 async function escalate281(uid,state,lang,phoneId,reason,question,sendMsg){
   try{
     const _q=String(question||'').slice(0,300), _step=String(state.lastStep||'');
@@ -7523,6 +7638,14 @@ You have seen in first video about our Company and now you are going to see abou
         }
       }
     }catch(_){}
+    // ===== V364.282 LAYER3 question detect (button/key/form/voucher already handled above) =====
+    try{
+      const _q282=String(txt||'').trim();
+      const _isQ282=/(\?|enthanu|entha|ethra|engane|evide|eppol|fee|commission|charge|trust|refund|manassilayilla|veendum parayu|explain|what|how much|how|why|when|where|kya|kitna|kaise|എന്താണ്|എത്ര|എങ്ങനെ|എവിടെ|മനസ്സിലായില്ല|വീണ്ടും പറയൂ|क्या|कितना|कैसे)/i.test(_q282);
+      if(!btnId && _q282 && state.lang && _isQ282 && !(state.work243&&state.work243.formStep) && state.flow!=='LEAD' && !/^(hi+|hello+|hey+|kandu)$/i.test(_q282) && !/^[A-Z0-9]{8,}$/.test(_q282)){
+        await answerKB282(uid,state,state.lang,incomingPhoneId,_q282); return;
+      }
+    }catch(e){ console.log('V364.282 QA hook error',e.message); }
     // ===== V364.242 - AI KEY FINDER: every unmatched typed/voice message -> AI finds the match key =====
     var _aiKeyResolved238 = false;
     try{
@@ -9410,7 +9533,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.281', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.282', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -9438,7 +9561,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.281 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.282 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
