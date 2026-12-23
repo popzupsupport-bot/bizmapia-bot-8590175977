@@ -1,4 +1,4 @@
-// Server V364.279a - 279 + day-end ADMIN_ALERT explicit skip. Version stamp V364.279.
+// Server V364.280a - 280 + quality-gate/F2/video-window/D-regex fix. Version stamp V364.280.
 // Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -340,7 +340,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.279 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.280 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -719,25 +719,25 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
 function getIdleCheckText(lang, stage){
   // V364.124: 6-stage chain = shared draft, exact. Stage 3 {{STEP}} is filled by the idle sender with the real step.
   if(lang==='ml'){
-    if(stage===1) return `👋 നിങ്ങൾ അവിടെയുണ്ടോ? 😊\n\nഞാൻ ഇവിടെയുണ്ട്. മെസ്സേജ് കണ്ടോ? 👀\n\nനമുക്ക് തുടരാമോ?`;
-    if(stage===2) return longReminderText229('ml','24H','{{STEP}}'); // V364.229 Stage2=24H
-    if(stage===3) return longReminderText229('ml','48H','{{STEP}}'); // V364.229 Stage3=48H
-    if(stage===4) return longReminderText229('ml','72H','{{STEP}}'); // V364.229 Stage4=72H FINAL
+    if(stage===1) return `👋 താങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല 😊\n\nഞാൻ ഇവിടെയുണ്ട്. മെസ്സേജ് കണ്ടോ? 👀\n\nനമുക്ക് തുടരാമോ?`;
+    if(stage===2) return `👋 താങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല 😊\n\nസമയം വേണമെങ്കിൽ പറയൂ, പിന്നീട് ഓർമ്മിപ്പിക്കാം.\n\n📍 {{STEP}}`; // V364.280 stage2=1H
+    if(stage===3) return `👋 താങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല 😊\n\nസമയം വേണമെങ്കിൽ പറയൂ, പിന്നീട് ഓർമ്മിപ്പിക്കാം.\n\n📍 {{STEP}}`; // V364.280 stage3=3H
+    if(stage===4) return longReminderText229('ml','24H','{{STEP}}'); if(stage===5) return longReminderText229('ml','48H','{{STEP}}'); if(stage===6) return longReminderText229('ml','72H','{{STEP}}'); // V364.280
     if(stage===5) return `👋 Hi, നിങ്ങളുടെ ചാറ്റ് എത്തിയിട്ട് 13 മണിക്കൂറുകൾ പിന്നിടുന്നു. ⏰ നിങ്ങൾ ഇതുവരെയും മറുപടി നൽകിയിട്ടില്ല.\n\nBizmapia അവസരം നോക്കുകയായിരുന്നല്ലോ. തുടരട്ടെ? ഞാൻ ഇവിടെയുണ്ട്. 🤝`;
     return `👋 Hi, നിങ്ങളുടെ ചാറ്റ് എത്തിയിട്ട് 24 മണിക്കൂറുകൾ പിന്നിടുന്നു. ⏰\n\nBizmapia അവസരം നോക്കുകയായിരുന്നല്ലോ. നിങ്ങൾ ഇതുവരെയും മറുപടി നൽകിയിട്ടില്ല. ആയതിനാൽ നിങ്ങൾ ഒരുപക്ഷേ മറുപടി നൽകാൻ സാധിക്കുന്ന അവസ്ഥയിലല്ലെന്ന് അനുമാനിക്കുന്നു. 😔\n\nനിങ്ങളുടെ ബുദ്ധിമുട്ട് മനസ്സിലാക്കി നിങ്ങളുടെ അന്വേഷണം താൽകാലികമായി നിർത്തലാക്കുന്നു. ⏸️ തുടർന്ന് എപ്പോൾ വേണമെങ്കിലും ചാറ്റ് തുടരുന്നതിന് മറുപടി നൽകിയാൽ മതി, ഞാൻ സഹായിക്കാം. 🤝\n\n📂 നിങ്ങളുടെ ചാറ്റ് ഇപ്പോൾ ഞങ്ങളുടെ നോൺ-റെസ്പോണ്ടിങ് ലിസ്റ്റിൽ സൂക്ഷിക്കുന്നു. മറുപടി നൽകിയാൽ നിങ്ങളുടെ അവസാന സ്റ്റെപ്പിലേക്ക് ഞാൻ തിരികെ കൊണ്ടുവരാം. ✅`;
   }
   if(lang==='hi'){
-    if(stage===1) return `👋 क्या आप वहाँ हैं? 😊\n\nमैं यहीं हूँ। क्या आपने message देखा? 👀\n\nक्या हम आगे बढ़ें?`;
-    if(stage===2) return longReminderText229('hi','24H','{{STEP}}');
-    if(stage===3) return longReminderText229('hi','48H','{{STEP}}');
-    if(stage===4) return longReminderText229('hi','72H','{{STEP}}');
+    if(stage===1) return `👋 आपने अभी तक जवाब नहीं दिया 😊\n\nमैं यहीं हूँ। क्या आपने मेरा संदेश देखा? 👀\n\nक्या हम जारी रखें?`;
+    if(stage===2) return `👋 आपने अभी तक जवाब नहीं दिया 😊\n\nसमय चाहिए तो बताइए, बाद में याद दिलाऊँगी।\n\n📍 {{STEP}}`; // V364.280 stage2=1H
+    if(stage===3) return `👋 आपने अभी तक जवाब नहीं दिया 😊\n\nसमय चाहिए तो बताइए, बाद में याद दिलाऊँगी।\n\n📍 {{STEP}}`; // V364.280 stage3=3H
+    if(stage===4) return longReminderText229('hi','24H','{{STEP}}'); if(stage===5) return longReminderText229('hi','48H','{{STEP}}'); if(stage===6) return longReminderText229('hi','72H','{{STEP}}'); // V364.280
     if(stage===5) return `👋 Hi, आपकी चैट आए 13 घंटे हो गए। ⏰ आपने अभी तक जवाब नहीं दिया।\n\nआप Bizmapia अवसर देख रहे थे। आगे बढ़ें? मैं यहीं हूँ। 🤝`;
     return `👋 Hi, आपकी चैट आए 24 घंटे हो गए। ⏰\n\nआप Bizmapia अवसर देख रहे थे। आपने अभी तक जवाब नहीं दिया। इसलिए मानती हूँ कि शायद आप जवाब देने की स्थिति में नहीं हैं। 😔\n\nआपकी कठिनाई समझकर आपकी पूछताछ को अस्थायी रूप से रोक रही हूँ। ⏸️ आगे कभी भी चैट जारी रखने के लिए जवाब दीजिए, मैं मदद करूँगी। 🤝\n\n📂 आपकी चैट अभी हमारी non-responding सूची में रखी गई है। जवाब देते ही मैं आपको आपके आखिरी स्टेप पर वापस ले आऊँगी। ✅`;
   }
-  if(stage===1) return `👋 Are you there? 😊\n\nI am here. Did you see my message? 👀\n\nShall we continue?`;
-  if(stage===2) return longReminderText229('en','24H','{{STEP}}');
-  if(stage===3) return longReminderText229('en','48H','{{STEP}}');
-  if(stage===4) return longReminderText229('en','72H','{{STEP}}');
+  if(stage===1) return `👋 You have not replied yet 😊\n\nI am here. Did you see my message? 👀\n\nShall we continue?`;
+  if(stage===2) return `👋 You have not replied yet 😊\n\nIf you need time, tell me and I will remind later.\n\n📍 {{STEP}}`; // V364.280 stage2=1H
+  if(stage===3) return `👋 You have not replied yet 😊\n\nIf you need time, tell me and I will remind later.\n\n📍 {{STEP}}`; // V364.280 stage3=3H
+  if(stage===4) return longReminderText229('en','24H','{{STEP}}'); if(stage===5) return longReminderText229('en','48H','{{STEP}}'); if(stage===6) return longReminderText229('en','72H','{{STEP}}'); // V364.280
   if(stage===5) return `👋 Hi, it has been 13 hours since your chat arrived. ⏰ You have not replied yet.\n\nYou were checking the Bizmapia opportunity. Shall we continue? I am here. 🤝`;
   return `👋 Hi, it has been 24 hours since your chat arrived. ⏰\n\nYou were checking the Bizmapia opportunity. You have not replied yet. So I assume you may not be in a position to reply. 😔\n\nUnderstanding your difficulty, I am pausing your enquiry temporarily. ⏸️ To continue the chat anytime later, just reply, I will help. 🤝\n\n📂 Your chat is now kept in our non-responding list. When you reply, I will bring you back to your last step. ✅`;
 }
@@ -801,28 +801,34 @@ async function sendFinal277(uid,state,lang,company){
  console.log('V364.277 FINAL SENT',uid,company?'Company':'Self'); return true;
 }
 
+
+// V364.280 A: Company payment FIRST, then payment details + Google Form
+function companyPayFirstBody280(lang){ return lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ ആദ്യം താഴെയുള്ള ബട്ടൺ അമർത്തി *Rs.1,000* അടയ്ക്കൂ 👇\nപേയ്മെന്റ് ഉറപ്പായ ഉടനെ പേയ്മെന്റ് വിവരങ്ങളും Google Form-ഉം ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n\nरजिस्ट्रेशन पूरा करने के लिए पहले नीचे वाले बटन से *Rs.1,000* पेमेंट करें 👇\nपेमेंट पक्का होते ही पेमेंट जानकारी और Google Form यहाँ भेज दूँगी।':'✅ Your details are received 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n\nTo complete registration, first tap the button below and pay *Rs.1,000* 👇\nAs soon as payment is confirmed, I will send the payment details and Google Form here.'; }
+function companyPaidFormBody280(lang,p){ p=p||{}; return lang==='ml'?`✅ *പേയ്മെന്റ് ഉറപ്പായി* 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n🧾 Payment ID: ${p.paymentId||''}\n🕐 ${p.paidAt||''}\n\nഇനി താഴെയുള്ള Google Form പൂരിപ്പിച്ച് Submit ചെയ്യൂ 👇\nഫോം ലഭിച്ചാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.`:lang==='hi'?`✅ *पेमेंट पक्का हो गया* 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n🧾 Payment ID: ${p.paymentId||''}\n🕐 ${p.paidAt||''}\n\nअब नीचे वाला Google Form भरकर Submit करें 👇\nफॉर्म मिलते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दूँगी।`:`✅ *Payment confirmed* 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n🧾 Payment ID: ${p.paymentId||''}\n🕐 ${p.paidAt||''}\n\nNow fill and Submit the Google Form below 👇\nWhen the form is received, I will send the filled form PDF copy here.`; }
+async function sendCompanyPaidForm280(uid,state,lang,phoneId){ state.work243=state.work243||{}; state.work243.formSent280=true; state.work243.paymentPending280=false; state.lastStep='Work243 - Company Form Sent280'; await setState(uid,state); if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Company Paid - Form Sent'); await sendWithDelay(singleCta(uid,companyPaidFormBody280(lang,state.work243.paid),{title:lang==='ml'?'📝 ഫോം പൂരിപ്പിക്കൂ':lang==='hi'?'📝 फॉर्म भरें':'📝 Fill Form',url:WORK_COMPANY_FORM269},phoneId)); try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} console.log('V364.280 COMPANY PAID FORM SENT',uid); }
+
 async function sendCompanyPay277(uid,state,lang,phoneId,body){
-  state.work243=state.work243||{}; let shortUrl='';
-  try{
+  state.work243=state.work243||{}; state.work243.paymentPending280=true; let shortUrl=state.work243.payLinkUrl||''; if(shortUrl) console.log('V364.280 PAY LINK REOPEN same link',uid);
+  try{ if(shortUrl) throw {reuse280:true};
     if(!RAZORPAY_KEY_ID||!RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY keys missing in env');
     const resp=await fetch('https://api.razorpay.com/v1/payment_links',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Basic '+Buffer.from(RAZORPAY_KEY_ID+':'+RAZORPAY_KEY_SECRET).toString('base64')},body:JSON.stringify({amount:100000,currency:'INR',accept_partial:false,description:'Bizmapia Work From Home - Company Data 100 numbers',customer:{contact:'+'+String(uid).replace(/[^0-9]/g,'')},notify:{sms:false,email:false},reminder_enable:false,notes:{type:'work_company_data',whatsapp:String(uid),package:'100'},reference_id:('work_'+String(uid).slice(-10)+'_'+Date.now().toString(36)).slice(0,40)})});
     const data=await resp.json().catch(()=>({}));
     if(!resp.ok||!data.short_url) throw new Error('Razorpay ' + resp.status + ' ' + JSON.stringify(data).slice(0,300));
     shortUrl=data.short_url; state.work243.payLinkId=data.id||''; state.work243.payLinkUrl=shortUrl; state.work243.package=100;
     console.log('V364.277 RAZORPAY LINK CREATED',uid,data.id);
-  }catch(e){ console.log('V364.277 RAZORPAY LINK FAIL',uid,e.message); }
+  }catch(e){ if(!e.reuse280) console.log('V364.277 RAZORPAY LINK FAIL',uid,e.message); }
   state.lastStep=shortUrl?'Work243 - Company Data Pay269':'Work243 - Company Data Pay Fail269'; await setState(uid,state);
-  upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Form Submitted - Awaiting Payment':'Work - Company Data Pay Link Failed');
-  if(!shortUrl){ await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nനിങ്ങളുടെ ഫോം സുരക്ഷിതമായി ലഭിച്ചിട്ടുണ്ട്. ടീം നിങ്ങളെ സഹായിക്കും, ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nआपका फॉर्म सुरक्षित मिल गया है। टीम आपकी मदद करेगी, कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nYour form is safely received. Our team will help you, please wait 🙏',phoneId)); return false; }
+  upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Data Pay Link Sent - Awaiting Payment':'Work - Company Data Pay Link Failed');
+  if(!shortUrl){ await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nടീം നിങ്ങളെ സഹായിക്കും, ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nआपका फॉर्म सुरक्षित मिल गया है। टीम आपकी मदद करेगी, कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nYour form is safely received. Our team will help you, please wait 🙏',phoneId)); return false; }
   await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1,000',url:shortUrl},phoneId)); try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
 }
 async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
-  state.work243=state.work243||{}; state.work243.mode=mode; state.phoneId=phoneId;
+  state.work243=state.work243||{}; state.work243.mode=mode; state.phoneId=phoneId; try{ for(const _k280 of [...reminders.keys()]) if(_k280.startsWith(uid+':install:VERIFY')){clearTimeout(reminders.get(_k280));reminders.delete(_k280);} }catch(e){} // V364.280 F3
   if(mode==='Self' && state.work243.formSubmitted277){
     await sendWithDelay(textMessage(uid,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചിട്ടുണ്ട്, പൂരിപ്പിച്ച ഫോമിന്റെ PDF ഇവിടെ അയച്ചിട്ടുണ്ട് 🙏':lang==='hi'?'✅ आपका फॉर्म मिल गया है और भरे हुए फॉर्म की PDF यहाँ भेज दी गई है 🙏':'✅ Your form is received and your filled form PDF has been sent here 🙏',phoneId)); return;
   }
   if(mode==='Self'){
-    state.lastStep='Work243 - Self Form269'; await setState(uid,state);
+    state.lastStep='Work243 - Self Form269'; state.work243.formSent280=true; await setState(uid,state);
     if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Self Data Form Sent');
     const body=lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\nപേയ്മെന്റ് ഒന്നും അടയ്ക്കേണ്ടതില്ല. താഴെയുള്ള ബട്ടൺ അമർത്തി Google Form പൂരിപ്പിച്ച് Submit ചെയ്യൂ. ഫോം ലഭിച്ചാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\nकोई पेमेंट नहीं करना है। नीचे दिए गए बटन से Google Form भरकर Submit करें। फॉर्म मिलने पर भरे हुए फॉर्म की PDF यहाँ भेज दी जाएगी।':'✅ We have received your details 🙏\n\nNo payment is needed. Please tap the button below, fill the Google Form and Submit it. Once received, your filled form PDF will be sent here.';
     await sendWithDelay(singleCta(uid,body,{title:'📝 Google Form Fill Cheyyu',url:WORK_SELF_FORM269},phoneId));
@@ -835,21 +841,12 @@ async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
     state.lastStep='Work243 - Company Data Paid269'; await setState(uid,state);
     await sendWithDelay(textMessage(uid,lang==='ml'?'✅ നിങ്ങളുടെ പേയ്മെന്റ് ഉറപ്പായിട്ടുണ്ട്, ഫോമും ലഭിച്ചിട്ടുണ്ട് 🙏\n\nപൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചിട്ടുണ്ട്.':lang==='hi'?'✅ आपका पेमेंट पक्का हो चुका है और फॉर्म भी मिल गया है 🙏\n\nभरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी गई है।':'✅ Your payment is confirmed and your form is received 🙏\n\nYour filled form PDF copy has been sent here.',phoneId)); return;
   }
-  if(state.work243.paid){ // legacy paid-first: form directly, never second pay link
-    state.lastStep='Work243 - Company Data Paid269'; await setState(uid,state);
-    const _pb=lang==='ml'?'✅ നിങ്ങളുടെ പേയ്മെന്റ് നേരത്തെ ഉറപ്പായിട്ടുണ്ട് 🙏\n\nഫോം വീണ്ടും അയയ്ക്കുന്നു 👇':lang==='hi'?'✅ आपका पेमेंट पहले ही पक्का हो चुका है 🙏\n\nफॉर्म फिर से भेज रहे हैं 👇':'✅ Your payment is already confirmed 🙏\n\nSending the form again 👇';
-    await sendWithDelay(singleCta(uid,_pb,{title:_formTitle277,url:WORK_COMPANY_FORM269},phoneId)); return;
-  }
+  if(state.work243.paid){ await sendCompanyPaidForm280(uid,state,lang,phoneId); return; } // V364.280 A2
   if(state.work243.formSubmitted277){ // form done, payment pending: pay link only, never form again
     await sendCompanyPay277(uid,state,lang,phoneId,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചിട്ടുണ്ട് 🙏\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ *Rs.1,000* പേയ്മെന്റ് നിർബന്ധമാണ്. താഴെയുള്ള ബട്ടൺ അമർത്തി അടയ്ക്കൂ 👇\nപേയ്മെന്റ് ഉറപ്പായാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपका फॉर्म मिल गया है 🙏\n\nरजिस्ट्रेशन पूरा करने के लिए *Rs.1,000* पेमेंट अनिवार्य है। नीचे दिए गए बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी जाएगी।':'✅ Your form is received 🙏\n\nTo complete registration, the *Rs.1,000* payment is mandatory. Please pay using the button below 👇\nAfter payment confirmation, your filled form PDF copy will be sent here.');
     return;
   }
-  state.lastStep='Work243 - Company Form Sent277'; state.work243.formSentAt=getISTTime(); await setState(uid,state);
-  if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,'Work - Company Data Form Sent - Awaiting Submission');
-  const _fb=lang==='ml'?'✅ നിങ്ങളുടെ വിവരങ്ങൾ ലഭിച്ചു 🙏\n\nനിങ്ങളുടെ അവസരം ഉറപ്പാക്കുന്നതിന് മുമ്പ്, കമ്പനിയെക്കുറിച്ച് കൂടുതൽ അറിയണമെങ്കിൽ online-il “Bizmapia” എന്ന് search ചെയ്ത് ഞങ്ങളുടെ വിവരങ്ങൾ പരിശോധിക്കൂ. പൂർണ്ണ ബോധ്യത്തോടെ മാത്രം തുടരുക.\n\nആദ്യം താഴെയുള്ള ബട്ടൺ അമർത്തി Google Form പൂരിപ്പിച്ച് Submit ചെയ്യൂ. ഫോം ലഭിച്ച ശേഷം Company Data 100 നമ്പറുകൾക്കുള്ള നിർബന്ധിത Rs.1,000 പേയ്മെന്റ് ലിങ്ക് ഇവിടെ തന്നെ അയച്ചുതരാം.\n\nപേയ്മെന്റ് ഉറപ്പായാൽ Payment Confirmation-ഉം പൂരിപ്പിച്ച ഫോമിന്റെ PDF-ഉം ഇവിടെ ലഭിക്കും. Company data നൽകുന്നതിന് മുമ്പ് ടീം verification-നായി വിളിക്കും.':lang==='hi'?'✅ आपकी जानकारी मिल गई है 🙏\n\nअपना अवसर पक्का करने से पहले, कंपनी के बारे में और जानना हो तो online में “Bizmapia” search करके हमारी जानकारी जाँच लें। पूरी तरह संतुष्ट होकर ही आगे बढ़ें।\n\nपहले नीचे दिए गए बटन से Google Form भरकर Submit करें। फॉर्म मिलने के बाद Company Data 100 नंबरों के लिए अनिवार्य Rs.1,000 पेमेंट लिंक यहीं भेज दिया जाएगा।\n\nपेमेंट पक्का होते ही Payment Confirmation और भरे हुए फॉर्म की PDF यहाँ मिलेगी। Company data देने से पहले टीम verification के लिए कॉल करेगी।':'✅ We have received your details 🙏\n\nBefore confirming your opportunity, if you wish to know more about the company, search “Bizmapia” online and verify our details. Continue only when fully convinced.\n\nFirst tap the button below, fill the Google Form and Submit it. After your form is received, the mandatory Rs.1,000 payment link for Company Data 100 numbers will be sent here.\n\nOnce payment is confirmed, you will receive the Payment Confirmation and filled form PDF here. The team will call for verification before giving Company data.';
-  await sendWithDelay(singleCta(uid,_fb,{title:'📝 Google Form Fill Cheyyu',url:WORK_COMPANY_FORM269},phoneId));
-  try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){}
-  console.log('V364.277 FORM SENT',uid,'mode=Company'); return;
+  console.log('V364.280 COMPANY PAY FIRST',uid); await sendCompanyPay277(uid,state,lang,phoneId,companyPayFirstBody280(lang)); return;
 }
 
 
@@ -1116,7 +1113,7 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
   try{ const _stSvc = await getState(uid); if(isSvcIntroStep158(_stSvc.lastStep)){ console.log(`V364.164 SKIP idle arm - service intro uid=${uid} last=${_stSvc.lastStep} (Install Confirm owns this window)`); return; } }catch(e){}
   try{
     let base = firstDelayMs||2*60*1000;
-    try{ const _stF=await getState(uid); const _lsF=String((_stF&&_stF.lastStep)||''); if(/App264|Customer App/.test(_lsF)) base=300000; else if(/Intro264|Video Sent|Business Video/.test(_lsF)) base=240000; }catch(e){} // V364.274 force app5/video4, wrapper stale-step 3min override
+    try{ const _stF=await getState(uid); const _lsF=String((_stF&&_stF.lastStep)||''); if(/App264|Customer App|App Sent/.test(_lsF)) base=300000; else if(/Intro264|Video Sent|Business Video|Form|Google Form/.test(_lsF)) base=240000; else base=180000; }catch(e){} // V364.274 force app5/video4, wrapper stale-step 3min override
     try{ const _stT=await getState(uid); const _lsT=String((_stT&&_stT.lastStep)||''); const _tyT=/Intro264|Video/.test(_lsT)?'video':/App/.test(_lsT)?'app':'text'; console.log('REMINDER TIMING',uid,'step='+_lsT,'type='+_tyT,'delayMin='+(base/60000),'nextAt='+new Date(Date.now()+base).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})); }catch(e){} // V364.273
     // V362: ONE chainId for all 6 timers. V362 used a different Date.now() per timer, so stale-chain check could never work and chains overlapped.
     const _chainId = Date.now();
@@ -1134,11 +1131,13 @@ async function scheduleIdleNudges(uid, lang, phoneId, firstDelayMs){
       if(_hourly168<3) scheduleReminder(uid,'maya_idle_hourly:'+_chainId, lang, 24*60*60*1000, phoneId); // V364.229 capped hourly -> 24H
       else console.log(`V364.168 SKIP hourly - cap 3 reached uid=${uid}`);
     } else if(!_inVideoWindow){
-      scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId); // V364.222: Stage 1 = reading time (~1 min)
-      scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, 24*60*60*1000, phoneId); // V364.229 Stage 2 = 24H
-      scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, 48*60*60*1000, phoneId); // V364.229 Stage 3 = 48H
-    } else { console.log(`V364.99 SKIP idle Stages 1-3 - in video-watch window uid=${uid} last=${String((await getState(uid).catch(()=>({}))).lastStep||'')}`); }
-    if(!_capped168) scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, 72*60*60*1000, phoneId); // V364.229 Stage 4 = 72H FINAL
+      scheduleReminder(uid,'maya_idle_1:'+_chainId, lang, base, phoneId); // V364.280 stage1 text3/form-video4/app5
+      scheduleReminder(uid,'maya_idle_2:'+_chainId, lang, 60*60*1000, phoneId); // V364.280 stage2=1H
+      scheduleReminder(uid,'maya_idle_3:'+_chainId, lang, 3*60*60*1000, phoneId); // V364.280 stage3=3H
+      scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, 24*60*60*1000, phoneId); // V364.280 stage4=24H
+      scheduleReminder(uid,'maya_idle_5:'+_chainId, lang, 48*60*60*1000, phoneId); // V364.280 stage5=48H
+    } else { console.log(`V364.280a SKIP idle Stages 1-3 video window, arm 24H/48H/72H uid=${uid}`); scheduleReminder(uid,'maya_idle_4:'+_chainId, lang, 24*60*60*1000, phoneId); scheduleReminder(uid,'maya_idle_5:'+_chainId, lang, 48*60*60*1000, phoneId); }
+    if(!_capped168) scheduleReminder(uid,'maya_idle_6:'+_chainId, lang, 72*60*60*1000, phoneId); // V364.280 stage6=72H FINAL
     // V364.229 Stage 5 REMOVED - 48H is Stage 3, 72H FINAL is Stage 4.
     // V364.229 Stage 6 REMOVED - 72H FINAL is Stage 4, no reminder after 72H.
   }catch(e){ console.log('idle schedule fail', e.message); }
@@ -3661,6 +3660,7 @@ async function idleIsRunning168(uid, state){
   }catch(e){ return false; }
 }
 async function scheduleReminder(uid, type, lang, ms, phoneId){
+  try{ globalThis.__schedDedup280=globalThis.__schedDedup280||{}; const _dk280=uid+':'+type; if(Date.now()-Number(globalThis.__schedDedup280[_dk280]||0)<10000){ console.log('V364.280 SCHEDULE DEDUP skip',uid,type); return; } globalThis.__schedDedup280[_dk280]=Date.now(); }catch(e){}
   // V364.268 ALL flows/languages: video reminder question = 4 min, app install confirm = 5 min
   if(/COMPANY_VIDEO|VIDEO_5MIN|VIDEO_2MIN|BIZ_SEARCHES/.test(String(type||''))){ if(ms!==240000) console.log(`REMINDER TIMING ${uid} type=video delayMin=4.00 (${type} was ${Math.round(ms/60000)}min)`); ms=240000; }
   else if(/SVC_INSTALL_CONFIRM/.test(String(type||''))){ ms=300000; }
@@ -3674,7 +3674,7 @@ async function scheduleReminder(uid, type, lang, ms, phoneId){
       const _stQ = await getState(uid);
       if(qualityIsStopped(_stQ) || (_stQ && (_stQ.flow==='DONE' || _stQ.finalDone))){ console.log(`V364.234 BLOCKED schedule ${type} uid=${uid} reason=stopped-or-done`); return; }
       if(!qualityHasUserReplied(_stQ)){ console.log(`V364.234 BLOCKED schedule ${type} uid=${uid} reason=no-user-reply`); return; }
-      if(await qualityReminderAlreadySentToday(uid)){ console.log(`V364.234 BLOCKED schedule ${type} uid=${uid} reason=max-1-per-24h`); return; }
+      if(!String(type||'').includes('maya_idle') && await qualityReminderAlreadySentToday(uid)){ console.log(`V364.234 BLOCKED schedule ${type} uid=${uid} reason=max-1-per-24h`); return; } // V364.280a maya_idle exempt max-1 only
       if(!uid || String(uid).replace(/\D/g,'').length < 10){ console.log(`V364.234 BLOCKED schedule ${type} uid=${uid} reason=broadcast-no-uid`); return; }
       if(_stQ && qualityStopText(_stQ.lastUserText || _stQ.lastMessage || '')){ console.log(`V364.234 BLOCKED schedule ${type} uid=${uid} reason=user-said-stop`); return; }
     }catch(_e){ console.log('V364.222 guard fail-closed schedule', String((_e&&_e.message)||_e)); return; }
@@ -3710,7 +3710,7 @@ async function scheduleReminder(uid, type, lang, ms, phoneId){
         const _stQ2 = await getState(uid);
         if(qualityIsStopped(_stQ2) || (_stQ2 && (_stQ2.flow==='DONE' || _stQ2.finalDone))){ console.log(`V364.234 BLOCKED fire ${type} uid=${uid} reason=stopped-or-done`); return; }
         if(!qualityHasUserReplied(_stQ2)){ console.log(`V364.234 BLOCKED fire ${type} uid=${uid} reason=no-user-reply`); return; }
-        if(await qualityReminderAlreadySentToday(uid)){ console.log(`V364.234 BLOCKED fire ${type} uid=${uid} reason=max-1-per-24h`); return; }
+        if(!String(type||'').includes('maya_idle') && await qualityReminderAlreadySentToday(uid)){ console.log(`V364.234 BLOCKED fire ${type} uid=${uid} reason=max-1-per-24h`); return; } // V364.280a
         if(_stQ2 && qualityStopText(_stQ2.lastUserText || _stQ2.lastMessage || '')){ console.log(`V364.234 BLOCKED fire ${type} uid=${uid} reason=user-said-stop`); return; }
         await qualityMarkReminderSentToday(uid); // mark BEFORE sending, so a crash/retry cannot double-send
       }catch(_e){ console.log('V364.222 guard fail-closed fire', String((_e&&_e.message)||_e)); return; }
@@ -3740,7 +3740,7 @@ async function scheduleReminder(uid, type, lang, ms, phoneId){
         }
       }catch(e){ console.log('REMLIMIT-1 guard error - reminder allowed', e.message); }
       // V364.174 P6: nudge types share ONE cap per session. 1h/12h/24h (maya_idle_4/5/6), talk_later, need_time follow-ups are NOT capped.
-      if(/ARE_YOU_THERE|BUSY_CHECK|maya_idle_[123]/.test(type)){ // V364.252 video confirm not idle-capped
+      if(/ARE_YOU_THERE|BUSY_CHECK|maya_idle_1/.test(type)){ // V364.252 video confirm not idle-capped
         if(['Stopped - Leave Me','Paused - Need Time','Job Seeker - Stopped'].includes(String(state.lastStep||''))){ console.log('V364.174 BLOCK idle - stopped/paused', uid, type); return; }
         if(await idleCap174_check(uid)){ console.log('V364.174 BLOCK idle cap - already sent this session', uid, type); return; }
       }
@@ -3769,6 +3769,7 @@ async function scheduleReminder(uid, type, lang, ms, phoneId){
       const actualPhoneId = state.phoneId || phoneId || PHONE_NUMBER_ID;
       const level = type.endsWith(':24') || type.includes('level-24') ? 24 : (type.endsWith(':12') || type.includes('level-12') ? 12 : 1);
       console.log(`REMINDER FIRING ${type} level=${level} to ${uid} via ${actualPhoneId} last=${state?.lastStep} - escalated`);
+      if(String(type).includes('drv_chain')){ globalThis.__drvLock280=globalThis.__drvLock280||{}; if(Date.now()-Number(globalThis.__drvLock280[uid]||0)<10*60*1000){ console.log('V364.280 DRV_CHAIN lock skip',uid,type); return; } globalThis.__drvLock280[uid]=Date.now(); }
       try{ if(!globalThis.__remFiring189) globalThis.__remFiring189=new Map(); globalThis.__remFiring189.set(String(uid), {type: String(type||''), at: Date.now()}); for(const [_k189,_v189] of [...globalThis.__remFiring189.entries()]){ if(Date.now()-(_v189.at||0)>60000) globalThis.__remFiring189.delete(_k189); } }catch(e){} /* V364.189 MARK ONLY - no timing/text/flow change. */
       
 
@@ -3868,8 +3869,10 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
           if(_stageV<=3){ console.log(`V364.99 SKIP idle Stage ${_stageV} - in video-watch window uid=${uid} last=${state.lastStep}`); return; }
         }
         // V364.93: NO 2-min reply-skip. User tapped Malayalam at 2:18, Stage 1 due 2:19 was skipped because 'replied within 2 min'. Reminder is a required step after every message - a typed message is NOT completion. Only step guards (DONE / VERIFIED / STOPPED / not_interested / stale chain / duplicate stage) can stop it.
-        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?3:type.includes('maya_idle_6')?4:4; // V364.229 old 5->48H(3), old 6->72H FINAL(4)
+        const stage = type.includes('maya_idle_1')?1:type.includes('maya_idle_2')?2:type.includes('maya_idle_3')?3:type.includes('maya_idle_4')?4:type.includes('maya_idle_5')?5:type.includes('maya_idle_6')?6:1; // V364.280 stage=timing
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
+        if(stage<=5 && state.work243 && state.work243.paymentPending280 && !state.work243.paid){ console.log('V364.280 PAYMENT REMINDER reopen link stage='+stage,uid); await sendCompanyPay277(uid,state,actualLang,actualPhoneId,companyPayFirstBody280(actualLang)); return; }
+        if(stage<=5 && state.work243 && state.work243.formSent280 && !state.work243.formSubmitted277 && /Form/.test(String(state.lastStep||''))){ console.log('V364.280 FORM REMINDER reopen form stage='+stage,uid); await sendWithDelay(singleCta(uid,getIdleCheckText(actualLang,stage),{title:'📝 Google Form',url:state.work243.mode==='Self'?WORK_SELF_FORM269:WORK_COMPANY_FORM269},actualPhoneId)); return; }
         try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); return; } }catch(e){}
         // V364.85 IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
         globalThis.__idleStageSent = globalThis.__idleStageSent || {};
@@ -3877,7 +3880,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         try{ if(redisReady && redis){ const _rs = await redis.get(`idleStage:${uid}`); if(_rs!=null) _last = Math.max(_last, Number(_rs)||0); } }catch(e){}
         if(stage<=_last){ console.log(`V364.85 SKIP idle duplicate stage=${stage} lastSent=${_last} uid=${uid}`); return; }
         globalThis.__idleStageSent[uid]=stage;
-        if(stage===3){ try{ state.lead.idleCycle=1; state.lead.idleCycleStep=state.lastStep; }catch(e){} } // V364.168 CAP: full 1-2-3 cycle done on this step
+        if(stage===6){ try{ state.lead.idleCycle=1; state.lead.idleCycleStep=state.lastStep; }catch(e){} } // V364.168 CAP: full 1-2-3 cycle done on this step
         try{ if(redisReady && redis){ await redis.set(`idleStage:${uid}`, String(stage)); } }catch(e){}
         state.lead = state.lead || {};
         state.lead.idleCount = (state.lead.idleCount||0)+1;
@@ -3885,8 +3888,8 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // If user already said NOT_INTERESTED, stop idle nudges
         if(state.lead.sentiment==='not_interested') return;
         await setState(uid, state);
-        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.164 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } if(stage===4){ await sendFinal72_229(uid, actualLang, actualPhoneId); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleStepName=(typeof drvFriendlyStepName==='function'?drvFriendlyStepName(state.lastStep, actualLang):state.lastStep); const _idleText=(stage===3)?_idleBase.replace('{{STEP}}', _idleStepName):_idleBase+getIdleStepLine(actualLang, state.lastStep); /* V364.167: last-step notification in EVERY reminder stage (was Stage 3 only) */ const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
-        if(stage===4){ try{ const _stF=await getState(uid); if(_stF) await setState(uid,{..._stF, noReminder:true}); }catch(_){} } // V364.229 72H FINAL -> no more reminders, wait for input (no autoFire)
+        try{ if(state.driverFlow && state.drvTimedUntil && Date.now()<state.drvTimedUntil && stage<=3){ console.log(`V364.164 SKIP idle Stage ${stage} - driver timed steps running uid=${uid}`); return; } if(stage===6){ await sendFinal72_229(uid, actualLang, actualPhoneId); return; } const _idleBase=getIdleCheckText(actualLang, stage); const _idleStepName=(typeof drvFriendlyStepName==='function'?drvFriendlyStepName(state.lastStep, actualLang):state.lastStep); const _idleText=([2,3,4,5].includes(stage))?_idleBase.replace('{{STEP}}', _idleStepName):_idleBase+getIdleStepLine(actualLang, state.lastStep); /* V364.167: last-step notification in EVERY reminder stage (was Stage 3 only) */ const _im=interactiveButton(uid, _idleText, mayaIdleButtons(actualLang, stage), actualPhoneId); _im._isIdle=true; await sendWithDelay(_im); }catch(e){ const _tm2=textMessage(uid, getIdleCheckText(actualLang, stage), actualPhoneId); _tm2._isIdle=true; await sendWithDelay(_tm2); } // V347: idle msgs must NOT reschedule idle
+        if(stage===6){ try{ const _stF=await getState(uid); if(_stF) await setState(uid,{..._stF, noReminder:true}); }catch(_){} } // V364.229 72H FINAL -> no more reminders, wait for input (no autoFire)
         // V364.222: idle nudge must NOT rewrite Master_Leads when lead data is empty - old code wrote unknown_ask + empty Sentiment/Level on EVERY idle nudge, clobbering the real lead row. Only log when the lead has real source/sentiment/level.
         try{ const _ld213 = state.lead||{}; const _hasReal213 = (_ld213.source && _ld213.source!=='unknown_ask') || _ld213.sentiment || _ld213.level; if(_hasReal213){ await logLeadPerfect(uid, state, {lastMsg:'[IDLE] No reply stage '+stage, summary:'Idle check sent stage '+stage}); } else { console.log(`V364.222 SKIP idle Master_Leads - empty lead uid=${uid} stage=${stage}`); } }catch(e){}
         return;
@@ -3931,7 +3934,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         if(state.verified || state.paymentVerified || state.paid || state.razorpayVerified || String(state.lastStep||'').includes('VERIFIED') || state.flow==='DONE'){ return; }
         if(!String(state.lastStep||'').includes('PAY CLAIMED') && !String(state.lastStep||'').includes('Checked Not Found')){ return; }
         const _vTries = Number((state.lead||{}).verifyTries||0);
-        if(_vTries>=3){ return; } // V364.189: max 3 auto checks (6 min) - no endless loop
+        if(_vTries>=3){ console.log('V364.280 VERIFY max 3 stop',uid); return; }
         state.lead = state.lead||{}; state.lead.verifyTries = _vTries+1; await setState(uid, state);
         const _nf2 = actualLang==='ml' ? `🔍 ഞാൻ ഇപ്പോൾ തന്നെ payment system-ൽ പരിശോധിച്ചു.\n\n⚠️ നിങ്ങളുടെ ഫീ ഇതുവരെ പ്രതിഫലിച്ചിട്ടില്ല.\n\n🙏 തെറ്റിദ്ധാരണ ഉണ്ടാകാം — വേറെ നമ്പറിൽ നിന്ന് അടച്ചതോ, Razorpay 1-2 മിനിറ്റ് വൈകിയതോ ആകാം.\n\n👉 നമ്പർ ശരിയാണോ എന്ന് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കൂ, അല്ലെങ്കിൽ താഴെ Pay now ക്ലിക്ക് ചെയ്യൂ:` : actualLang==='hi' ? `🔍 मैंने अभी payment system में चेक किया।\n\n⚠️ आपकी फी अभी तक नहीं दिखी है।\n\n🙏 गलतफहमी हो सकती है — किसी और नंबर से पे किया हो, या Razorpay 1-2 मिनट देर कर रहा हो।\n\n👉 नंबर सही है या नहीं, चेक करके फिर से कोशिश करें, या नीचे Pay now दबाएँ:` : `🔍 I just checked our payment system.\n\n⚠️ Your fee has not reflected yet.\n\n🙏 It could be a misunderstanding — paid from another number, or Razorpay delayed by 1-2 minutes.\n\n👉 Please check the number and try again, or click Pay now below:`;
         await sendWithDelay(textMessage(uid,_nf2, actualPhoneId));
@@ -4034,7 +4037,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
           console.log(`V282 SKIP stale Are-you-there - user already in ${state.lastStep}`);
           return;
         }
-        const areMsg = actualLang==='ml' ? `ഹലോ, അവിടെയുണ്ടോ? 😊\n\nവീഡിയോ കാണാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ?\n\n👉 കണ്ടെങ്കിൽ *കണ്ടു*, കണ്ടില്ലെങ്കിൽ *ഇപ്പോൾ കാണാം* — ഞാൻ ഇവിടെ തന്നെയുണ്ട്:` : actualLang==='hi' ? `हैलो, आप वहाँ हैं? 😊\n\nवीडियो देखने का मौका मिला? कोई doubt है?\n\n👉 देखा तो *देख लिया*, नहीं देखा तो *अभी देखें* — मैं यहीं हूँ:` : `Hello, are you there? 😊\n\nDid you get a chance to watch the video? Any doubt?\n\n👉 If seen, *Yes seen*, if not, *Watch now* — I'm right here:`;
+        const areMsg = actualLang==='ml' ? `👋 താങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല 😊\n\nവീഡിയോ കാണാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ?\n\n👉 കണ്ടെങ്കിൽ *കണ്ടു*, കണ്ടില്ലെങ്കിൽ *ഇപ്പോൾ കാണാം* — ഞാൻ ഇവിടെ തന്നെയുണ്ട്:` : actualLang==='hi' ? `👋 आपने अभी तक जवाब नहीं दिया 😊\n\nवीडियो देखने का मौका मिला? कोई doubt है?\n\n👉 देखा तो *देख लिया*, नहीं देखा तो *अभी देखें* — मैं यहीं हूँ:` : `Hello, are you there? 😊\n\nDid you get a chance to watch the video? Any doubt?\n\n👉 If seen, *Yes seen*, if not, *Watch now* — I'm right here:`;
         await idleCap174_mark(uid);
         await sendWithDelay(interactiveButton(uid, areMsg, videoWatchYesNoButtons192(actualLang), actualPhoneId));
         // V283: 2nd AI reminder after 2 min - "Are you busy right now?"
@@ -4077,7 +4080,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         if(await idleIsRunning168(uid, state)){ console.log(`V364.168 SKIP GEN_ARE_YOU_THERE - idle running uid=${uid}`); return; }
         // V284 GENERIC 1st AI reminder (every stuck step, not just video): "Are you there?" + names the stuck step. Only if user still stuck (lastActive old + lastStep unchanged).
         const stuckName = (typeof drvFriendlyStepName==='function' ? drvFriendlyStepName(state.lastStep, actualLang) : (state.lastStep||'last step'));
-        const areG = actualLang==='ml' ? `ഹലോ, അവിടെയുണ്ടോ? 😊\n\nനിങ്ങൾ നിർത്തിയത് ഇവിടെയാണ്: *${stuckName}*\nവീഡിയോ / മെസേജ് കാണാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ?\n\n👉 തുടരാൻ *അതെ - തുടരാം* / *ഇപ്പോൾ കാണാം* — ഞാൻ ഇവിടെ തന്നെയുണ്ട്:` : actualLang==='hi' ? `हैलो, आप वहाँ हैं? 😊\n\nआप यहाँ रुके थे: *${stuckName}*\nवीडियो / मैसेज देखने का मौका मिला? कोई doubt है?\n\n👉 जारी रखने के लिए *हाँ - जारी रखें* / *अभी देखें* — मैं यहीं हूँ:` : `Hello, are you there? 😊\n\nYou stopped at: *${stuckName}*\nDid you get a chance to watch / read it? Any doubt?\n\n👉 To continue, tap Yes / Watch now — I'm right here:`;
+        const areG = actualLang==='ml' ? `👋 താങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല 😊\n\nനിങ്ങൾ നിർത്തിയത് ഇവിടെയാണ്: *${stuckName}*\nവീഡിയോ / മെസേജ് കാണാൻ പറ്റിയോ? എന്തെങ്കിലും സംശയം ഉണ്ടോ?\n\n👉 തുടരാൻ *അതെ - തുടരാം* / *ഇപ്പോൾ കാണാം* — ഞാൻ ഇവിടെ തന്നെയുണ്ട്:` : actualLang==='hi' ? `👋 आपने अभी तक जवाब नहीं दिया 😊\n\nआप यहाँ रुके थे: *${stuckName}*\nवीडियो / मैसेज देखने का मौका मिला? कोई doubt है?\n\n👉 जारी रखने के लिए *हाँ - जारी रखें* / *अभी देखें* — मैं यहीं हूँ:` : `Hello, are you there? 😊\n\nYou stopped at: *${stuckName}*\nDid you get a chance to watch / read it? Any doubt?\n\n👉 To continue, tap Yes / Watch now — I'm right here:`;
         // Generic: offer Continue (BUSY_NO path reuses No logic via generic buttons) - use same Yes seen / Watch now ids for video, else generic continue uses BUSY_NO flow via Yes button
         await idleCap174_mark(uid);
         await sendWithDelay(interactiveButton(uid, areG, [{id:'GEN_CONTINUE',title: actualLang==='ml' ? 'അതെ - തുടരാം' : actualLang==='hi' ? 'हाँ - जारी रखें' : 'Yes - Continue'},{id:'VIDEO_NOT_WATCHED',title: actualLang==='ml' ? '❌ ഇനിയും കണ്ടില്ല' : actualLang==='hi' ? '❌ अभी नहीं देखा' : '❌ Not yet'}], actualPhoneId));
@@ -5194,9 +5197,27 @@ app.post('/webhook', async(req,res)=>{
       else if(/Work243 - Intro264/.test(_ls273) && (_yesVid273||_noVid273)){ btnId=_yesVid273?'WORK_VID_YES264':'WORK_VID_NO264'; console.log('STEP CONFIRM',uid,'step='+_ls273,'input=typed','value='+(_yesVid273?'yes':'no')); }
       else if(/Work243 - App264/.test(_ls273) && (_yesApp273||_noApp273)){ btnId=_yesApp273?'WORK_APP_YES264':'WORK_APP_NO264'; console.log('STEP CONFIRM',uid,'step='+_ls273,'input=typed','value='+(_yesApp273?'yes':'no')); }
     }
+
+    // V364.280 D+E form-submitted detect (Self + Company paid), negation first
+    if(!btnId && txt && state.work243 && state.work243.submitted && state.work243.formSent280 && !state.work243.formSubmitted277){
+      const _t280=String(txt).trim(), _lg280=state.lang||'ml';
+      const _neg280=/(സമർപ്പിച്ചില്ല|അയച്ചില്ല|പൂരിപ്പിച്ചില്ല|submit cheythilla|samarpichilla|pooripichilla|fill cheythilla|ayachilla|filled alla|नहीं भरा|submit nahi|not submitted|not filled)/i.test(_t280);
+      const _sub280=/(സമർപ്പിച്ചു|പൂരിപ്പിച്ചു|submit cheythu|samarpichu|pooripichu|fill cheythu|form ayachu|filled|भर दिया|form bhar|submitted)/i.test(_t280); // V364.280a no bare ayachu
+      if(_neg280){ console.log('V364.280 FORM NOT SUBMITTED resend form',uid); await sendWorkSourcing269(uid,state,_lg280,incomingPhoneId,state.work243.mode); return; }
+      if(_sub280){
+        state.work243.candidateSaysSubmittedAt280=Date.now(); await setState(uid,state);
+        try{clearIdleNudges(uid);}catch(e){}
+        if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,_lg280,state.work243,'Candidate Says Form Submitted - Verify');
+        console.log('V364.280 CANDIDATE SAYS FORM SUBMITTED',uid);
+        await sendWithDelay(textMessage(uid,_lg280==='ml'?'✅ നന്ദി 🙏 ഫോം ലഭിച്ചോ എന്ന് പരിശോധിക്കുകയാണ്. ലഭിച്ചാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF ഇവിടെ അയച്ചുതരാം.':_lg280==='hi'?'✅ धन्यवाद 🙏 फॉर्म मिला या नहीं, जाँच रही हूँ। मिलते ही भरे हुए फॉर्म की PDF यहाँ भेज दूँगी।':'✅ Thank you 🙏 I am checking whether your form is received. Once received, I will send the filled form PDF here.',incomingPhoneId));
+        setTimeout(async()=>{ try{ const _st280=await getState(uid); if(_st280&&_st280.work243&&_st280.work243.candidateSaysSubmittedAt280&&!_st280.work243.formSubmitted277){ console.log('V364.280 PDF NOT SENT - VERIFY',uid); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,_lg280,_st280.work243,'PDF NOT SENT - VERIFY'); try{await alertAdmin279('PDF NOT SENT - VERIFY '+uid);}catch(e){} } }catch(e){} },10*60*1000);
+        return;
+      }
+    }
     // V364.270 FORM input: form only after company call
     if(!btnId && txt && state.work243 && /^["'“”‘’\s]*((self|company|google|സെൽഫ്|കമ്പനി|ഗൂഗിൾ|सेल्फ|कंपनी|गूगल)\s*)?(form|ഫോം|फॉर्म)(\s+(ayakk\w*|venam|tharu\w*|send|please|അയയ്ക്കൂ|അയക്കൂ|വേണം|भेजो|भेजिए|चाहिए))?["'“”‘’\s.!]*$/i.test(String(txt).trim())){
       const _lg270=state.lang||'ml', _w270=state.work243;
+      if(_w270.submitted && _w270.mode==='Data' && !_w270.paid){ console.log('V364.280 OLD FORM-FIRST CANDIDATE typed Form, pay link',uid); await sendCompanyPay277(uid,state,_lg270,incomingPhoneId,companyPayFirstBody280(_lg270)); return; }
       if(_w270.submitted && (_w270.mode==='Self'||_w270.mode==='Data')){
         console.log('V364.270 FORM INPUT',uid,'mode='+_w270.mode);
         await sendWorkSourcing269(uid,state,_lg270,incomingPhoneId,_w270.mode);
@@ -5412,7 +5433,7 @@ app.post('/webhook', async(req,res)=>{
         console.log('V364.257 WorkAI outer class='+(_ai257?.class||'AI_FAIL')+' key='+(_ai257?.key||''),uid);
         if(_ai257 && _ai257.class==='KEY' && _ai257.key){ btnId=_ai257.key; }
         else if(_ai257 && /DOUBT|REQUIREMENT/.test(_ai257.class) && _ai257.reply){ await sendWithDelay(textMessage(uid,_ai257.reply,incomingPhoneId)); await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; }
-        else if(!/^(hi+|hello+|hey+)$/.test(_low257)){ await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; }
+        else if(!/^(hi+|hello+|hey+)$/.test(_low257)){ state.work243.aiFail280=(state.work243.aiFail280||0)+1; await setState(uid,state); if(state.work243.aiFail280>=2){ console.log('V364.280 WorkAI AI_FAIL hint',uid); await sendWithDelay(textMessage(uid,_lg257==='ml'?'🙏 മുകളിലെ ബട്ടണുകളിൽ ഒന്ന് അമർത്തൂ, അല്ലെങ്കിൽ നിങ്ങൾക്ക് വേണ്ടത് ഒറ്റ വാക്കിൽ പറയൂ.':_lg257==='hi'?'🙏 ऊपर वाले बटन में से एक दबाइए, या एक शब्द में बताइए।':'🙏 Please tap one of the buttons above, or say what you need in one word.',incomingPhoneId)); } else await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; } // V364.280a hint XOR repeat
       }
     }
     // V364.243 Work form: free text = form answer, not doubt.
@@ -7584,6 +7605,7 @@ You have seen in first video about our Company and now you are going to see abou
 
 
 
+    if(btnId.startsWith('LANG_') && state.lang && state.lastStep && !/Waiting Language|Language|AI Maya - Lang|First Message/.test(String(state.lastStep))){ console.log('V364.280 LANG guard beyond intro, repeat step',uid,state.lastStep); await repeatExactLastStep(uid,state,state.lang,incomingPhoneId); return; }
     if(btnId.startsWith('LANG_')){
       const l = btnId.replace('LANG_','').toLowerCase();
       lang = l==='ml'?'ml':l==='hi'?'hi':'en';
@@ -8790,11 +8812,11 @@ app.post('/work-form-submitted', async(req,res)=>{
     const pdf=buildFilledPdf271((revised?'Revised ':'')+'Filled Form Copy - '+formType+' Data',rows);
     const token=crypto.randomBytes(16).toString('hex');
     st.work243.pdf271={token,filename,b64:pdf.toString('base64'),at:getISTTime()};
-    st.work243.formSubmitted277=true; st.work243.formSubmittedAt277=submittedAt; st.work243.formAnswers277=answers; st.phoneId=PHONE_NUMBER_ID_WORKHOME;
+    st.work243.formSubmitted277=true; delete st.work243.candidateSaysSubmittedAt280; st.work243.formSubmittedAt277=submittedAt; st.work243.formAnswers277=answers; st.phoneId=PHONE_NUMBER_ID_WORKHOME;
     if(formType==='Company' && !st.work243.paid){ // V364.277 form first: save PDF pending, send mandatory pay link, no PDF yet
       delete st.work243.pdfSentAt; st.lastStep='Work243 - Company Form Submitted277'; await setState(uid,st);
       upsertWorkHome253(uid,lang,st.work243,'Work - Company Form Submitted - Awaiting Payment');
-      console.log('V364.277 COMPANY FORM SUBMITTED',uid,'awaiting-payment'+(revised?' revised':''));
+      console.log('V364.280 OLD FORM-FIRST CANDIDATE form submitted, pay link',uid);
       await sendCompanyPay277(uid,st,lang,PHONE_NUMBER_ID_WORKHOME,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചു 🙏\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തി *Rs.1,000* അടയ്ക്കൂ 👇\n⚠️ ഈ പേയ്മെന്റ് നിർബന്ധമാണ്. പേയ്മെന്റ് ഉറപ്പായാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपका फॉर्म मिल गया है 🙏\n\nरजिस्ट्रेशन पूरा करने के लिए नीचे दिए गए बटन से *Rs.1,000* पेमेंट करें 👇\n⚠️ यह पेमेंट अनिवार्य है। पेमेंट पक्का होते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी जाएगी।':'✅ Your form is received 🙏\n\nTo complete registration, please pay *Rs.1,000* using the button below 👇\n⚠️ This payment is mandatory. After payment confirmation, your filled form PDF copy will be sent here.');
       res.sendStatus(200); return;
     }
@@ -8876,11 +8898,7 @@ app.post('/razorpay-webhook', async(req,res)=>{
           upsertWorkHome253(_wu,_wlang,_wst.work243,'Work - Company Data Paid - PDF Sent - Awaiting Staff Verification'); await sendFinal277(_wu,_wst,_wlang,true);
           console.log('V364.277 PAYMENT CONFIRMED + FILLED PDF + FINAL SENT',_wu);
         }catch(e){ console.log('V364.277 FILLED PDF SEND FAIL',_wu,e.message); upsertWorkHome253(_wu,_wlang,_wst.work243,'Work - Company Data Paid - PDF Manual Send'); }
-      } else { // legacy paid-first
-        const _wbody=_wlang==='ml'?`✅ *പേയ്മെന്റ് ഉറപ്പായി* 🙏\n\n📋 Package: 100 numbers\n💰 തുക: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nഇനി താഴെയുള്ള ഫോം പൂരിപ്പിച്ച് അയയ്ക്കൂ 👇`:_wlang==='hi'?`✅ *पेमेंट पक्का हो गया* 🙏\n\n📋 Package: 100 numbers\n💰 राशि: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nअब नीचे दिया गया फॉर्म भरकर भेजें 👇`:`✅ *Payment confirmed* 🙏\n\n📋 Package: 100 numbers\n💰 Amount: Rs.1,000\n🧾 Payment ID: ${paymentId}\n🕐 ${getISTTime()}\n\nNow please fill and submit the form below 👇`;
-        await sendWithDelay(singleCta(_wu,_wbody,{title:_wlang==='ml'?'📝 ഫോം പൂരിപ്പിക്കൂ':_wlang==='hi'?'📝 फॉर्म भरें':'📝 Fill Form',url:WORK_COMPANY_FORM269},PHONE_NUMBER_ID_WORKHOME));
-        console.log('V364.277 legacy-paid-first form sent',_wu);
-      }
+      } else { await sendCompanyPaidForm280(_wu,_wst,_wlang,PHONE_NUMBER_ID_WORKHOME); } // V364.280 A2
       console.log(`RAZORPAY VERIFIED work_company_data ${_wu} amount=1000 payment_id=${paymentId}`);
       res.sendStatus(200); return;
     }
@@ -9369,7 +9387,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.279', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.280', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -9397,7 +9415,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.279 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.280 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
