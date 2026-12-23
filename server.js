@@ -1,4 +1,4 @@
-// Server V364.280a - 280 + quality-gate/F2/video-window/D-regex fix. Version stamp V364.280.
+// Server V364.281a LAYER2 wording fix on 281 - on 280a - NEEDS TEAM escalation T1-T4, sheet+inbox badge. Version stamp V364.281.
 // Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -340,7 +340,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.280 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.281 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -1507,8 +1507,7 @@ async function v364_238_pendingAnswer(uid, state, btnId, txt, incomingPhoneId){
     state.aiConfirmPending=null; try{ await setState(uid,{...state, aiConfirmPending:null}); }catch(_){}
     const _lg = state.lang||'ml';
     const _noTxt = _lg==='ml' ? '👍 ശരി, മനസ്സിലായി. 🙏\n\nഒരു വരിയിൽ വീണ്ടും പറയാമോ — എന്താണ് വേണ്ടത്?' : _lg==='hi' ? '👍 ठीक है, समझ गया। 🙏\n\nएक लाइन में फिर से बताइए — आपको क्या चाहिए?' : '👍 OK, got it. 🙏\n\nPlease tell me again in one line — what do you need?';
-    try{ await sendWithDelay(textMessage(uid, _noTxt, incomingPhoneId)); }catch(_){}
-    try{ await repeatLastStep(uid, state, _lg, incomingPhoneId); }catch(_){}
+    await escalate281(uid,state,_lg,incomingPhoneId,'T2',_p.plain||txt||'doubt-confirm No',true); // V364.281
     return {handled:'RETURN', btnId:btnId};
   }
   if(btnId || txt){
@@ -2563,6 +2562,27 @@ async function alertAdmin279(kind, uid, detail, phoneId){
     const sheetId=getSheetIdForUid(String(uid||''), phoneId);
     await sheets.spreadsheets.values.append({spreadsheetId:sheetId,range:`'System_Logs'!A:D`,valueInputOption:'USER_ENTERED',insertDataOption:'INSERT_ROWS',requestBody:{values:[[getISTTime(),String(uid||''),'ADMIN_ALERT_'+kind,String(detail||'').slice(0,200)]]}});
   }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
+}
+// ===== V364.281 LAYER2 NEEDS TEAM escalation =====
+async function escalate281(uid,state,lang,phoneId,reason,question,sendMsg){
+  try{
+    const _q=String(question||'').slice(0,300), _step=String(state.lastStep||'');
+    const _dedup = state.lastEscalation281 && state.escalationStep281===_step && (Date.now()-Number(state.lastEscalation281)<6*3600000);
+    state.escalatedAt281=Date.now(); state.lastEscalation281=state.escalatedAt281; state.escalationReason281=reason; state.escalationStep281=_step; state.escalationQuestion281=_q; state.needsTeam281=true;
+    await setState(uid,state); // lastStep/form/payment untouched
+    console.log('V364.281 ESCALATE',uid,'reason='+reason,'step='+_step,'phoneId='+phoneId, _dedup?'dedup-sheet-only':'');
+    const _note='NEEDS TEAM: '+_q+' | Step: '+_step+' | '+getISTTime();
+    try{ if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243||{},'NEEDS TEAM - Unanswered');
+      else await saveToSheet(v222_inferSheet(state)||'Franchise_Funnel' /* V364.281a upsert, never System_Logs append */,[getISTTime(),uid,lang,'NEEDS TEAM - Unanswered '+phoneId,_note,'NEEDS TEAM - Unanswered','',_step,''],true);
+    }catch(e){ console.log('V364.281 sheet fail',uid,e.message); }
+    try{ await alertAdmin279('NEEDS_TEAM',uid,reason+' '+_note,phoneId); }catch(e){}
+    try{ teamInboxPush(uid,'maya','NEEDS TEAM: '+_q,_step,phoneId); }catch(e){}
+    if(_dedup || sendMsg===false) return false;
+    const _m=lang==='ml'?'🙏 ക്ഷമിക്കണം, താങ്കളുടെ ചോദ്യം എനിക്ക് വ്യക്തമായില്ല.\n\nഞാൻ ഇത് ഞങ്ങളുടെ ടീമിനെ അറിയിച്ചിട്ടുണ്ട്. ടീം ഇത് പരിശോധിക്കും. ആവശ്യമെങ്കിൽ രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ വിളിക്കാം 😊\n\nതാങ്കൾ ഇവിടെ തന്നെ തുടരാം, താങ്കളുടെ വിവരങ്ങൾ നഷ്ടപ്പെടില്ല.':lang==='hi'?'🙏 क्षमा करें, आपका प्रश्न मुझे स्पष्ट नहीं हुआ।\n\nमैंने हमारी टीम को बता दिया है। टीम इसकी जाँच करेगी। ज़रूरत हो तो सुबह 11 से दोपहर 3 बजे तक कॉल कर सकते हैं 😊\n\nआप यहीं जारी रख सकते हैं, आपकी जानकारी नहीं खोएगी।':'🙏 Sorry, I could not understand your question clearly.\n\nI have informed our team. The team will check this. If needed, you can call between 11 AM and 3 PM 😊\n\nYou can continue here, your details will not be lost.';
+    await sendWithDelay(textMessage(uid,_m,phoneId));
+    try{ await repeatExactLastStep(uid,state,lang,phoneId); }catch(e){}
+    return true;
+  }catch(e){ console.log('V364.281 escalate fail',uid,e.message); return false; }
 }
 async function saveToSheet(tab, row, isNew){
   let cleanTab = String(tab||'').trim();
@@ -4630,7 +4650,7 @@ function __inboxByDate(list, from, to){
   return (list||[]).filter(r => { const d = String(r.time||'').slice(0,10); return d >= f && d <= t; });
 }
 function teamInboxChats(filterBotPhoneId, list){
- const m={}; const _f = String(filterBotPhoneId||''); const _fd = _f.replace(/[^0-9]/g,''); for(const r of (list || globalThis.__teamInboxLog)){ /* V364.189: optional list = date-filtered log, same grouping */ const _effId = String(r.botPhoneId||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(r.phone||''))) || PHONE_NUMBER_ID; if(_f){ const _rNum = String(r.botNumber||'').replace(/[^0-9]/g,'') || ((globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(_effId)) || ''); if(_effId!==_f && _rNum!==_fd) continue; } const _gk = String(r.phone)+'|'+_effId; if(!m[_gk]) m[_gk]={phone:r.phone, botPhoneId:_effId, botNumber:({'1392695460599655':'8590175977','1481022538422254':'9995441970','1593985863787724':'7511157065','1461975730342179':'9188013933','1524831940714881':'9745228649'}[_effId]||String(r.botNumber||'')||((globalThis.__botIdToNumber&&globalThis.__botIdToNumber.get(_effId))||'')), last:r, count:0, msgs:[]}; m[_gk].count++; m[_gk].msgs.push(r); m[_gk].last=r; } for(const _c189 of Object.values(m)){ try{ const _rm189=(_c189.msgs||[]).filter(_r=>_r && _r.isReminder===true); _c189.reminderCount=_rm189.length; const _lr189=_rm189[_rm189.length-1]; _c189.lastReminderTime=_lr189?String(_lr189.time||''):null; _c189.lastReminderType=_lr189?String(_lr189.reminderType||''):null; }catch(e){ _c189.reminderCount=0; _c189.lastReminderTime=null; _c189.lastReminderType=null; } } return Object.values(m).sort((a,b)=> b.last.time.localeCompare(a.last.time)); }
+ const m={}; const _f = String(filterBotPhoneId||''); const _fd = _f.replace(/[^0-9]/g,''); for(const r of (list || globalThis.__teamInboxLog)){ /* V364.189: optional list = date-filtered log, same grouping */ const _effId = String(r.botPhoneId||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(r.phone||''))) || PHONE_NUMBER_ID; if(_f){ const _rNum = String(r.botNumber||'').replace(/[^0-9]/g,'') || ((globalThis.__botIdToNumber && globalThis.__botIdToNumber.get(_effId)) || ''); if(_effId!==_f && _rNum!==_fd) continue; } const _gk = String(r.phone)+'|'+_effId; if(!m[_gk]) m[_gk]={phone:r.phone, botPhoneId:_effId, botNumber:({'1392695460599655':'8590175977','1481022538422254':'9995441970','1593985863787724':'7511157065','1461975730342179':'9188013933','1524831940714881':'9745228649'}[_effId]||String(r.botNumber||'')||((globalThis.__botIdToNumber&&globalThis.__botIdToNumber.get(_effId))||'')), last:r, count:0, msgs:[]}; m[_gk].count++; m[_gk].msgs.push(r); m[_gk].last=r; } for(const _c189 of Object.values(m)){ try{ const _rm189=(_c189.msgs||[]).filter(_r=>_r && _r.isReminder===true); _c189.reminderCount=_rm189.length; const _lr189=_rm189[_rm189.length-1]; _c189.lastReminderTime=_lr189?String(_lr189.time||''):null; _c189.lastReminderType=_lr189?String(_lr189.reminderType||''):null; }catch(e){ _c189.reminderCount=0; _c189.lastReminderTime=null; _c189.lastReminderType=null; } } for(const _c281 of Object.values(m)){ try{ let _nt=false,_nq=''; for(const _r281 of (_c281.msgs||[])){ if(String(_r281.text||'').startsWith('NEEDS TEAM:')){_nt=true;_nq=String(_r281.text).slice(11,120);} else if(_nt && (_r281.who==='user'||_r281.who==='team')) _nt=false; } _c281.needsTeam281=_nt; _c281.needsTeamQuestion281=_nt?_nq:''; }catch(e){} } return Object.values(m).sort((a,b)=> (b.needsTeam281?1:0)-(a.needsTeam281?1:0) || b.last.time.localeCompare(a.last.time)); } // V364.281 badge+top
 // ===== END V341 TEAM INBOX STORE =====
 
 
@@ -5208,7 +5228,7 @@ app.post('/webhook', async(req,res)=>{
         state.work243.candidateSaysSubmittedAt280=Date.now(); await setState(uid,state);
         try{clearIdleNudges(uid);}catch(e){}
         if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,_lg280,state.work243,'Candidate Says Form Submitted - Verify');
-        console.log('V364.280 CANDIDATE SAYS FORM SUBMITTED',uid);
+        console.log('V364.280 CANDIDATE SAYS FORM SUBMITTED',uid); await escalate281(uid,state,_lg280,incomingPhoneId,'T4',_t280,false);
         await sendWithDelay(textMessage(uid,_lg280==='ml'?'✅ നന്ദി 🙏 ഫോം ലഭിച്ചോ എന്ന് പരിശോധിക്കുകയാണ്. ലഭിച്ചാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF ഇവിടെ അയച്ചുതരാം.':_lg280==='hi'?'✅ धन्यवाद 🙏 फॉर्म मिला या नहीं, जाँच रही हूँ। मिलते ही भरे हुए फॉर्म की PDF यहाँ भेज दूँगी।':'✅ Thank you 🙏 I am checking whether your form is received. Once received, I will send the filled form PDF here.',incomingPhoneId));
         setTimeout(async()=>{ try{ const _st280=await getState(uid); if(_st280&&_st280.work243&&_st280.work243.candidateSaysSubmittedAt280&&!_st280.work243.formSubmitted277){ console.log('V364.280 PDF NOT SENT - VERIFY',uid); if(isWorkHomePhoneId(incomingPhoneId)) upsertWorkHome253(uid,_lg280,_st280.work243,'PDF NOT SENT - VERIFY'); try{await alertAdmin279('PDF NOT SENT - VERIFY '+uid);}catch(e){} } }catch(e){} },10*60*1000);
         return;
@@ -5433,7 +5453,7 @@ app.post('/webhook', async(req,res)=>{
         console.log('V364.257 WorkAI outer class='+(_ai257?.class||'AI_FAIL')+' key='+(_ai257?.key||''),uid);
         if(_ai257 && _ai257.class==='KEY' && _ai257.key){ btnId=_ai257.key; }
         else if(_ai257 && /DOUBT|REQUIREMENT/.test(_ai257.class) && _ai257.reply){ await sendWithDelay(textMessage(uid,_ai257.reply,incomingPhoneId)); await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; }
-        else if(!/^(hi+|hello+|hey+)$/.test(_low257)){ state.work243.aiFail280=(state.work243.aiFail280||0)+1; await setState(uid,state); if(state.work243.aiFail280>=2){ console.log('V364.280 WorkAI AI_FAIL hint',uid); await sendWithDelay(textMessage(uid,_lg257==='ml'?'🙏 മുകളിലെ ബട്ടണുകളിൽ ഒന്ന് അമർത്തൂ, അല്ലെങ്കിൽ നിങ്ങൾക്ക് വേണ്ടത് ഒറ്റ വാക്കിൽ പറയൂ.':_lg257==='hi'?'🙏 ऊपर वाले बटन में से एक दबाइए, या एक शब्द में बताइए।':'🙏 Please tap one of the buttons above, or say what you need in one word.',incomingPhoneId)); } else await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; } // V364.280a hint XOR repeat
+        else if(!/^(hi+|hello+|hey+)$/.test(_low257)){ state.work243.aiFail280=(state.work243.aiFail280||0)+1; await setState(uid,state); if(state.work243.aiFail280>=2){ await escalate281(uid,state,_lg257,incomingPhoneId,'T1',_t257,true); } else await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; } // V364.280a hint XOR repeat
       }
     }
     // V364.243 Work form: free text = form answer, not doubt.
@@ -5515,7 +5535,9 @@ app.post('/webhook', async(req,res)=>{
     }
     // Wiring - 3 lines: a global intent becomes btnId, then the existing handler runs for that btnId,
     // same as tapping the button. Only for typed text, never for button taps (btnId already set).
+    try{ if(state.needsTeam281 && (txt||btnId)){ state.needsTeam281=false; state.escalatedAt281=null; if(state.work243) state.work243.aiFail280=0; state.noKey281=0; await setState(uid,state); } }catch(e){} // V364.281 reply clears badge
     try{ if(!btnId && msg.type==='text' && txt){ const _global = mapGlobalTypedIntent(txt, state.lastStep); if(_global) btnId = _global; } }catch(e){ console.log('V364.178 global intent error', e.message); }
+    try{ if(!btnId && txt && /(complaint|refund|payment issue|payment problem|aalodu samsaarikkanam|manushyanodu|talk to (a )?(human|team|agent)|human agent|ടീമിനോട്|മനുഷ്യനോട്|പരാതി|रिफंड|शिकायत)/i.test(String(txt)) && !state.work243?.formStep){ await escalate281(uid,state,state.lang||lang||'ml',incomingPhoneId,'T3',txt,true); return; } }catch(e){ console.log('V364.281 T3 error',e.message); }
     // ===== V364.242 - AI CONFIRM ANSWER + REPEAT TRACK (buttons + typed) =====
     try{
       const _pa238 = await v364_238_pendingAnswer(uid, state, btnId, (msg.type==='text' ? txt : ''), incomingPhoneId);
@@ -7357,7 +7379,7 @@ You have seen in first video about our Company and now you are going to see abou
         state.lastStep=`PAY CLAIMED - Confidence Check ${state.fee||15}L`; state.phoneId=incomingPhoneId; await setState(uid,state); clearReminders(uid);
         const _conf310 = lang==='ml' ? `🤔 Shall I check now?\n\n🔍 ഞാൻ ഇപ്പോൾ തന്നെ payment system-ൽ real-time-ൽ പരിശോധിക്കാൻ പോകുന്നു.\n\n⚠️ അടച്ചിട്ടില്ലെങ്കിൽ എന്റെ പരിശോധനയിൽ എനിക്ക് മനസ്സിലാകും.\n\n👉 നിങ്ങൾ ഉറപ്പാണോ?` : lang==='hi' ? `🤔 Shall I check now?\n\n🔍 मैं अभी payment system में real-time में चेक करने जा रहा हूँ।\n\n⚠️ अगर नहीं भरा तो मेरी checking में मुझे समझ आ जाएगा।\n\n👉 क्या आप sure हैं?` : `🤔 Shall I check now?\n\n🔍 I am going to check with our payment system now in real time.\n\n⚠️ If not paid, I can understand with my checking.\n\n👉 Are you sure?`;
         await sendWithDelay(interactiveButton(uid,_conf310,[{id:'PAY_CONFIRM_CHECK',title:'✅ Yes check'},{id:'PAY_NOW_AGAIN',title:'💳 Pay now'}], incomingPhoneId));
-        await saveToSheet('Payments', [getISTTime(), uid, lang, `CLAIMED TEXT ${state.fee||15}L`, String(txt||'').slice(0,80), 'CONFIDENCE CHECK', HELP_MARKETING, state.lastStep, ''], true);
+        await saveToSheet('Payments', [getISTTime(), uid, lang, `CLAIMED TEXT ${state.fee||15}L`, String(txt||'').slice(0,80), 'CONFIDENCE CHECK', HELP_MARKETING, state.lastStep, ''], true); await escalate281(uid,state,lang,incomingPhoneId,'T4',txt,false); // V364.281
         return;
       }
     }catch(_){}
@@ -7519,6 +7541,7 @@ You have seen in first video about our Company and now you are going to see abou
               else if(_conf238>=0.45){ await v364_238_sendConfirm(uid, state, {btnId:_map238[_c238.intent], plain:(_c238.plain||txt)}, incomingPhoneId); return; }
             }
           }
+          if(_c238.intent==='OTHER'){ state.noKey281=(state.noKeyStep281===String(state.lastStep||'')?Number(state.noKey281||0)+1:1); state.noKeyStep281=String(state.lastStep||''); await setState(uid,state); if(state.noKey281>=2){ await escalate281(uid,state,state.lang||'ml',incomingPhoneId,'T2',txt,true); return; } } // V364.281 second no-key
         }
       }
     }catch(e){ console.log('V364.242 AI key finder error', e.message); }
@@ -8406,7 +8429,7 @@ Next:`,[{id:'KNOW_SUP',title:L.supBtn},{id:'SKIP_3CLICKS',title: lang==='ml' ? '
       const _talkMsg = lang==='ml' ? `\uD83D\uDE4F \u0D26\u0D2F\u0D35\u0D3E\u0D2F\u0D3F \u0D35\u0D4D\u0D2F\u0D15\u0D4D\u0D24\u0D2E\u0D3E\u0D2F\u0D3F \u0D36\u0D4D\u0D30\u0D26\u0D4D\u0D27\u0D3F\u0D15\u0D4D\u0D15\u0D42 -\n\n**\u0D1E\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D1F\u0D40\u0D02 \u0D28\u0D3F\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D12\u0D30\u0D3F\u0D15\u0D4D\u0D15\u0D41\u0D02 \u0D35\u0D3F\u0D33\u0D3F\u0D32\u0D4D\u0D32.**\n\n\u0D08 \u0D05\u0D35\u0D38\u0D30\u0D24\u0D4D\u0D24\u0D46\u0D15\u0D4D\u0D15\u0D41\u0D31\u0D3F\u0D1A\u0D4D\u0D1A\u0D4D\u0D19\u0D23\u0D02, **\u0D24\u0D3F\u0D19\u0D4D\u0D15\u0D7E\u0D4D \u0D2E\u0D41\u0D24\u0D7D \u0D36\u0D28\u0D3F \u0D35\u0D30\u0D2F, \u0D30\u0D3E\u0D35\u0D3F\u0D32\u0D46 11 \u0D2E\u0D23\u0D3F \u0D2E\u0D41\u0D24\u0D7D \u0D09\u0D1A\u0D4D\u0D1A\u0D2F\u0D15\u0D4D\u0D15\u0D4D \u0D2E\u0D41\u0D2A\u0D4D\u0D15\u0D4D\u0D15\u0D4D \u0D24\u0D3E\u0D34\u0D4D\u0D24\u0D46, \u0D24\u0D3E\u0D34\u0D46\u0D2F\u0D41\u0D33\u0D4D\u0D33 \u0D28\u0D2E\u0D4D\u0D2A\u0D31\u0D3F\u0D7D \u0D28\u0D40\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D24\u0D28\u0D4D\u0D28\u0D46 \u0D35\u0D3F\u0D33\u0D3F\u0D15\u0D4D\u0D15\u0D23\u0D02.**\n\n\u0D35\u0D3F\u0D33\u0D3F\u0D15\u0D4D\u0D15\u0D41\u0D2E\u0D4D\u0D2A\u0D4B\u0D7E, \u0D26\u0D2F\u0D35\u0D3E\u0D2F\u0D3F \u0D2A\u0D31\u0D2F\u0D23\u0D02:\n1. \u0D08 \u0D1A\u0D3E\u0D1F\u0D4D\u0D1F\u0D7D \u0D28\u0D40\u0D19\u0D4D\u0D19\u0D33\u0D46 \u0D05\u0D28\u0D4D\u0D35\u0D47\u0D37\u0D3F\u0D1A\u0D4D\u0D1A \u0D05\u0D35\u0D38\u0D30\u0D02 \u0D0F\u0D24\u0D3E\u0D23\u0D4D\n2. \u0D28\u0D3F\u0D19\u0D4D\u0D19\u0D33\u0D46\u0D1F\u0D46 \u0D38\u0D02\u0D36\u0D2F\u0D02 \u0D0E\u0D28\u0D4D\u0D24\u0D3E\u0D23\u0D4D\n\n**\u0D30\u0D1C\u0D3F\u0D38\u0D4D\u0D1F\u0D4D\u0D30\u0D47\u0D37\u0D7B \u0D2B\u0D40 \u0D05\u0D1F\u0D1A\u0D4D\u0D1A\u0D4D\u0D1F\u0D4D\u0D1F\u0D3F\u0D32\u0D4D\u0D32\u0D3E\u0D1F\u0D4D\u0D1F \u0D06\u0D30\u0D46\u0D2F\u0D02 \u0D1F\u0D40\u0D02 \u0D35\u0D3F\u0D33\u0D3F\u0D32\u0D4D\u0D32.**` : lang==='hi' ? `\uD83D\uDE4F \u0915\u0943\u092A\u092F\u093E \u0938\u093E\u092B\u093C \u0924\u094C\u0930 \u092A\u0930 \u0927\u094D\u092F\u093E\u0928 \u0926\u0947\u0902 -\n\n**\u0939\u092E\u093E\u0930\u0940 \u091F\u0940\u092E \u0906\u092A\u0915\u094B \u0915\u092D\u0940 \u0915\u0949\u0932 \u0928\u0939\u0940\u0902 \u0915\u0930\u0947\u0917\u0940\u0964**\n\n\u0907\u0938 \u0905\u0935\u0938\u0930 \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 \u091C\u093E\u0928\u0928\u093E \u0939\u0948 \u0924\u094B, **\u0938\u094B\u092E\u0935\u093E\u0930 \u0938\u0947 \u0936\u0928\u093F\u0935\u093E\u0930, \u0938\u0941\u092C\u0939 11 \u092C\u091C\u0947 \u0938\u0947 \u0926\u094B\u092A\u0939\u0930 3 \u092C\u091C\u0947 \u0924\u0915, \u0928\u0940\u091A\u0947 \u0926\u093F\u090F \u0928\u0902\u092C\u0930 \u092A\u0930 \u0906\u092A\u0915\u094B \u0939\u0940 \u0915\u0949\u0932 \u0915\u0930\u0928\u093E \u0939\u094B\u0917\u093E\u0964**\n\n\u0915\u0949\u0932 \u0915\u0930\u0924\u0947 \u0938\u092E\u092F, \u0915\u0943\u092A\u092F\u093E \u092C\u0924\u093E\u090F\u0902:\n1. \u0907\u0938 \u091A\u0948\u091F \u092E\u0947\u0902 \u0906\u092A\u0928\u0947 \u0915\u093F\u0938 \u0905\u0935\u0938\u0930 \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 \u092A\u0942\u091B\u093E \u0925\u093E\n2. \u0906\u092A\u0915\u093E \u0938\u0902\u0926\u0947\u0939 \u0915\u094D\u092F\u093E \u0939\u0948\n\n**\u091C\u093F\u0938\u0928\u0947 \u0930\u091C\u093F\u0938\u094D\u091F\u094D\u0930\u0947\u0936\u0928 \u092B\u0940\u0938 \u0928\u0939\u0940\u0902 \u0926\u0940 \u0939\u0948, \u0909\u0938\u0947 \u091F\u0940\u092E \u0915\u092D\u0940 \u0915\u0949\u0932 \u0928\u0939\u0940\u0902 \u0915\u0930\u0947\u0917\u0940\u0964**` : `\uD83D\uDE4F Please note clearly -\n\n**Our team never calls you.**\n\nIf you want to know about this opportunity, **you need to dial the number below between 11 AM to 3 PM, Mon - Sat.**\n\nWhile calling, you must specify:\n1. What opportunity you enquired about in this chat\n2. What is your doubt\n\n**Team never calls anyone who has not paid registration fee.**`;
       await sendWithDelay(textMessage(uid, _talkMsg, incomingPhoneId));
       try{ await sendWithDelay({ messaging_product:'whatsapp', to: uid, type:'contacts', contacts:[{name:{formatted_name:'Bizmapia Team', first_name:'Bizmapia Team'}, phones:[{phone:_talkFull, type:'WORK'}]}], _phoneId: incomingPhoneId }); }catch(e){}
-      await saveToSheet('Franchise_Funnel', [getISTTime(), uid, lang, 'Business Opportunity '+incomingPhoneId, 'Talk to Team - Call Rule + Contact Sent', 'Clicked', dialNumV247, state.lastStep||'', ''], true);
+      await saveToSheet('Franchise_Funnel', [getISTTime(), uid, lang, 'Business Opportunity '+incomingPhoneId, 'Talk to Team - Call Rule + Contact Sent', 'Clicked', dialNumV247, state.lastStep||'', ''], true); await escalate281(uid,state,lang,incomingPhoneId,'T3','Talk to Team button',false); // V364.281 record, flow unchanged
       return;
     }
     // V318 AUDIT FIX: CALL_DIALER_<num> / DIAL_<num> reply buttons (from call-button builders) had NO handler - tap fell through. Now = open dialer for that number.
@@ -9387,7 +9410,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.280', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.281', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
@@ -9415,7 +9438,7 @@ app.get('/render-stats', async(req,res)=>{
     const memCount = memoryStore.size;
     let redisCount = 0;
     if(redisReady && redis){ try{ const keys = await redis.keys('state:*'); redisCount = keys.length; }catch{} }
-    res.json({version: 'V364.280 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
+    res.json({version: 'V364.281 | V317 GLOBAL-STOP-TOP-PRIORITY | V248 AI-MAYA ALL-VIDEO-REMINDERS-5MIN + ALL-VIDEOS-COMPANY-PATTERN + MALAYALAM-BO-FIX + STEP1-CLARITY ML-FIX + EARN-FIRST MAINMENU + LANGUAGE-KEYS English/हिन्दी/മലയാളം + CALL-FOLLOWUP - SHORT PROFESSIONAL PAY REMINDER - STEP1/STEP5/EMI/FRANCHISEE VIDEO EXACT - 1988', generatedAt: getISTTime(), memoryStore: memCount, redisStates: redisCount, redisReady, sheets: ALLOWED_SHEETS, last4DaysEndpoint: '/all-chats shows last 4 days', wipe: '/wipe-and-replay-4-days?key=ADMIN_KEY'});
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
@@ -9557,14 +9580,14 @@ function loadByDate(){
 function renderList(){
   const q=(document.getElementById('searchBox').value||'').toLowerCase();
   const list=document.getElementById('list');
-  const show=_chats.filter(c=>(c.phone||'').includes(q)||((c.last&&c.last.text)||'').toLowerCase().includes(q));
+  const show=_chats.filter(c=>(c.phone||'').includes(q)||((c.last&&c.last.text)||'').toLowerCase().includes(q)).sort((a,b)=>(b.needsTeam281?1:0)-(a.needsTeam281?1:0)); // V364.281
   if(!show.length){list.innerHTML='<div style="padding:16px;color:#667781">No chats yet.</div>';return;}
   list.innerHTML=show.map((c,i)=>{
     const idx=_chats.indexOf(c);
     const last=c.last||{}; const txt=String(last.text||'').slice(0,60);
     const t=String(last.time||'').slice(11,16);
     const init=String(c.phone||'?').slice(-2);
-    return '<div class="chat" onclick="openChat('+idx+',this)"><div class="avatar">'+esc(init)+'</div><div class="chat-main"><div class="row"><span class="name">'+esc(c.phone)+'</span><span class="time">'+esc(t)+'</span></div><div class="bot">'+esc(c.botNumber||'')+' - '+c.count+' msgs'+((c.reminderCount||0)>0 ? ' • 🔔 x'+c.reminderCount : ' • 🔔 -')+'</div><div class="last">'+esc(txt)+'</div></div></div>';
+    return '<div class="chat" '+(c.needsTeam281?'style="border-left:4px solid #e65100;background:#fff3e0" ':'')+'onclick="openChat('+idx+',this)"><div class="avatar">'+esc(init)+'</div><div class="chat-main"><div class="row"><span class="name">'+esc(c.phone)+(c.needsTeam281?' <span style="background:#d32f2f;color:#fff;padding:1px 6px;border-radius:8px;font-size:10px">NEEDS TEAM</span>':'')+'</span><span class="time">'+esc(t)+'</span></div><div class="bot">'+esc(c.botNumber||'')+' - '+c.count+' msgs'+((c.reminderCount||0)>0 ? ' • 🔔 x'+c.reminderCount : ' • 🔔 -')+'</div><div class="last">'+esc(c.needsTeam281?(c.needsTeamQuestion281||txt):txt)+'</div></div></div>'; // V364.281
   }).join('');
 }
 function filterList(){renderList();}
