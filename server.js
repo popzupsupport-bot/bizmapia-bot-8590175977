@@ -1,5 +1,5 @@
-// Server V364.288c on 288b - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.288.
-const VERSION287='V364.288'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+// Server V364.289 on 288c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.289.
+const VERSION287='V364.289'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -341,11 +341,11 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.288 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.288 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.288 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.288 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
-console.log('V364.288 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
+console.log('V364.289 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.289 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.289 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.289 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.289 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
 dbg97452('BOOT',{pid:PHONE_NUMBER_ID_WORKHOME,sheetId:SHEET_ID_WORKHOME});
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
@@ -2637,10 +2637,10 @@ function v222_inferSheet(st){
   return null;
 }
 
-// V364.288 Layer1B helpers
+// V364.289 Layer1B helpers
 async function claimOnce288(key,ttlSec){ try{ if(!redisReady||!redis){ console.log('DUP288 REDIS_DOWN_FALLBACK',key); return true; } const r=await redis.set(key,'1','NX','EX',Math.max(60,ttlSec||86400)); return r==='OK'; }catch(e){ console.log('DUP288 REDIS_DOWN_FALLBACK',key,e.message); return true; } }
 function adminAlertSender288(){ const c=[process.env.PHONE_NUMBER_ID_SERVICE,process.env.PHONE_NUMBER_ID_8590183646,PHONE_NUMBER_ID_WORKHOME,PHONE_NUMBER_ID_MALAPPURAM]; for(const x of c){ if(x&&String(x)!==String(PHONE_NUMBER_ID)) return String(x); } return PHONE_NUMBER_ID_WORKHOME; }
-async function sendAdminAlert288(p){ const sender=adminAlertSender288(); console.log('ADMIN_ALERT288 sender ...'+sender.slice(-4)); const r=await sendWithDelay(textMessage('918590175977',`🚨 Maya Alert V364.288\nKind: ${p.kind}\nUser: ${p.uid}\n${String(p.detail||'').slice(0,200)}\n${getISTTime()}`,sender)); if(r===false) throw new Error('send failed'); console.log('ADMIN_ALERT288 SENT',p.kind,p.uid); }
+async function sendAdminAlert288(p){ const sender=adminAlertSender288(); console.log('ADMIN_ALERT288 sender ...'+sender.slice(-4)); const r=await sendWithDelay(textMessage('918590175977',`🚨 Maya Alert V364.289\nKind: ${p.kind}\nUser: ${p.uid}\n${String(p.detail||'').slice(0,200)}\n${getISTTime()}`,sender)); if(r===false) throw new Error('send failed'); console.log('ADMIN_ALERT288 SENT',p.kind,p.uid); }
 async function queueAdminAlert288(p){ try{ if(redisReady&&redis){ await redis.rpush('adminAlertQ288',JSON.stringify(p)); console.log('ADMIN_ALERT288 QUEUED',p.kind,p.uid); } else { globalThis.__alertQ288Mem=globalThis.__alertQ288Mem||[]; globalThis.__alertQ288Mem.push(p); console.log('ADMIN_ALERT288 QUEUE_MEM_REDIS_DOWN',p.kind); } }catch(e){ globalThis.__alertQ288Mem=globalThis.__alertQ288Mem||[]; globalThis.__alertQ288Mem.push(p); console.log('ADMIN_ALERT288 QUEUE_MEM_REDIS_DOWN',p.kind,e.message); } }
 async function retryAdminAlerts288(){ try{ const _mem288=globalThis.__alertQ288Mem||[]; globalThis.__alertQ288Mem=[]; for(const _mp of _mem288){ _mp.attempts=(_mp.attempts||0)+1; try{ await sendAdminAlert288(_mp); }catch(e){ console.log('ADMIN_ALERT288 RETRY',_mp.attempts,_mp.kind); if(_mp.attempts>=12&&redisReady&&redis){ console.log('ADMIN_ALERT288 DEAD',_mp.kind,_mp.uid,_mp.attempts); await redis.rpush('adminAlertDead288',JSON.stringify(_mp)); } else if(redisReady&&redis) await redis.rpush('adminAlertQ288',JSON.stringify(_mp)); else (globalThis.__alertQ288Mem=globalThis.__alertQ288Mem||[]).push(_mp); } } if(!redisReady||!redis) return; const items=await redis.lrange('adminAlertQ288',0,-1); for(const raw of items){ let p; try{p=JSON.parse(raw);}catch(e){continue;} p.attempts=(p.attempts||0)+1; try{ await sendAdminAlert288(p); await redis.lrem('adminAlertQ288',1,raw); }catch(e){ console.log('ADMIN_ALERT288 RETRY',p.attempts,p.kind); await redis.lrem('adminAlertQ288',1,raw); if(p.attempts>=12){ console.log('ADMIN_ALERT288 DEAD',p.kind,p.uid,p.attempts); try{ await redis.rpush('adminAlertDead288',JSON.stringify(p)); }catch(e){} } else await redis.rpush('adminAlertQ288',JSON.stringify(p)); } } }catch(e){ console.log('ADMIN_ALERT288 retry fail',e.message); } }
 setInterval(()=>{ retryAdminAlerts288().catch(()=>{}); },5*60*1000);
@@ -2652,7 +2652,7 @@ async function alertAdmin279(kind, uid, detail, phoneId){
     globalThis.__alert279[_k]=Date.now();
     console.log('ADMIN ALERT',kind,uid,String(detail||'').slice(0,160));
     if(/payment/i.test(String(detail||''))) return; // app payment silent
-    // V364.288a: WhatsApp alert FIRST, separate try/catch - sheet fail/absent must not block it
+    // V364.289a: WhatsApp alert FIRST, separate try/catch - sheet fail/absent must not block it
     try{ if(await claimOnce288('alert288:'+kind+':'+String(uid||''),3600)){ const _p288={id:Date.now()+'-'+kind,kind,uid:String(uid||''),detail:String(detail||'').slice(0,200),createdAt:Date.now(),attempts:0}; try{ await sendAdminAlert288(_p288); }catch(e){ await queueAdminAlert288(_p288); } } }catch(e){ console.log('ADMIN_ALERT288 wa fail',kind,e.message); }
     try{ const sheets=await getSheets(); if(sheets){ const sheetId=getSheetIdForUid(String(uid||''), phoneId); await sheets.spreadsheets.values.append({spreadsheetId:sheetId,range:`'System_Logs'!A:D`,valueInputOption:'USER_ENTERED',insertDataOption:'INSERT_ROWS',requestBody:{values:[[getISTTime(),String(uid||''),'ADMIN_ALERT_'+kind,String(detail||'').slice(0,200)]]}}); } }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
   }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
@@ -3710,7 +3710,7 @@ async function restoreRemindersFromRedis(){
       if(!best[bk]||Number(it.d.due||0)>Number(best[bk].d.due||0)){ if(best[bk]) redis.del(best[bk].key).catch(()=>{}); best[bk]=it; }
       else redis.del(it.key).catch(()=>{});
     }
-    let list=Object.values(best).sort((a,b)=>Number(b.d.due||0)-Number(a.d.due||0)); const _before288=all.length,_elig288=list.length; let _skip288=0; // V364.288 no 200 cap, batches of 200 below
+    let list=Object.values(best).sort((a,b)=>Number(b.d.due||0)-Number(a.d.due||0)); const _before288=all.length,_elig288=list.length; let _skip288=0; // V364.289 no 200 cap, batches of 200 below
     let restored=0; const perType={};
     const hash279=(x)=>{let h=0;for(const c of String(x))h=(h*31+c.charCodeAt(0))>>>0;return h;};
     for(let _b288=0;_b288<list.length;_b288+=200){ for(const it of list.slice(_b288,_b288+200)){
@@ -4815,14 +4815,14 @@ app.get('/fire-template1', async(req,res)=>{ if(!adminKeyStrict(req)) return res
   for(let n of TEMPLATE1_NUMBERS){ try{ await sendTemplateMsg(n,"bizmapia_followup_busy"); out.push(n+": SENT"); }catch(e){ out.push(n+": FAIL "+e.message); } await new Promise(r=>setTimeout(r,2000)); }
   res.send(out.join("<br>")+"<br><br>DONE Template1 - 13 numbers");
 });
-app.get('/fire-template2', async(req,res)=>{
+app.get('/fire-template2', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized');
   let out=[];
   for(let n of TEMPLATE2_NUMBERS){ try{ await sendTemplateMsg(n,"bizmapia_followup_soft"); out.push(n+": SENT"); }catch(e){ out.push(n+": FAIL "+e.message); } await new Promise(r=>setTimeout(r,2000)); }
   res.send(out.join("<br>")+"<br><br>DONE Template2 - 8 numbers");
 });
 // === END HOT TEMPLATE SENDER ===
 
-app.get('/',(req,res)=>res.send(`V364.288 TRY-FREE-5PCT-24H RECEIPT - REAL TIME RECEIPT - D250=https://rzp.io/rzp/BZ9D9rT C150=https://rzp.io/rzp/ptj9OGpr B100=https://rzp.io/rzp/lAguvzEt - WEBHOOK FIXED FOR STATIC LINKS - BTN 💳 Pay Now - TAB Registration_Fee - `+new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})));
+app.get('/',(req,res)=>res.send(`V364.289 TRY-FREE-5PCT-24H RECEIPT - REAL TIME RECEIPT - D250=https://rzp.io/rzp/BZ9D9rT C150=https://rzp.io/rzp/ptj9OGpr B100=https://rzp.io/rzp/lAguvzEt - WEBHOOK FIXED FOR STATIC LINKS - BTN 💳 Pay Now - TAB Registration_Fee - `+new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})));
 app.get('/webhook',(req,res)=>{ if(req.query['hub.verify_token']===VERIFY_TOKEN){ res.send(req.query['hub.challenge']); } else res.sendStatus(403); });
 
 
@@ -5250,18 +5250,15 @@ async function aDoubtSendFee(uid, state, phoneId){ try{ globalThis.__aDoubts.del
 app.post('/webhook', async(req,res)=>{
   // V364.222 P0: WhatsApp webhook signature (X-Hub-Signature-256). Fail-open if WHATSAPP_APP_SECRET not set in Render.
   try{
-    if(WHATSAPP_APP_SECRET){
-      if(!req.rawBody){ console.log('WEBHOOK SIGNATURE SKIP - no rawBody'); }
-      else{
-        const _sig = String(req.headers['x-hub-signature-256']||'');
-        const _exp = 'sha256=' + crypto.createHmac('sha256', WHATSAPP_APP_SECRET).update(req.rawBody).digest('hex');
-        if(!_sig || _sig.length !== _exp.length || !crypto.timingSafeEqual(Buffer.from(_sig), Buffer.from(_exp))){
-          console.log('WEBHOOK SIGNATURE INVALID - dropped');
-          return res.sendStatus(200);
-        }
-      }
+    if(!WHATSAPP_APP_SECRET){ console.log('WEBHOOK SIGNATURE FAIL secret missing'); return res.sendStatus(503); }
+    if(!req.rawBody){ console.log('WEBHOOK SIGNATURE FAIL no rawBody'); return res.sendStatus(401); }
+    const _sig = String(req.headers['x-hub-signature-256']||'');
+    const _exp = 'sha256=' + crypto.createHmac('sha256', WHATSAPP_APP_SECRET).update(req.rawBody).digest('hex');
+    if(!_sig || _sig.length !== _exp.length || !crypto.timingSafeEqual(Buffer.from(_sig), Buffer.from(_exp))){
+      console.log('WEBHOOK SIGNATURE FAIL invalid'); return res.sendStatus(401);
     }
-  }catch(_sigErr){ console.log('WEBHOOK SIGNATURE CHECK ERROR', _sigErr.message); }
+    console.log('WEBHOOK SIGNATURE OK');
+  }catch(_sigErr){ console.log('WEBHOOK SIGNATURE FAIL error', _sigErr.message); return res.sendStatus(401); }
   res.sendStatus(200);
   // ===== V364.164 PART A - 1988 ABSOLUTE TOP, BEFORE dedupe + in-flight wait =====
   // 148 block was after inbox push, so 1988 waited behind the old handler and stale timers fired. Now 1988 never waits.
@@ -9310,7 +9307,7 @@ app.post('/razorpay-webhook', async(req,res)=>{
 // V364.222: /team-inbox/data + reply + pause + template-reminder ARE locked via requireAdminKey. Team Inbox HTML sends ?key= from its own URL.
 const ADMIN_KEY = process.env.ADMIN_KEY || process.env.FIRE_KEY || '';
 function requireAdminKey(req,res,next){
-  if(!ADMIN_KEY){ console.log('ADMIN_KEY not set - admin route allowed'); return next(); }
+  if(!ADMIN_KEY){ console.log('ADMIN_KEY not set - admin route denied'); return res.status(401).send('Unauthorized'); }
   const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
   if(k === ADMIN_KEY) return next();
   return res.status(401).send('Unauthorized - admin key required');
@@ -9323,7 +9320,7 @@ function adminKeyStrict(req){
 }
 // V364.222 P0: same rule as requireAdminKey (fail-open when no key set) for read-only checks inside routes.
 function adminKeyOk(req){
-  if(!ADMIN_KEY) return true;
+  if(!ADMIN_KEY) return false;
   const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
   return k === ADMIN_KEY;
 }
@@ -9565,7 +9562,7 @@ app.get('/replay-7-days', async(req,res)=>{
   }catch(e){ return res.status(500).json({error:e.message}); }
 });
 
-app.get('/all-chats-debug', async(req,res)=>{
+app.get('/all-chats-debug', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized');
   try{
     const chats = await getAllChatsFromMemory();
     const now = Date.now();
@@ -9670,7 +9667,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.288'); ck('version288', VERSION287==='V364.288'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.289'); ck('version288', VERSION287==='V364.289'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
@@ -9682,19 +9679,19 @@ app.get('/selftest287', (req,res)=>{ try{
   ck('reminderGuardFn', typeof scheduleReminder==='function'&&typeof clearReminders==='function');
   ck('dayendDedupe', cleanPhones287(['911','911','912','ALL']).length===2);
   const failed=checks.filter(c=>!c.ok).map(c=>c.name);
-  console.log('V364.288 SELFTEST '+(failed.length?'FAIL '+failed.join(','):'PASS '+checks.length+'/'+checks.length));
+  console.log('V364.289 SELFTEST '+(failed.length?'FAIL '+failed.join(','):'PASS '+checks.length+'/'+checks.length));
   res.json({ok:!failed.length,version:VERSION287,checks,failed});
-}catch(e){ console.log('V364.288 SELFTEST FAIL',e.message); res.json({ok:false,error:e.message}); } });
-app.get('/test-dayend', async(req,res)=>{ try{ const m=await buildDayEndFromSheet(); res.send(`<pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
-app.get('/test-day-summary', async(req,res)=>{ try{ const m=await sendDayEndSummary(); res.send(`✅ Day-end summary sent to admin numbers.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
-app.get('/test-team-alert', async(req,res)=>{ try{ const phone=(req.query.phone||'919567742507').replace(/[^0-9]/g,''); const st=await getState('91'+phone).catch(()=>({lead:{}})); st.lead=st.lead||{source:'test',intent:'business_opportunity',sentiment:'considering',tokenStatus:'LATER',district:'Kottayam'}; const m=await notifyAdminTeamRequest('91'+phone, st, 'Test from /test-team-alert'); res.send(`✅ Team alert sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
+}catch(e){ console.log('V364.289 SELFTEST FAIL',e.message); res.json({ok:false,error:e.message}); } });
+app.get('/test-dayend', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const m=await buildDayEndFromSheet(); res.send(`<pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
+app.get('/test-day-summary', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const m=await sendDayEndSummary(); res.send(`✅ Day-end summary sent to admin numbers.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
+app.get('/test-team-alert', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const phone=(req.query.phone||'919567742507').replace(/[^0-9]/g,''); const st=await getState('91'+phone).catch(()=>({lead:{}})); st.lead=st.lead||{source:'test',intent:'business_opportunity',sentiment:'considering',tokenStatus:'LATER',district:'Kottayam'}; const m=await notifyAdminTeamRequest('91'+phone, st, 'Test from /test-team-alert'); res.send(`✅ Team alert sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
 
 // ===== V364.85 /clear-stuck-reminders - ONLY 5 stuck maya_idle_4 keys, NOTHING else =====
 // Usage: GET /clear-stuck-reminders  (no key needed - it can ONLY touch the 5 listed keys)
 // It does: 1) clearTimeout + delete in-memory reminders for those 5, 2) ONE redis.del for the 5 exact keys,
 // 3) adds them to blocked set so checker never logs/retries them again. No redis.keys, no redis.get loop.
-app.get('/clear-stuck-reminders', async(req,res)=>{
+app.get('/clear-stuck-reminders', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized');
   try{
     let memCleared=0;
     for(let s of V364_1_STUCK){
@@ -9714,10 +9711,10 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
 app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:VERSION287, time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
-app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
-app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
+app.get('/reset-user', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
+app.get('/test-weekly-summary', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
-app.get('/test-payment-notify', async(req,res)=>{
+app.get('/test-payment-notify', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized');
   try{
     const phone = (req.query.phone||'919567742507').replace(/[^0-9]/g,'');
     const amount = Number(req.query.amount||100);
@@ -9728,15 +9725,15 @@ app.get('/test-payment-notify', async(req,res)=>{
 });
 
 
-app.get('/check-reminders', async(req,res)=>{ try{ const r = await checkDueReminders(); const restored = await restoreRemindersFromRedis(); res.json({ok:true, time: getISTTime(), checker: r, restored, inMemory: reminders.size}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
-app.get('/reminders-status', async(req,res)=>{ try{
+app.get('/check-reminders', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const r = await checkDueReminders(); const restored = await restoreRemindersFromRedis(); res.json({ok:true, time: getISTTime(), checker: r, restored, inMemory: reminders.size}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/reminders-status', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{
   let redisList=[];
   if(redisReady && redis){ const keys=await redis.keys('reminder:*'); for(let k of keys){ try{ const v=await redis.get(k); const d=JSON.parse(v); redisList.push({uid:d.uid, type:d.type, lang:d.lang, due: new Date(d.due).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}), minsLeft: Math.round((d.due-Date.now())/60000)}); }catch(e){} } }
   res.json({ok:true, time:getISTTime(), inMemoryCount: reminders.size, redisCount: redisList.length, redisReminders: redisList.slice(0,50)});
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
-app.get('/test-reminder', async(req,res)=>{ try{ const phone=(req.query.phone||'919567742507').replace(/[^0-9]/g,''); const secs=Number(req.query.secs||30); scheduleReminder('91'+phone, 'maya_idle_1:TEST-'+Date.now(), 'ml', secs*1000, PHONE_NUMBER_ID); res.send(`✅ Test reminder scheduled in ${secs} sec for +${phone}. You should get "Are you there?" message. Check /reminders-status to see it.`); }catch(e){ res.send('Error '+e.message); } });
+app.get('/test-reminder', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const phone=(req.query.phone||'919567742507').replace(/[^0-9]/g,''); const secs=Number(req.query.secs||30); scheduleReminder('91'+phone, 'maya_idle_1:TEST-'+Date.now(), 'ml', secs*1000, PHONE_NUMBER_ID); res.send(`✅ Test reminder scheduled in ${secs} sec for +${phone}. You should get "Are you there?" message. Check /reminders-status to see it.`); }catch(e){ res.send('Error '+e.message); } });
 
-app.get('/render-stats', async(req,res)=>{
+app.get('/render-stats', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized');
   try{
     const memCount = memoryStore.size;
     let redisCount = 0;
@@ -9745,9 +9742,9 @@ app.get('/render-stats', async(req,res)=>{
   }catch(e){ res.status(500).json({error: e.message}); }
 });
 
-app.get('/check-fired/:phone', async(req,res)=>{ try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:VERSION287, checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
-app.get('/sheet-test', async(req,res)=>{ try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:VERSION287, lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
-app.get('/sheet-status', async(req,res)=>{ try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:VERSION287, lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:VERSION287, firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/check-fired/:phone', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const p=normalizeFiredPhone(req.params.phone); const fired=await isFiredPhone(p); res.json({phone:p, fired, version:VERSION287, checked:[...firedVariants(req.params.phone)]}); }catch(e){ res.status(500).json({error:e.message}); } });
+app.get('/sheet-test', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const row=[getISTTime(),'SHEET-TEST','en','Sheet Test V247','Manual /sheet-test','OK','TEST','sheet-test','']; await saveToSheet('System_Logs', row, false); res.json({ok:true, version:VERSION287, lastSheetError: lastSheetError||null, note:'Check System_Logs last row for SHEET-TEST'}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
+app.get('/sheet-status', async(req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); try{ const sheets = await getSheets(); if(!sheets) return res.json({ok:false, version:VERSION287, lastSheetError: lastSheetError||'getSheets returned null - check GOOGLE_CREDENTIALS in Render'}); const fired = await getFiredList(true); res.json({ok:true, version:VERSION287, firedCount: fired.size, lastSheetError: lastSheetError||null, sheetsClientAgeSec: Math.floor((Date.now()-sheetsClientAt)/1000)}); }catch(e){ res.status(500).json({ok:false, error:e.message, lastSheetError}); } });
 try{ scheduleDayEndSummary(); }catch(e){}
 
 // ===== V341 TEAM INBOX ENDPOINTS =====
@@ -9980,7 +9977,7 @@ async function v363NotifyTeam(phone, flow, step, doubtText){ try{ const to = (fl
 async function v363SendDayEndReport(){ try{ /* V364.104: OLD day-end format restored - V252 sendDayEndSummary (9 PM) is the SINGLE sender. V363 new-format report OFF, no duplicate at 8 PM / 9 PM. */ console.log('V364.104 day-end: V363 new-format OFF, V252 old-format at 9 PM is the sender'); return true; }catch(e){ return false; } }
 let __v363DayEndSentFor = '';
 setInterval(()=>{ try{ const now = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})); const key = now.toISOString().slice(0,10); const hh = now.getHours(); if((hh===20 || hh===21) && __v363DayEndSentFor!==key){ __v363DayEndSentFor=key; v363SendDayEndReport(); } }catch(e){} }, 5*60*1000);
-app.get('/v363-check', (req,res)=>res.json({ok:true, version:VERSION287, checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }));
+app.get('/v363-check', (req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); return res.json({ok:true, version:VERSION287, checks:{ languageAutoLock:true, fullPaymentEMI:true, requirement3ReadingsSkip:true, servicesChain8Roles:true, appReview:true, teamFeedback:true, losersReturnConfirm:true, teamNotification:true, dayEndReport:true }, teamBO:V364_TEAM_BO, teamServices:V364_TEAM_SERVICES }); });
 // ===== END V364 =====
 
 
@@ -9989,7 +9986,7 @@ app.get('/v363-check', (req,res)=>res.json({ok:true, version:VERSION287, checks:
 // Every new message is saved to Redis immediately via teamInboxSaveRedis(). If Redis is not ready at 5s, retry at 30s.
 // If /team-inbox shows 0 after deploy, that is a BUG - do not test chats, check Redis first.
 setTimeout(async()=>{ try{ if(globalThis.__teamInboxLog && globalThis.__teamInboxLog.length===0){ await restoreTeamInboxFromRedis(); } }catch(e){} }, 30000);
-app.get('/v363-inbox-check', (req,res)=>res.json({ok:true, version:VERSION287, inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }));
+app.get('/v363-inbox-check', (req,res)=>{ if(!adminKeyStrict(req)) return res.status(401).send('Unauthorized'); return res.json({ok:true, version:VERSION287, inboxPersist:true, total: globalThis.__teamInboxLog?globalThis.__teamInboxLog.length:0, paused:[...globalThis.__teamPaused||[]], redisReady: typeof redisReady!=='undefined'?redisReady:null, rule:'Old chats survive deploy - Redis team_inbox_log 2000 + paused set - NEVER clear on boot' }); });
 // ===== END V364 INBOX GUARANTEE =====
 
 
