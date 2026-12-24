@@ -1,4 +1,5 @@
-// Server V364.286a on 284a - list repeat, app confirm +2min, video explanation, fee/EMI calm. Version stamp V364.286.
+// Server V364.287b on 287a - ML video split + Layer5 day-end/selftest. Version stamp V364.287.
+const VERSION287='V364.287'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -340,7 +341,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.286 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.287 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -540,6 +541,7 @@ function listDayEndAccounts(){
   return out;
 }
 async function buildDayEndSectionForSheet(sheetId, todayStr, dmy, toDayKey, isToday){
+  const cleanPhones = cleanPhones287;
   const logs = await readSheetTab('System_Logs', sheetId);
   const pays = await readSheetTab('Payments', sheetId);
   const fees = await readSheetTab('Registration_Fee', sheetId);
@@ -555,7 +557,6 @@ async function buildDayEndSectionForSheet(sheetId, todayStr, dmy, toDayKey, isTo
   const restOf = (r) => r.slice(2).join(' ');
   const timeOf = (ts) => { const m = String(ts||'').match(/(\d{1,2}):(\d{2})/); return m ? `${String(m[1]).padStart(2,'0')}:${m[2]}` : '--:--'; };
   const mask = (p) => '...'+String(p||'').slice(-4);
-  const cleanPhones = (arr) => [...new Set(arr.map(p => String(p||'').trim()).filter(p => p && p !== 'ALL' && p !== 'SERVER' && p !== 'BATCH1'))];
   const todayLogs = logs.filter(r => isToday(r[0]) && !String(evOf(r)).includes('Day-End') && !String(evOf(r)).includes('ADMIN_ALERT')); // V364.279 alert rows never count in Leads/Talk/Hot/Stop // V364.222: Day-End rows contain 'Hi / First Message' + 'Pay Token' in their detail - they faked Conversations/Hot counts. Drop them before any counting or listing.
   const todayPays = pays.filter(r => isToday(r[0]));
   const firstRows = todayLogs.filter(r => /First Message|Hi Received/i.test(restOf(r)));
@@ -578,6 +579,13 @@ async function buildDayEndSectionForSheet(sheetId, todayStr, dmy, toDayKey, isTo
   const payLines = [];
   for(const r of payRows.slice(0, 5)){ payLines.push(`${timeOf(r[0])} ${mask(r[1])} | VERIFIED ${String(r[2]||'').slice(0,30)}`); }
   for(const r of payFeeRows.slice(0, 5)){ payLines.push(`${timeOf(r[0])} ${mask(r[1])} | Fee link sent (Rs ${String(r[2]||'').trim()})`); }
+  // V364.287 Layer5 B2: unrecognised/unresolved/failed today, this account sheet only
+  const _all287 = logs.filter(r => isToday(r[0]));
+  const _pick287 = (re) => _all287.filter(r => re.test(restOf(r)));
+  const _fmt287 = (rows) => { const seen=new Set(), out=[]; for(const r of rows){ const p=String(r[1]||''); if(!p||p==='ALL'||seen.has(p)) continue; seen.add(p); if(out.length<10) out.push(`${timeOf(r[0])} ${p} | ${String(r[7]||evOf(r)).slice(0,40)} | ${evOf(r).slice(0,40)}`); } return {count:seen.size, lines:out}; };
+  const _unrec287=_fmt287(_pick287(/OutOfKnowledge|AI_FAIL|AI Confirm|Unrecognised|no-key/i));
+  const _unres287=_fmt287(_pick287(/NEEDS_TEAM|Team Talk Request|AI Confirm/i));
+  const _fail287=_fmt287(_pick287(/ADMIN_ALERT_(SEND_FAIL|SHEET_FAIL|REMINDER_FAIL|AI_FAIL)|SEND FAIL|SHEET FAIL|LINK FAIL|amount mismatch|UNMATCHED/i));
   return {
     totals: { leads: firstPhones.length, talk: talkPhones.length, fee: feeRows.length, pay: payPhones.length, hot: hotPhones.length, stop: stopPhones.length },
     lines: [
@@ -590,6 +598,9 @@ async function buildDayEndSectionForSheet(sheetId, todayStr, dmy, toDayKey, isTo
       `Pay VERIFIED (Payments tab): ${payPhones.length}`,
       `Hot today (Pay Token / fee link): ${hotPhones.join(', ') || 'none'}`,
       `Stop / Not Interested: ${stopPhones.length}`,
+      `Unrecognised: ${_unrec287.count}`, ..._unrec287.lines,
+      `Unresolved: ${_unres287.count}`, ..._unres287.lines,
+      `Failed: ${_fail287.count}`, ..._fail287.lines,
       `--- Today's entries ---`,
       ...(entryLines.length ? entryLines : ['No entries today']),
       ...(payLines.length ? payLines : []),
@@ -873,7 +884,7 @@ async function sendPaidForm286(uid,state,lang,phoneId,mode){
 }
 async function sendWorkPay286(uid,state,lang,phoneId,mode){
  state.work243=state.work243||{}; state.work243.mode=(mode==='Company'?'Data':'Self'); state.phoneId=phoneId;
- const amt=mode==='Company'?5000:1000, amtPaise=mode==='Company'?500000:100000;
+ const {amt,amtPaise}=workAmount286(mode);
  if(workPaidValid286(state,mode)){
    if(state.work243.formSubmitted277){ await sendWithDelay(textMessage(uid,lang==='ml'?'✅ പേയ്മെന്റും ഫോമും ലഭിച്ചിട്ടുണ്ട് 🙏':lang==='hi'?'✅ पेमेंट और फॉर्म मिल गया है 🙏':'✅ Payment and form received 🙏',phoneId)); return true; }
    await sendPaidForm286(uid,state,lang,phoneId,mode); return true;
@@ -959,7 +970,7 @@ async function sendWorkStep264(uid,state,lang,phoneId,step){
  const names={intro:'Work243 - Intro264',app:'Work243 - App264',type:'Work243 - Type264',voucher:'Work243 - Voucher264',sourcing:'Work243 - Sourcing264',terms:'Work243 - Terms264',service:'Work243 - Service276',mandatory:'Work243 - Mandatory264'};
  state.lastStep=names[step]||state.lastStep; await setState(uid,state);
  try{ if(typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243,step==='sourcing'?'Work - Sourcing choice':step==='service'?'Work - Service choice':step==='mandatory'?'Work - Details for verification':step==='terms'?(state.work243.mode==='Data'?'Work - Company Data Sourcing':'Work - Self Data Sourcing'):'Work - '+step); }catch(e){}
- if(step==='intro'){ await sendWithDelay(singleCta(uid,workText264('intro',lang),{title:lang==='ml'?'🎥 വീഡിയോ കാണൂ':lang==='hi'?'🎥 वीडियो देखें':'🎥 See Video',url:getCompanyVideoUrl(lang)},phoneId));
+ if(step==='intro'){ await sendWithDelay(singleCta(uid,workText264('intro',lang),{title:lang==='ml'?'🎥 വീഡിയോ കാണൂ':lang==='hi'?'🎥 वीडियो देखें':'🎥 See Video',url:lang==='ml'?WORK_VIDEO_ML:getCompanyVideoUrl(lang)},phoneId));
    await sendWithDelay(interactiveButton(uid,lang==='ml'?'🎬 വീഡിയോ കണ്ടോ?':lang==='hi'?'🎬 वीडियो देखा?':'🎬 Did you watch the video?',workBtn264(lang,'yesno'),phoneId)); }
  if(step==='app'){ await sendWithDelay(singleCta(uid,workText264('app',lang),{title:lang==='ml'?'📱 ആപ്പ് ഡൗൺലോഡ്':lang==='hi'?'📱 ऐप डाउनलोड':'📱 App Download',url:PLAY_STORE},phoneId));
    await sendWithDelay(interactiveButton(uid,lang==='ml'?'ആപ്പ് ഡൗൺലോഡ് ചെയ്ത് ലോഗിൻ ചെയ്തോ?':lang==='hi'?'ऐप डाउनलोड करके लॉगिन किया?':'Did you download the app and login?',workBtn264(lang,'appyn'),phoneId)); }
@@ -2415,7 +2426,7 @@ const HELP_MARKETING_FULL = '+918590175977';
 // 🔒 V356 NUMBERS LOCKED BY USER: Business Opportunity = 8590175977 (HELP_MARKETING), Services (Ride/BizDir/Delivery/Booking) = 8590183646 (HELP_ADMIN). Never swap.
 const HELP_OPP = '8590175977'; const HELP_OPP_FULL = '+918590175977'; const HELP_SERVICE = '8590183646'; const HELP_SERVICE_FULL = '+918590183646';
 // 🔒 V356 VIDEO LINKS LOCKED BY USER (exact URLs): ML Company=2BB34, ML District=Bi2HJ, ML Corp/Muni=aj4Bxw, ML Center=jCwTwiu(SVqd); EN/HI Company=R9IEne, EN/HI District=_y2Je, EN/HI Corp=Gqolfq, EN/HI Center=r0X77
-const COMPANY_VIDEO_ML = 'https://youtu.be/2BB34hGi52I?si=KLXcu-amOJkAgVsi'; const COMPANY_VIDEO_ENHI = 'https://youtu.be/R9IEneHrUHE?si=f4Py2ADBpPYfl7Ca'; function getCompanyVideoUrl(_l){ return _l==='ml' ? COMPANY_VIDEO_ML : COMPANY_VIDEO_ENHI; }
+const COMPANY_VIDEO_ML = 'https://youtu.be/7kkR_4w1ZMk?si=fktD-1TrHp-d_mwh'; const WORK_VIDEO_ML = 'https://youtu.be/2BB34hGi52I?si=Uu2hD61OR8RiNMDr'; // V364.287 ML business vs work split const COMPANY_VIDEO_ENHI = 'https://youtu.be/R9IEneHrUHE?si=f4Py2ADBpPYfl7Ca'; function getCompanyVideoUrl(_l){ return _l==='ml' ? COMPANY_VIDEO_ML : COMPANY_VIDEO_ENHI; }
 
 let blockUntil = 0, lastSendTime = 0;
 let redis = null, redisReady = false;
@@ -9645,6 +9656,25 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 
 
 
+
+app.get('/selftest287', (req,res)=>{ try{
+  if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
+  const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
+  ck('stamp287', VERSION287==='V364.287');
+  let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
+  for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
+  ck('sorting27',sortOk);
+  ck('videoMLbusiness', COMPANY_VIDEO_ML.includes('7kkR_4w1ZMk'));
+  ck('videoMLwork', WORK_VIDEO_ML.includes('2BB34hGi52I'));
+  ck('videoENHI', COMPANY_VIDEO_ENHI.includes('R9IEneHrUHE'));
+  ck('amounts', workAmount286('Company').amtPaise===500000&&workAmount286('Self').amtPaise===100000&&workAmount286('Company').amt===5000&&workAmount286('Self').amt===1000);
+  ck('handlers', typeof sortCategory286==='function'&&typeof sendSort286==='function'&&typeof parkAvoid286==='function');
+  ck('reminderGuardFn', typeof scheduleReminder==='function'&&typeof clearReminders==='function');
+  ck('dayendDedupe', cleanPhones287(['911','911','912','ALL']).length===2);
+  const failed=checks.filter(c=>!c.ok).map(c=>c.name);
+  console.log('V364.287 SELFTEST '+(failed.length?'FAIL '+failed.join(','):'PASS '+checks.length+'/'+checks.length));
+  res.json({ok:!failed.length,version:VERSION287,checks,failed});
+}catch(e){ console.log('V364.287 SELFTEST FAIL',e.message); res.json({ok:false,error:e.message}); } });
 app.get('/test-dayend', async(req,res)=>{ try{ const m=await buildDayEndFromSheet(); res.send(`<pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-day-summary', async(req,res)=>{ try{ const m=await sendDayEndSummary(); res.send(`✅ Day-end summary sent to admin numbers.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-team-alert', async(req,res)=>{ try{ const phone=(req.query.phone||'919567742507').replace(/[^0-9]/g,''); const st=await getState('91'+phone).catch(()=>({lead:{}})); st.lead=st.lead||{source:'test',intent:'business_opportunity',sentiment:'considering',tokenStatus:'LATER',district:'Kottayam'}; const m=await notifyAdminTeamRequest('91'+phone, st, 'Test from /test-team-alert'); res.send(`✅ Team alert sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
@@ -9673,7 +9703,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.286', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.287', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
