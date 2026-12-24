@@ -1,4 +1,4 @@
-// Server V364.282 LAYER3 on 281a - KB question answer + step repeat. Version stamp V364.282.
+// Server V364.284 on 283a - list repeat, app confirm +2min, video explanation, fee/EMI calm. Version stamp V364.284.
 // Server V364.279 LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.278a - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.278.
 // Server V364.278 MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -340,7 +340,7 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.209 B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.282 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.284 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
 console.log('V364.271 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
 console.log('V364.271 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
 console.log('V364.271 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
@@ -860,6 +860,7 @@ function convinceText273(lang,kind){
 async function sendCompanyAppConfirm273(uid,lang,phoneId){
   await sendWithDelay(interactiveButton(uid,lang==='ml'?'📱 App download ചെയ്ത് login ചെയ്തോ?':lang==='hi'?'📱 App download करके login किया?':'📱 Did you download the app and log in?',[{id:'APP_DONE273',title:lang==='ml'?'✅ ചെയ്തു':lang==='hi'?'✅ कर लिया':'✅ Done'},{id:'APP_NOTYET273',title:lang==='ml'?'❌ ഇതുവരെ ഇല്ല':lang==='hi'?'❌ अभी नहीं':'❌ Not yet'}],phoneId));
 }
+function scheduleCompanyAppConfirm284(uid,lang,phoneId){ const _at284=Date.now(); console.log('V364.284 APP CONFIRM scheduled +2min',uid); setTimeout(async()=>{ try{ const _st284=await getState(String(uid)); if(!_st284||_st284.stopped||_st284.fired||_st284.noReminder||_st284.finalDone) return; if(Number(_st284.lastUserTextAt||0)>_at284+1000){ console.log('V364.284 APP CONFIRM skip user-replied',uid); return; } const _ls284=String(_st284.lastStep||''); if(!(_ls284.includes('Customer App Sent')||_st284.appConvince273||(_st284.lead&&_st284.lead.funnel==='APP_SENT'))){ console.log('V364.284 APP CONFIRM skip step='+_ls284,uid); return; } await sendCompanyAppConfirm273(uid,_st284.lang||lang,phoneId); }catch(e){ console.log('V364.284 APP CONFIRM fail',e.message); } },2*60*1000); } // plain setTimeout: scheduleReminder types are step-specific handlers, no generic confirm type
 async function sendConvince273(uid,state,lang,phoneId,kind,flow){
   state.no273=state.no273||{}; const key=flow+kind; state.no273[key]=(state.no273[key]||0)+1; const count=state.no273[key];
   console.log('STEP CONFIRM',uid,'step='+String(state.lastStep||''),'input=no','count='+count);
@@ -876,7 +877,7 @@ async function sendConvince273(uid,state,lang,phoneId,kind,flow){
   }
   await sendWithDelay(textMessage(uid,convinceText273(lang,kind),phoneId));
   if(flow==='work') await sendWorkStep264(uid,state,lang,phoneId,kind==='video'?'intro':'app');
-  else { state.appConvince273=true; await setState(uid,state); await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},phoneId)); await sendCompanyAppConfirm273(uid,lang,phoneId); try{ scheduleIdleNudges(uid,lang,phoneId,300000); }catch(e){} }
+  else { state.appConvince273=true; await setState(uid,state); await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},phoneId)); scheduleCompanyAppConfirm284(uid,lang,phoneId); try{ scheduleIdleNudges(uid,lang,phoneId,300000); }catch(e){} }
 }
 async function sendWorkStep264(uid,state,lang,phoneId,step){
  try{ const _fresh266=await getState(String(uid)); if(_fresh266) state={..._fresh266,...state,work243:state.work243||_fresh266.work243}; }catch(e){} // V364.266 stale caller state must not wipe lang/lastStep set by LANG handler
@@ -2652,6 +2653,8 @@ OWNER VERIFY LIST (live aakum munpu)
 async function answerKB282(uid,state,lang,phoneId,txt){
   const _step=String(state.lastStep||''), _q=String(txt||'').trim();
   const _norm=_q.toLowerCase().replace(/\s+/g,' ');
+  const _emi284=/(\bemi\b|ഇഎംഐ|किस्त|\binstallment\b|തവണ)/i.test(_q), _fee284=/(\bfees?\b|ഫീ|शुल्क|फीस|ethra paisa|എത്ര പൈസ|investment ethra|നിക്ഷേപം)/i.test(_q);
+  if(_emi284||_fee284){ const _intent284=_emi284?'EMI':'FEE'; console.log('V364.284 QA intent='+_intent284+' calm step='+_step,uid); const _txt284=_emi284?(lang==='ml'?'😊 EMI വിവരങ്ങളും Tender ഡൗൺലോഡ് ചെയ്യുമ്പോൾ ക്ലിയർ ആകും. ആദ്യം നിങ്ങളുടെ അവസ്ഥ സെലക്ട് ചെയ്യൂ, എന്നാലേ അതിന് അനുസരിച്ചുള്ള വിവരങ്ങൾ കാണിക്കാൻ പറ്റൂ. ഇപ്പോൾ ഒരു പേയ്മെന്റും ചെയ്യണ്ട.':lang==='hi'?'😊 EMI की जानकारी भी Tender डाउनलोड करते समय साफ़ हो जाएगी। पहले अपनी स्थिति चुनिए, तभी उसके हिसाब से जानकारी दिखा पाऊंगी। अभी कोई पेमेंट नहीं करना है।':'😊 EMI details will also be clear when you download the Tender. First select your situation, only then can I show the details for that. No payment to make now.'):(lang==='ml'?'😊 ഫീ ഇപ്പോൾ ടെൻഷൻ വേണ്ട. ഇവിടെ ആദ്യം പൈസ അല്ല, മനസ്സിലാക്കൽ ആണ് ചെക്കിംഗ്.\n\n1️⃣ കമ്പനി വീഡിയോ കണ്ടു Bizmapia മനസ്സിലാക്കുക\n2️⃣ App-ൽ 4 സേവനങ്ങൾ കണ്ടു മനസ്സിലാക്കുക\n3️⃣ നിങ്ങളുടെ ഇപ്പോഴത്തെ അവസ്ഥ സെലക്ട് ചെയ്യുക\n\nഅതിനു ശേഷം Tender + Annexure ഡൗൺലോഡ് ചെയ്യാം. അതിൽ ഫീ, EMI, വരുമാനം എല്ലാം ക്ലിയർ ആയി കാണാം. എല്ലാം കണ്ടു മനസ്സിലാക്കിയിട്ട് മാത്രം തീരുമാനിച്ചാൽ മതി. ഇപ്പോൾ പേയ്മെന്റ് ഒന്നും വേണ്ട. 🙏':lang==='hi'?'😊 फीस की टेंशन अभी मत लीजिए। यहाँ पहले पैसा नहीं, समझना ही चेकिंग है।\n\n1️⃣ कंपनी वीडियो देखकर Bizmapia समझिए\n2️⃣ App में 4 सेवाएँ देखिए\n3️⃣ अपनी अभी की स्थिति चुनिए\n\nउसके बाद Tender + Annexure डाउनलोड कर सकते हैं। उसमें फीस, EMI और आय सब साफ़ दिखेगा। सब देखकर समझने के बाद ही फैसला कीजिए। अभी कोई पेमेंट नहीं चाहिए। 🙏':'😊 No tension about the fee now. Here, first is not money, understanding is the checking.\n\n1️⃣ Watch the company video and understand Bizmapia\n2️⃣ See the 4 services in the App\n3️⃣ Select your present situation\n\nAfter that, you can download the Tender + Annexure. Fee, EMI and income will be clear in it. Decide only after seeing and understanding everything. No payment needed now. 🙏'); await sendWithDelay(textMessage(uid,_txt284,phoneId)); try{ await repeatExactLastStep(uid,state,lang,phoneId); }catch(e){} return; } // V364.284 Fix4 before AI, no escalate/counter
   state.qa282=(state.qa282&&state.qa282.q===_norm&&state.qa282.step===_step)?{q:_norm,step:_step,count:Number(state.qa282.count||0)+1}:{q:_norm,step:_step,count:1};
   await setState(uid,state);
   if(state.qa282.count>=3){ console.log('V364.282 QA',uid,'intent=QUESTION kb=repeat3 step='+_step); await escalate281(uid,state,lang,phoneId,'T2',_q,true); return; }
@@ -3125,6 +3128,7 @@ async function sendWithDelay(msg){
   // V364.164 UNIVERSAL LAST-STEP MEMORY: every buttoned message IS the current step. Remember it so any free-text input can repeat exactly this step.
   // Reminder/Continue/Stop buttons are NOT steps - never let them overwrite the real last step.
   try{ if(msg && msg.to && msg.type==='interactive' && msg.interactive && msg.interactive.body && msg.interactive.action && msg.interactive.action.buttons){ const _b153 = msg.interactive.action.buttons.map(b=>({id: String(b.reply?.id||b.id||''), title: String(b.reply?.title||b.title||'')})).filter(b=>b.id); const _isRem153 = _b153.some(b=>/CONTINUE|STOP|BUSY|FOLLOWUP|TALK_LATER|TALK-LATER|NO_REPLY|NOREPLY|LATER|REMIND|ARE_YOU_THERE|GEN_BUSY|BUSY_CHECK|WORK_NOINVEST/i.test(b.id) || /continue|stop|talk later|no reply|later|are you there/i.test(b.title)); if(_b153.length && !_isRem153){ globalThis.__lastButtoned = globalThis.__lastButtoned || {}; globalThis.__lastButtoned[String(msg.to)] = {text: String(msg.interactive.body.text||''), buttons: _b153, phoneId: msg._phoneId||'', at: Date.now()}; try{ if(redisReady && redis) redis.set('lastBtn:'+String(msg.to), JSON.stringify(globalThis.__lastButtoned[String(msg.to)])).catch(()=>{}); }catch(e){} } } }catch(e){}
+  try{ if(msg && msg.to && msg.type==='interactive' && msg.interactive && msg.interactive.type==='list'){ globalThis.__lastList284=globalThis.__lastList284||{}; const _pl284=JSON.parse(JSON.stringify(msg)); delete _pl284.__queuedAt150; globalThis.__lastList284[String(msg.to)]={payload:_pl284,at:Date.now()}; try{ if(redisReady&&redis) redis.set('lastList284:'+String(msg.to),JSON.stringify(globalThis.__lastList284[String(msg.to)])).catch(()=>{}); }catch(e){} } }catch(e){} // V364.284 Fix1
   const now = Date.now();
   if(now < blockUntil){ console.log(`BLOCKED till ${new Date(blockUntil)}`); return; }
   if(now - lastSendTime < 500){ await delay(500-(now-lastSendTime)); }
@@ -3394,6 +3398,7 @@ function drvScheduleTimedChain(uid, lang, phoneId, chainId){
 // V364.164 EXACT REPEAT: free-text never jumps. Re-send the exact last buttoned step (exact text + exact buttons). Falls back to repeatLastStep only if nothing was saved.
 async function repeatExactLastStep(uid, state, lang, phoneId){
   if(String(state.lastStep||'').startsWith('Work243') || state.work243 || (typeof isWorkHomePhoneId==='function' && isWorkHomePhoneId(phoneId))) return await repeatLastStep(uid, state, lang, phoneId); // V364.250 exact Work step, updated lines
+  try{ let _ll284=(globalThis.__lastList284&&globalThis.__lastList284[String(uid)])||null; if(!_ll284&&redisReady&&redis){ try{ const _r284=await redis.get('lastList284:'+String(uid)); if(_r284)_ll284=JSON.parse(_r284); }catch(e){} } if(_ll284&&_ll284.payload){ let _lb284=(globalThis.__lastButtoned&&globalThis.__lastButtoned[String(uid)])||null; if(!_lb284&&redisReady&&redis){ try{ const _rb284=await redis.get('lastBtn:'+String(uid)); if(_rb284)_lb284=JSON.parse(_rb284); }catch(e){} } const _rows284=JSON.stringify(_ll284.payload); const _q1Guard284=String(state.lastStep||'').startsWith('Q1')&&/Q1_(BIZ|NEW|WORK|JUST)/.test(_rows284); let _gen284=(globalThis.__flowGen155&&globalThis.__flowGen155[String(uid)])||(globalThis.__flowGen&&globalThis.__flowGen[String(uid)])||0; if(!(_gen284&&_ll284.at&&_ll284.at<_gen284)&&(_q1Guard284||Number(_ll284.at||0)>=Number((_lb284&&_lb284.at)||0))){ console.log('V364.284 REPEAT LIST step='+state.lastStep,uid); const _p284=JSON.parse(JSON.stringify(_ll284.payload)); delete _p284.__queuedAt150; if(phoneId)_p284._phoneId=phoneId; return await sendWithDelay(_p284); } } }catch(e){}
   try{ let _lb = (globalThis.__lastButtoned && globalThis.__lastButtoned[String(uid)]) || null; if(!_lb && redisReady && redis){ try{ const _raw = await redis.get('lastBtn:'+String(uid)); if(_raw) _lb = JSON.parse(_raw); }catch(e){} } if(_lb && _lb.text && _lb.buttons && _lb.buttons.length){ try{ let _gen155b = (globalThis.__flowGen155 && globalThis.__flowGen155[String(uid)]) || (globalThis.__flowGen && globalThis.__flowGen[String(uid)]) || 0; if(_gen155b && _lb.at && _lb.at < _gen155b){ console.log('V364.164 STALE-LASTBTN dropped', uid); return await repeatLastStep(uid, state, lang, phoneId); } }catch(e){} return await sendWithDelay(interactiveButton(uid, _lb.text, _lb.buttons.map(b=>({id:b.id,title:b.title})), phoneId)); } }catch(e){}
   return await repeatLastStep(uid, state, lang, phoneId);
 }
@@ -3722,34 +3727,38 @@ function clearReminders(uid){
   (async()=>{ try{ if(redisReady && redis){ const _ks244=await redis.keys(`reminder:${uid}:*`); const _del244=_ks244.filter(k=>!k.includes('app_chain:')); if(_del244.length) await redis.del(..._del244); } }catch(e){ console.log('clearReminders redis error', e.message); } })();
 }
 function getEscalatedPayText(lang, fee, level, sub){ const token = getTokenFee(sub||'OPP_DISTRICT');
-  // FOMO + Social Proof + Scarcity - V247
+  // V364.283a LAYER4 pay sequence: 1 pending action, 12 benefit, 24 polite closure. Fee/token/button/timing unchanged.
+  const head = lang==='ml' ? '🔔 ഓർമ്മപ്പെടുത്തൽ\nതാങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല' : lang==='hi' ? '🔔 याद दिलाना\nआपने अभी तक जवाब नहीं दिया है' : '🔔 Reminder\nYou have not replied yet';
   if(lang==='ml'){
-    if(level===1) return `👋 ഓർമ്മപ്പെടുത്തൽ: നിങ്ങൾ ${fee}L-ന് തയ്യാറായി!\n\n⚠️ ഇത് ${fee}L-ന്റെ ഭാഗമല്ല (Not refundable). Rs${token} അടച്ചാൽ 📄 Tender + Annexure-B ഉടൻ ലഭിക്കും.\n\n👇 ഇപ്പോൾ അടയ്ക്കൂ, സ്ലോട്ട് നഷ്ടപ്പെടാതിരിക്കാൻ:`;
-            welcomeText = `🙏 Hi, you have not selected your language yet. 😊 Please select your language now, then we can continue:`;
-    if(level===24) return `⏰ അവസാന ഓർമ്മപ്പെടുത്തൽ! Hi, one gentle reminder. Your opportunity is waiting here.\n\n🚨 നാളെ മുതൽ പുതിയ അപേക്ഷകർ queue-ൽ. ഇന്ന് Rs${token} (Not refundable) അടച്ചില്ലെങ്കിൽ സ്ലോട്ട് നഷ്ടമാകും!\n\n📄 Tender + Annexure-B ഇപ്പോൾ തന്നെ ലഭിക്കാൻ 👇 Pay ചെയ്യൂ അല്ലെങ്കിൽ Call ${'${HELP_MARKETING}'}:`;
+    if(level===1) return head+`\n\n⏳ ബാക്കിയുള്ളത്: Registration Fee Rs${token} അടയ്ക്കാനുണ്ട്. ഇത് തിരികെ ലഭിക്കില്ല, ${fee}L ഫീസിന്റെ ഭാഗവുമല്ല.\n\nഅടച്ചാൽ 📄 Tender + Annexure-B ലഭിക്കും.\n\n👇 താഴെയുള്ള ബട്ടൺ അമർത്തി അടയ്ക്കൂ:`;
+    if(level===12) return head+`\n\n✨ Registration Fee Rs${token} അടച്ചാൽ 📄 Tender + Annexure-B വായിച്ച്, താങ്കൾ തിരഞ്ഞെടുത്ത ${fee}L അവസരത്തിന്റെ വിവരങ്ങൾ വ്യക്തമായി അറിയാം. ഇത് തിരികെ ലഭിക്കില്ല, ഫീസിന്റെ ഭാഗവുമല്ല.\n\n👇 തുടരാൻ താഴെയുള്ള ബട്ടൺ അമർത്തൂ:`;
+    if(level===24) return head+`\n\n🙏 തുടരണമെങ്കിൽ താഴെയുള്ള ബട്ടൺ അമർത്തി Registration Fee Rs${token} അടയ്ക്കൂ. അടച്ചാൽ 📄 Tender + Annexure-B ലഭിക്കും.\n\nവേണ്ടെങ്കിൽ Stop എന്ന് അയക്കാം, പിന്നെ ഓർമ്മപ്പെടുത്തൽ അയക്കില്ല.`;
   } else if(lang==='hi'){
-    if(level===1) return `👋 रिमाइंडर: आप ${fee}L के लिए तैयार!\n\n⚠️ यह ${fee}L का हिस्सा नहीं है (Not refundable). Rs${token} पर 📄 Tender + Annexure-B तुरंत मिलेगा।\n\n👇 अभी पे करें, स्लॉट न खोएं:`;
-            welcomeText = `🙏 Hi, you have not selected your language yet. 😊 Please select your language now, then we can continue:`;
-    if(level===24) return `⏰ अंतिम रिमाइंडर! Hi, one gentle reminder. Your opportunity is waiting here.\n\n🚨 कल से नए आवेदक queue में। आज Rs${token} (Not refundable) नहीं भरा तो स्लॉट चला जाएगा!\n\n📄 Tender + Annexure-B अभी पाने के लिए 👇 Pay करें या Call ${'${HELP_MARKETING}'}:`;
+    if(level===1) return head+`\n\n⏳ बाकी है: Registration Fee Rs${token} भरना है। यह वापस नहीं मिलेगा और ${fee}L फीस का हिस्सा भी नहीं है।\n\nभरने पर 📄 Tender + Annexure-B मिलेगा।\n\n👇 नीचे बटन दबाकर भरें:`;
+    if(level===12) return head+`\n\n✨ Registration Fee Rs${token} भरने पर 📄 Tender + Annexure-B पढ़कर, आपके चुने ${fee}L अवसर की जानकारी साफ़ समझ आएगी। यह वापस नहीं मिलेगा और फीस का हिस्सा भी नहीं है।\n\n👇 जारी रखने के लिए नीचे बटन दबाएँ:`;
+    if(level===24) return head+`\n\n🙏 जारी रखना हो तो नीचे बटन दबाकर Registration Fee Rs${token} भरें। भरने पर 📄 Tender + Annexure-B मिलेगा।\n\nन चाहें तो Stop भेजें, फिर याद नहीं दिलाएँगे।`;
   } else {
-    if(level===1) return `👋 Reminder: You confirmed ${fee}L!\n\n⚠️ This is NOT part of ${fee}L (Not refundable). Pay Rs${token} to get 📄 Tender + Annexure-B instantly.\n\n👇 Pay now to secure your slot:`;
-            welcomeText = `🙏 Hi, you have not selected your language yet. 😊 Please select your language now, then we can continue:`;
-    if(level===24) return `⏰ FINAL Reminder! Hi, one gentle reminder. Your opportunity is waiting here.\n\n🚨 🚨 New applicants in queue from tomorrow. If you don't pay Rs${token} (Not refundable) today, you'll lose your slot!\n\nGet 📄 Tender + Annexure-B now 👇 Pay or Call ${'${HELP_MARKETING}'}:`;
+    if(level===1) return head+`\n\n⏳ Pending action: Registration Fee Rs${token} is still to pay. It is not refundable and is not part of the ${fee}L fee.\n\nAfter payment you will receive 📄 Tender + Annexure-B.\n\n👇 Tap the button below to pay:`;
+    if(level===12) return head+`\n\n✨ After paying Registration Fee Rs${token}, you can read 📄 Tender + Annexure-B and clearly understand your selected ${fee}L opportunity. It is not refundable and is not part of the fee.\n\n👇 Tap the button below to continue:`;
+    if(level===24) return head+`\n\n🙏 To continue, tap the button below and pay Registration Fee Rs${token}. After payment you will receive 📄 Tender + Annexure-B.\n\nIf you do not want this, send Stop and reminders will stop.`;
   }
   return `💳 After Registration Fee Rs${token} (Not refundable, NOT part of fee) payment, please select:-`;
 }
 
 function getEscalatedGeneralText(lang, originalText, level, stepName){
-  if(level===1) return originalText;
+  // V364.283 LAYER4 sequence: 1 pending action, 12 benefit, 24 polite closure. Timing/buttons unchanged.
+  const head = lang==='ml' ? '🔔 ഓർമ്മപ്പെടുത്തൽ\nതാങ്കൾ ഇതുവരെ മറുപടി നൽകിയിട്ടില്ല' : lang==='hi' ? '🔔 याद दिलाना\nआपने अभी तक जवाब नहीं दिया है' : '🔔 Reminder\nYou have not replied yet';
+  if(level===1){
+    const act = lang==='ml' ? `\n\n⏳ ബാക്കിയുള്ളത്: ${stepName} പൂർത്തിയാക്കാൻ ബാക്കിയുണ്ട്.\n👇 താഴെയുള്ള ബട്ടൺ അമർത്തി തുടരൂ:` : lang==='hi' ? `\n\n⏳ बाकी है: ${stepName} पूरा करना बाकी है।\n👇 नीचे बटन दबाकर जारी रखें:` : `\n\n⏳ Pending action: ${stepName} is still to complete.\n👇 Tap the button below to continue:`;
+    return head+'\n\n'+originalText+act;
+  }
   if(level===12){
-    if(lang==='ml') return `⚠ ഓർമ്മപ്പെടുത്തൽ: ${originalText}\n\n🔥 നിങ്ങളുടെ സ്ലോട്ട് ഇപ്പോഴും ഓപ്പൺ ആണ്! ഇന്ന് 3 പേർ ${stepName} നോക്കി. തുടരാൻ താഴെ ക്ലിക്ക് ചെയ്യൂ!`;
-    if(lang==='hi') return `⚠ रिमाइंडर: ${originalText}\n\n🔥 आपका स्लॉट अभी भी ओपन है! आज 3 लोगों ने ${stepName} देखा। जारी रखने के लिए नीचे क्लिक करें!`;
-    return `⚠ Reminder: ${originalText}\n\n🔥 Your slot is still open! 3 people checked ${stepName} today. Click below to continue!`;
+    const ben = lang==='ml' ? `\n\n✨ ഈ സ്റ്റെപ്പ് പൂർത്തിയാക്കിയാൽ അടുത്ത സ്റ്റെപ്പ് വ്യക്തമായി കാണാം, താങ്കൾ തിരഞ്ഞെടുത്തതിൽ നിന്ന് തുടരും.\n⏳ ബാക്കിയുള്ളത്: ${stepName}\n👇 ബട്ടൺ അമർത്തി തുടരൂ:` : lang==='hi' ? `\n\n✨ यह step पूरा करने पर अगला step साफ़ दिखेगा और आपके चयन से आगे बढ़ेंगे।\n⏳ बाकी है: ${stepName}\n👇 बटन दबाकर जारी रखें:` : `\n\n✨ Completing this step shows the next step clearly and continues from your selection.\n⏳ Pending: ${stepName}\n👇 Tap the button to continue:`;
+    return head+'\n\n'+originalText+ben;
   }
   if(level===24){
-    if(lang==='ml') return `⏰ അവസാന ഓർമ്മപ്പെടുത്തൽ: ${originalText}\n\n🚨 നാളെ മുതൽ പുതിയ ആളുകൾ queue-ൽ! ഇന്ന് പൂർത്തിയാക്കിയില്ലെങ്കിൽ സ്ലോട്ട് നഷ്ടമാകും. 👇 ഇപ്പോൾ തുടരൂ!`;
-    if(lang==='hi') return `⏰ अंतिम रिमाइंडर: ${originalText}\n\n🚨 कल से नए लोग queue में! आज पूरा नहीं किया तो स्लॉट चला जाएगा। 👇 अभी जारी रखें!`;
-    return `⏰ FINAL Reminder: ${originalText}\n\n🚨 New people in queue from tomorrow! If not completed today, you'll lose slot. 👇 Continue now!`;
+    const close = lang==='ml' ? `\n\n🙏 തുടരണമെങ്കിൽ താഴെയുള്ള ബട്ടൺ അമർത്തൂ. വേണ്ടെങ്കിൽ Stop എന്ന് അയക്കാം, പിന്നെ ഓർമ്മപ്പെടുത്തൽ അയക്കില്ല.` : lang==='hi' ? `\n\n🙏 जारी रखना हो तो नीचे बटन दबाएँ। न चाहें तो Stop भेजें, फिर reminder नहीं आएगा।` : `\n\n🙏 Tap the button below to continue. If you do not want this, send Stop and reminders will stop.`;
+    return head+'\n\n'+originalText+close;
   }
   return originalText;
 }
@@ -5190,7 +5199,7 @@ app.post('/webhook', async(req,res)=>{
       try{ if(globalThis.__pending151) delete globalThis.__pending151[String(_uidA)]; }catch(e){}
       try{ if(typeof clearIdleNudges === 'function') clearIdleNudges(_uidA); }catch(e){}
       try{ if(globalThis.__lastButtoned) delete globalThis.__lastButtoned[String(_uidA)]; }catch(e){}
-      try{ if(redisReady && redis) await redis.del('lastBtn:'+String(_uidA)); }catch(e){}
+      try{ if(redisReady && redis) await redis.del('lastBtn:'+String(_uidA)); try{ if(globalThis.__lastList284) delete globalThis.__lastList284[String(_uidA)]; if(redisReady&&redis) await redis.del('lastList284:'+String(_uidA)); }catch(e){} }catch(e){}
       try{ if(redisReady && redis) await redis.set('reset149:'+String(_uidA), String(Date.now())); }catch(e){}
       await setState(_uidA,{lang:'', lastStep:'1988 - Waiting Language', phoneId: _pidA, aiMode:true, aiHistory:[], lead:{}, firedGate:null, stopConfirmPending:false, aDoubtDone:false, aDoubtPendingFee:'', resetAt149: Date.now()});
       const _welcome149 = firstMessage229(_pidA);
@@ -7009,7 +7018,7 @@ if(_parsedEmotion==='frustrated' || _parsedEmotion==='angry'){
         await setState(uid,{lang:clang, lastStep:'V364.243 - Customer App Sent', phoneId: incomingPhoneId, aiMode:true, aiHistory:(state.aiHistory||[]), sheetChoice:'Franchise_Funnel', preIntent:null, lead:{...(state.lead||{}), intent:'business_opportunity', funnel:'APP_SENT', appSentAt:Date.now()}});
         const _appTxt243 = clang==='ml' ? `📱 ആദ്യം ഞങ്ങളുടെ Customer App ഡൗൺലോഡ് ചെയ്ത് അനുഭവിക്കൂ! 🙏\n\nBizmapia-യിൽ 4 സേവനങ്ങൾ:\n🚖 Online Taxi\n🏪 Business Listing\n🛵 Online Delivery\n📅 Online Booking\n\n👇 Download App ക്ലിക്ക് ചെയ്യൂ:` : clang==='hi' ? `📱 पहले हमारा Customer App download करके अनुभव करें! 🙏\n\nBizmapia में 4 सेवाएँ:\n🚖 Online Taxi\n🏪 Business Listing\n🛵 Online Delivery\n📅 Online Booking\n\n👇 Download App क्लिक करें:` : `📱 First, download and experience our Customer App! 🙏\n\n4 services in Bizmapia:\n🚖 Online Taxi\n🏪 Business Listing\n🛵 Online Delivery\n📅 Online Booking\n\n👇 Tap Download App:`;
         try{ await sendWithDelay(singleCta(uid,_appTxt243,{title:'📱 Download App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_appTxt243, incomingPhoneId)); }
-        await sendCompanyAppConfirm273(uid,clang,incomingPhoneId); // V364.273 confirmation buttons
+        scheduleCompanyAppConfirm284(uid,clang,incomingPhoneId); // V364.284 confirm +2min
         try{ scheduleReminder(uid,'app_chain:VIDEO',clang,5*60*1000,incomingPhoneId); }catch(e){ console.log('V364.244 app_chain schedule fail',e.message); }
         // V364.273 single timer: app_chain only for silent user, no idle double
       }
@@ -7641,7 +7650,7 @@ You have seen in first video about our Company and now you are going to see abou
     // ===== V364.282 LAYER3 question detect (button/key/form/voucher already handled above) =====
     try{
       const _q282=String(txt||'').trim();
-      const _isQ282=/(\?|enthanu|entha|ethra|engane|evide|eppol|fee|commission|charge|trust|refund|manassilayilla|veendum parayu|explain|what|how much|how|why|when|where|kya|kitna|kaise|എന്താണ്|എത്ര|എങ്ങനെ|എവിടെ|മനസ്സിലായില്ല|വീണ്ടും പറയൂ|क्या|कितना|कैसे)/i.test(_q282);
+      const _isQ282=/(\?|enthanu|entha|ethra|engane|evide|eppol|fee|\bemi\b|ഇഎംഐ|ഫീസ്|ഫീ|शुल्क|फीस|किस्त|തവണ|installment|നിക്ഷേപം|commission|charge|trust|refund|manassilayilla|veendum parayu|explain|what|how much|how|why|when|where|kya|kitna|kaise|എന്താണ്|എത്ര|എങ്ങനെ|എവിടെ|മനസ്സിലായില്ല|വീണ്ടും പറയൂ|क्या|कितना|कैसे)/i.test(_q282);
       if(!btnId && _q282 && state.lang && _isQ282 && !(state.work243&&state.work243.formStep) && state.flow!=='LEAD' && !/^(hi+|hello+|hey+|kandu)$/i.test(_q282) && !/^[A-Z0-9]{8,}$/.test(_q282)){
         await answerKB282(uid,state,state.lang,incomingPhoneId,_q282); return;
       }
@@ -7946,7 +7955,7 @@ You have seen in first video about our Company and now you are going to see abou
       if(btnId==='APP_DONE273'){
         state.no273={}; state.appConvince273=false; try{ for(const _k273 of [...reminders.keys()]){ if(_k273.startsWith(uid+':') && _k273.includes('app_chain:')){ clearTimeout(reminders.get(_k273)); reminders.delete(_k273); } } if(redisReady && redis) await redis.del(`reminder:${uid}:app_chain:VIDEO`); }catch(e){}
         state.lastStep='V270 - Business Video Sent'; state.phoneId=incomingPhoneId; state.lead={...(state.lead||{}),intent:'business_opportunity',funnel:'VIDEO_SENT'}; await setState(uid,state);
-        const _hope273=lang==='ml'?'😊 നന്നായി! ഇനി Bizmapia-യെ വിശദമായി അറിയൂ 👇':lang==='hi'?'😊 बढ़िया! अब Bizmapia को विस्तार से जानें 👇':'😊 Great! Now know Bizmapia in detail 👇';
+        const _hope273=lang==='ml'?'😊 നന്നായി! ഇനി ഒരു പ്രധാന സ്റ്റെപ്പ്.\n\n🎬 താഴെയുള്ള വീഡിയോ Bizmapia കമ്പനിയെ മനസ്സിലാക്കാനാണ് — കമ്പനി എന്താണ്, 4 സേവനങ്ങൾ എന്തൊക്കെയാണ്, നിങ്ങൾ എങ്ങനെ സമ്പാദിക്കാം എന്ന് വ്യക്തമാകും.\n\nവീഡിയോ കണ്ട ശേഷം മാത്രം അടുത്ത സ്റ്റെപ്പിലേക്ക് പോകാം 👇':lang==='hi'?'😊 बढ़िया! अब एक ज़रूरी स्टेप।\n\n🎬 नीचे का वीडियो Bizmapia कंपनी को समझने के लिए है — कंपनी क्या है, 4 सेवाएँ क्या हैं, और आप कैसे कमा सकते हैं, यह साफ़ हो जाएगा।\n\nवीडियो देखने के बाद ही अगले स्टेप पर जाएंगे 👇':'😊 Great! Now one important step.\n\n🎬 The video below is to understand the Bizmapia company — what the company is, what the 4 services are, and how you can earn.\n\nOnly after watching the video, we will go to the next step 👇'; // V364.284 Fix3
         try{ await sendWithDelay(singleCta(uid,_hope273,{title:'🎥 See Video',url:getCompanyVideoUrl(lang)},incomingPhoneId)); }catch(e){ await sendWithDelay(textMessage(uid,_hope273,incomingPhoneId)); }
         scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3',lang,3*60*1000,incomingPhoneId);
         try{ scheduleIdleNudges(uid,lang,incomingPhoneId,240000); }catch(e){}
@@ -7967,7 +7976,7 @@ You have seen in first video about our Company and now you are going to see abou
       }[btnId]||'';
       if(_help273) await sendWithDelay(textMessage(uid,_help273,incomingPhoneId));
       if(_d273.flow==='work') await sendWorkStep264(uid,state,lang,incomingPhoneId,_d273.kind==='video'?'intro':'app');
-      else { await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},incomingPhoneId)); await sendCompanyAppConfirm273(uid,lang,incomingPhoneId); try{ scheduleIdleNudges(uid,lang,incomingPhoneId,300000); }catch(e){} }
+      else { await sendWithDelay(singleCta(uid,lang==='ml'?'👇 Download App ക്ലിക്ക് ചെയ്യൂ:':lang==='hi'?'👇 Download App क्लिक करें:':'👇 Click Download App:',{title:'📱 Download App',url:PLAY_STORE},incomingPhoneId)); scheduleCompanyAppConfirm284(uid,lang,incomingPhoneId); try{ scheduleIdleNudges(uid,lang,incomingPhoneId,300000); }catch(e){} }
       return;
     }
     if(btnId==='Q1_WORK' || btnId==='WORK_VID_YES264' || btnId==='WORK_VID_NO264' || btnId==='WORK_APP_YES264' || btnId==='WORK_APP_NO264' || btnId==='WORK_VOUCHER264' || btnId==='WORK_DETAILS264' || btnId==='WORK_BIZ' || btnId==='WORK_PART' || btnId==='WORK_SELF' || btnId==='WORK_DATA' || btnId==='WORK_TERMS_YES' || btnId==='WORK_CAB' || btnId==='WORK_BIZDATA' || btnId==='WORK_SUBMIT' || btnId==='WORK_CANCEL' || btnId==='WORK_CONT264'){
@@ -9533,7 +9542,7 @@ app.get('/clear-stuck-reminders', async(req,res)=>{
     return res.json({ok:true, version:'V364.271a', memCleared, redisDeleted, redisError, blocked:[...globalThis.__v364_1_blockedIdle], note:'Only 5 stuck maya_idle_4 keys touched. Checker will now skip them silently. If redisError=max requests, wait for Upstash reset / new DB - memory is already cleared so loop stops.'});
   }catch(e){ return res.status(500).json({ok:false, error:e.message}); }
 });
-app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.282', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
+app.get('/health', async(req,res)=>{ try{ const sheets=await getSheets().catch(()=>null); res.json({ok:true, version:'V364.284', time:getISTTime(), memory: memoryStore.size, reminders: reminders.size, redis: redisReady, sheets: !!sheets, lastSheetError: lastSheetError||null, ai: AI_ENABLED, daily: dailyStats}); }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.get('/reset-user', async(req,res)=>{ try{ const phone=String(req.query.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.send('Usage: /reset-user?phone=919567742507'); const st = memoryStore.get(phone); if(st) { memoryStore.delete(phone); } try{ if(redisReady && redis){ const keys=await redis.keys(`*${phone}*`); if(keys.length) await redis.del(...keys); } }catch(e){} res.send(`✅ Reset done for ${phone}. Now send Hi again from that number - Maya will reply with AI, not Company Video loop.`); }catch(e){ res.send('Error '+e.message); } });
 app.get('/test-weekly-summary', async(req,res)=>{ try{ const m=await sendWeeklySummary(); res.send(`✅ Weekly summary sent.<br><br><pre>${m}</pre>`); }catch(e){ res.send('Error '+e.message); } });
 
