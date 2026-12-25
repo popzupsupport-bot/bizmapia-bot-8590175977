@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-a'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-c'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -213,7 +213,7 @@ try { google = require('googleapis').google; } catch(e) { console.log('googleapi
 const app = express();
 
 // ===== V341 CORS FIX - Allow Team Inbox HTML (file://) to call Render =====
-app.use((req,res,next)=>{ res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS'); res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization'); if(req.method==='OPTIONS') return res.sendStatus(200); next(); });
+app.use((req,res,next)=>{ if(!/^\/(team-inbox|admin)/.test(req.path)) res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS'); res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization'); if(req.method==='OPTIONS') return res.sendStatus(200); next(); });
 // ===== END V341 CORS =====
 app.use(bodyParser.json({ verify: (req,res,buf)=>{ req.rawBody = buf; } }));
 
@@ -644,7 +644,7 @@ async function sendDayEndSummary(){
   const msg = await buildDayEndFromSheet();
   const admins=[...new Set([...DEFAULT_ADMIN_NUMBERS, ...ADMIN_NOTIFY_NUMBERS])];
   for(let a of admins){ try{ await sendWithDelay(textMessage(a, msg, PHONE_NUMBER_ID)); }catch(e){} }
-  if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){ try{ await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({chat_id:TELEGRAM_CHAT_ID,text:msg})}); }catch(e){} }
+  if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){ try{ await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({chat_id:TELEGRAM_CHAT_ID,text:msg})}); }catch(e){} }
   try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','Day-End Summary','Report: '+msg.split('\n').slice(3,9).join(' | ')+' | V364.293o sheet re-count','Day Summary',HELP_ADMIN,'Day-End',''],false); }catch(e){}
   rollDailyIntoWeekly();
   console.log('DAY-END SUMMARY SENT (V364.293o sheet re-count)');
@@ -657,7 +657,7 @@ async function sendDayEndSummary_OLD_DISABLED_V364_165(){
   const msg=`🌙 DAY-END SUMMARY - Bizmapia Maya - ${dailyStats.date}\n\n📊 TODAY (unique numbers, 1 number = 1 chat):\n• New leads chatted: ${dailyStats.newLeads}\n• Talk-to-Team requests: ${dailyStats.talkRequests}\n• Contact numbers given: ${dailyStats.contactGiven}\n• Token Ready (want to pay): ${dailyStats.tokenReady}\n• Payments VERIFIED (100/150/250 only): ${dailyStats.payments} | Total Token Collected: Rs ${dailyStats.paymentTotal}\n• Not Interested: ${dailyStats.notInterested}\n• No Reply / Idle: ${dailyStats.idleNoReply}\n\n💰 PAYMENTS TODAY:\n${dailyStats.paymentsList.length?dailyStats.paymentsList.map(x=>`• +${x.phone} - Rs ${x.amount} - ${x.level} - ${x.time}`).join('\\n'):'• None today'}\n\n📞 TEAM TALK LIST - PREPARE FOR TOMORROW:\n${dailyStats.talkList.length?dailyStats.talkList.map(x=>`• +${x.phone} (${x.name}, ${x.district}) - ${x.intent} / ${x.sentiment} - Token:${x.token}\\n  Needs: ${x.needs}\\n  Nature: ${x.nature}`).join('\\n\\n'):'• None today'}\n\n⚠️ REMEMBER: Call ONLY after token paid. Before token, user should call team in free time on 85901 83646.\n\nCheck Sheet: Master_Leads + Payments for full details.`;
   const admins=[...new Set([...DEFAULT_ADMIN_NUMBERS, ...ADMIN_NOTIFY_NUMBERS])];
   for(let a of admins){ try{ await sendWithDelay(textMessage(a, msg, PHONE_NUMBER_ID)); }catch(e){} }
-  if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){ try{ await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({chat_id:TELEGRAM_CHAT_ID,text:msg})}); }catch(e){} }
+  if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){ try{ await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({chat_id:TELEGRAM_CHAT_ID,text:msg})}); }catch(e){} }
   try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','Day-End Summary',`Leads(unique):${dailyStats.newLeads} Talk(unique):${dailyStats.talkRequests} Pay:${dailyStats.payments} Total:Rs ${dailyStats.paymentTotal} | V364.293o unique-number count`,'Day Summary',HELP_ADMIN,'Day-End',''],false); }catch(e){}
   rollDailyIntoWeekly(); // V364.293o - roll today into weekly once, so weekly = full week
   console.log('DAY-END SUMMARY SENT');
@@ -715,7 +715,7 @@ async function notifyAdminPayment({uid, amount, paymentId, event, lang, state, f
   // 2) Telegram (optional, if you set token)
   if(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID){
     try{
-      await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {method:'POST', headers:{'Content-Type':'application/json','x-admin-key':KEY}, body: JSON.stringify({chat_id: TELEGRAM_CHAT_ID, text: msg})});
+      await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {method:'POST', headers:{'Content-Type':'application/json','x-admin-key':''}, body: JSON.stringify({chat_id: TELEGRAM_CHAT_ID, text: msg})});
       console.log('ADMIN NOTIFY SENT Telegram', paymentId);
     }catch(e){ console.log('ADMIN NOTIFY Telegram fail', e.message); }
   }
@@ -1560,7 +1560,7 @@ async function callMayaAI(lang, userText, history){
   try{
     if(GEMINI_API_KEY){
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
-      const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.6,maxOutputTokens:400}})});
+      const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.6,maxOutputTokens:400}})});
       const j = await r.json();
       const out = j?.candidates?.[0]?.content?.parts?.map(p=>p.text).join('')||'';
       if(out.trim()) return parseMayaAIOutput(out);
@@ -1593,7 +1593,7 @@ async function workAI257(txt,lang,ctx){
   +'If context is a button step: if input means one of the keys, class=KEY with that key (part time, with business, self, data, cab, business data, yes agree terms, submit, cancel; ml/hi/en/Manglish). Question = DOUBT/REQUIREMENT.\n'
   +'For DOUBT/REQUIREMENT/WRONG_FIELD write reply: short, polite, emotion-aware, ONLY in selected language (ml=Malayalam script, hi=Hindi script, en=English), answer the actual doubt from these facts only: Work and Earn Care Centre, help people with vehicle registration, business listing, delivery; Self = no fee own marketing; Data = company gives data, terms apply; registration details are being collected now; team call time 11AM-3PM. Do not invent payment amounts. No internal step names.\nInput: '+String(txt||'').slice(0,400);
   const _call=async()=>{
-    if(GEMINI_API_KEY){ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+AI_MODEL+':generateContent?key='+GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({contents:[{parts:[{text:_p}]}],generationConfig:{temperature:0,maxOutputTokens:300}})}); const j=await r.json(); const o=j?.candidates?.[0]?.content?.parts?.map(p=>p.text).join('')||''; const m=o.match(/\{[\s\S]*\}/); if(m) return JSON.parse(m[0]); }
+    if(GEMINI_API_KEY){ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+AI_MODEL+':generateContent?key='+GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({contents:[{parts:[{text:_p}]}],generationConfig:{temperature:0,maxOutputTokens:300}})}); const j=await r.json(); const o=j?.candidates?.[0]?.content?.parts?.map(p=>p.text).join('')||''; const m=o.match(/\{[\s\S]*\}/); if(m) return JSON.parse(m[0]); }
     if(OPENAI_API_KEY){ const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OPENAI_API_KEY},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:_p}],temperature:0,max_tokens:300})}); const j=await r.json(); const o=j?.choices?.[0]?.message?.content||''; const m=o.match(/\{[\s\S]*\}/); if(m) return JSON.parse(m[0]); }
     return null;
   };
@@ -1609,7 +1609,7 @@ async function v364_238_classifyKeys(userText, lang, lastStep){
   try{
     if(GEMINI_API_KEY){
       const _url = 'https://generativelanguage.googleapis.com/v1beta/models/' + AI_MODEL + ':generateContent?key=' + GEMINI_API_KEY;
-      const _r = await fetch(_url,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({contents:[{parts:[{text:_prompt}]}],generationConfig:{temperature:0,maxOutputTokens:200}})});
+      const _r = await fetch(_url,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({contents:[{parts:[{text:_prompt}]}],generationConfig:{temperature:0,maxOutputTokens:200}})});
       const _j = await _r.json();
       const _out = _j && _j.candidates && _j.candidates[0] && _j.candidates[0].content && _j.candidates[0].content.parts ? _j.candidates[0].content.parts.map(function(p){return p.text;}).join('') : '';
       const _parsed = v364_238_parseJson(_out);
@@ -2743,8 +2743,8 @@ async function claimOnce288(key,ttlSec){ try{ if(!redisReady||!redis){ console.l
 function adminAlertSender288(){ const c=[process.env.PHONE_NUMBER_ID_SERVICE,process.env.PHONE_NUMBER_ID_8590183646,PHONE_NUMBER_ID_WORKHOME,PHONE_NUMBER_ID_MALAPPURAM]; for(const x of c){ if(x&&String(x)!==String(PHONE_NUMBER_ID)) return String(x); } return PHONE_NUMBER_ID_WORKHOME; }
 async function sendAdminAlert288(p){ const sender=adminAlertSender288(); console.log('ADMIN_ALERT288 sender ...'+sender.slice(-4)); const r=await sendWithDelay(textMessage('918590175977',`🚨 Maya Alert V364.293o\nKind: ${p.kind}\nUser: ${p.uid}\n${String(p.detail||'').slice(0,200)}\n${getISTTime()}`,sender)); if(r===false) throw new Error('send failed'); console.log('ADMIN_ALERT288 SENT',p.kind,p.uid); }
 let __mongo293o=null;
-async function mongoDb293o(){ if(__mongo293o) return __mongo293o; const uri=process.env.MONGODB_URI||process.env.MONGO_URL||process.env.MONGODB_URL||''; if(!uri) throw new Error('MONGODB_URI missing'); const {MongoClient}=require('mongodb'); const c=new MongoClient(uri,{serverSelectionTimeoutMS:8000}); await c.connect(); __mongo293o=c.db(); await __mongo293o.collection('webhook_jobs').createIndex({messageId:1},{unique:true}); await __mongo293o.collection('webhook_jobs').createIndex({status:1,nextAttemptAt:1}); await __mongo293o.collection('webhook_jobs').createIndex({uid:1,phoneId:1,createdAt:1}); await __mongo293o.collection('admin_alerts').createIndex({alertId:1},{unique:true}); return __mongo293o; }
-async function queueAdminAlert288(p){ const db=await mongoDb293o(); p.alertId=p.alertId||(Date.now()+'-'+p.kind+'-'+p.uid); await db.collection('admin_alerts').updateOne({alertId:p.alertId},{$setOnInsert:{...p,status:'PENDING',attempts:p.attempts||0,createdAt:new Date(),nextAttemptAt:new Date()}},{upsert:true}); console.log('ADMIN_ALERT293o STORED',p.kind); }
+async function mongoDb293o(){ if(__mongo293o) return __mongo293o; const uri=process.env.MONGODB_URI||process.env.MONGO_URL||process.env.MONGODB_URL||''; if(!uri) throw new Error('MONGODB_URI missing'); const {MongoClient}=require('mongodb'); const c=new MongoClient(uri,{serverSelectionTimeoutMS:8000}); await c.connect(); __mongo293o=c.db(); await __mongo293o.collection('webhook_jobs').createIndex({messageId:1},{unique:true}); await __mongo293o.collection('webhook_jobs').createIndex({status:1,nextAttemptAt:1}); await __mongo293o.collection('webhook_jobs').createIndex({uid:1,phoneId:1,createdAt:1}); await __mongo293o.collection('admin_alerts').createIndex({alertId:1},{unique:true}); await __mongo293o.collection('admin_alerts').createIndex({dedupeKey:1},{unique:true,sparse:true}); await __mongo293o.collection('send_ledger').createIndex({jobMessageId:1,to:1,payloadHash:1},{unique:true}); return __mongo293o; }
+async function queueAdminAlert288(p){ const db=await mongoDb293o(); p.dedupeKey=p.kind+':'+p.uid+':'+Math.floor(Date.now()/3600000); p.alertId=p.dedupeKey; await db.collection('admin_alerts').updateOne({dedupeKey:p.dedupeKey},{$setOnInsert:{...p,status:'PENDING',attempts:p.attempts||0,createdAt:new Date(),nextAttemptAt:new Date()}},{upsert:true}); console.log('ADMIN_ALERT293o STORED',p.kind); }
 async function retryAdminAlerts288(){ try{ const db=await mongoDb293o(); const col=db.collection('admin_alerts'); for(let n=0;n<20;n++){ const p=await col.findOneAndUpdate({$or:[{status:{$in:['PENDING','RETRY']},nextAttemptAt:{$lte:new Date()}},{status:'PROCESSING',leaseUntil:{$lt:new Date()}}]},{$set:{status:'PROCESSING',leaseUntil:new Date(Date.now()+120000)},$inc:{attempts:1}},{sort:{createdAt:1},returnDocument:'after'}); const doc=p&&p.value?p.value:p; if(!doc) break; try{ await sendAdminAlert288(doc); await col.updateOne({alertId:doc.alertId},{$set:{status:'SENT',sentAt:new Date()}}); }catch(e){ const back=[5000,30000,120000,600000,1800000][Math.min(doc.attempts-1,4)]; if(doc.attempts>=8){ await col.updateOne({alertId:doc.alertId},{$set:{status:'DEAD_LETTER'}}); console.error('ADMIN ALERT DEAD LETTER',doc.kind,doc.uid); try{ await sendAdminAlert288({kind:'ALERT_DEAD_LETTER',uid:doc.uid,detail:doc.kind}); }catch(_){} } else await col.updateOne({alertId:doc.alertId},{$set:{status:'RETRY',nextAttemptAt:new Date(Date.now()+back)}}); } } }catch(e){ console.log('ADMIN_ALERT293o retry',e.message); } }
 setInterval(()=>{ retryAdminAlerts288().catch(()=>{}); },5*60*1000);
 async function alertAdmin279(kind, uid, detail, phoneId){
@@ -2756,7 +2756,7 @@ async function alertAdmin279(kind, uid, detail, phoneId){
     console.log('ADMIN ALERT',kind,uid,String(detail||'').slice(0,160));
     if(/payment/i.test(String(detail||''))) return; // app payment silent
     // V364.293o: WhatsApp alert FIRST, separate try/catch - sheet fail/absent must not block it
-    try{ if(await claimOnce288('alert288:'+kind+':'+String(uid||''),3600)){ const _p288={id:Date.now()+'-'+kind,kind,uid:String(uid||''),detail:String(detail||'').slice(0,200),createdAt:Date.now(),attempts:0}; await queueAdminAlert288(_p288); retryAdminAlerts288().catch(()=>{}); } }catch(e){ console.log('ADMIN_ALERT288 wa fail',kind,e.message); }
+    try{ { const _p288={id:Date.now()+'-'+kind,kind,uid:String(uid||''),detail:String(detail||'').slice(0,200),createdAt:Date.now(),attempts:0}; await queueAdminAlert288(_p288); retryAdminAlerts288().catch(()=>{}); } }catch(e){ console.log('ADMIN_ALERT288 wa fail',kind,e.message); }
     try{ const sheets=await getSheets(); if(sheets){ const sheetId=getSheetIdForUid(String(uid||''), phoneId); await sheets.spreadsheets.values.append({spreadsheetId:sheetId,range:`'System_Logs'!A:D`,valueInputOption:'USER_ENTERED',insertDataOption:'INSERT_ROWS',requestBody:{values:[[getISTTime(),String(uid||''),'ADMIN_ALERT_'+kind,String(detail||'').slice(0,200)]]}}); } }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
   }catch(e){ console.log('ADMIN ALERT write fail',kind,uid,e.message); }
 }
@@ -2863,7 +2863,7 @@ async function answerKB282(uid,state,lang,phoneId,txt){
   const _p='Answer ONLY from this knowledge base. Facts tagged [VERIFY] must NOT be stated: if the answer needs a [VERIFY] fact, or fact is not in KB, return hit=false. Max 4-5 short lines, language '+(lang==='ml'?'Malayalam script only, no Manglish':lang==='hi'?'Hindi script only':'English')+', few emoji, no phone number, no income guarantee, no competitor compare. Current step: '+_step+'. Return ONLY JSON {"hit":true/false,"answer":"..."}.\nKB:\n'+KB282+'\nQuestion: '+_q.slice(0,300);
   let _out=null;
   const _call=async()=>{
-    if(GEMINI_API_KEY){ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+AI_MODEL+':generateContent?key='+GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({contents:[{parts:[{text:_p}]}],generationConfig:{temperature:0,maxOutputTokens:300}})}); const j=await r.json(); return j?.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')||null; }
+    if(GEMINI_API_KEY){ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+AI_MODEL+':generateContent?key='+GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({contents:[{parts:[{text:_p}]}],generationConfig:{temperature:0,maxOutputTokens:300}})}); const j=await r.json(); return j?.candidates?.[0]?.content?.parts?.map(x=>x.text).join('')||null; }
     if(OPENAI_API_KEY){ const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+OPENAI_API_KEY},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:_p}],temperature:0,max_tokens:300})}); const j=await r.json(); return j?.choices?.[0]?.message?.content||null; }
     return null;
   };
@@ -3375,7 +3375,9 @@ async function sendWithDelay(msg){
     _tok188 = getWhatsAppTokenForPhoneId(phoneIdToUse);
     if(!_tok188){ console.log(`V364.293o NO TOKEN FOR ${phoneIdToUse}, NOT SENT to ${msg.to}`); return; }
     const url = `https://graph.facebook.com/v20.0/${phoneIdToUse}/messages`;
+    let _ledger293b=null; try{ const _c=__ctx293c.getStore()||{}; const _job=_c.jobMessageId?{messageId:_c.jobMessageId,uid:_c.uid}:null; if(_job&&String(msg.to)===String(_job.uid)){ const _hash=crypto.createHash('sha256').update(JSON.stringify(msg)).digest('hex'); const _db=await mongoDb293o(); const _ex=await _db.collection('send_ledger').findOne({jobMessageId:_job.messageId,to:String(msg.to),payloadHash:_hash,status:'SENT'}); if(_ex){ console.log('293b SEND LEDGER SKIP duplicate',msg.to); return {ledgerSkip:true}; } _ledger293b={db:_db,doc:{jobMessageId:_job.messageId,to:String(msg.to),payloadHash:_hash,status:'SENT',at:new Date()}}; } }catch(e){ console.log('293b ledger check fail',e.message); }
     const res = await httpClient.post(url, msg, {headers:{Authorization:`Bearer ${_tok188}`, 'Content-Type':'application/json'}});
+    if(_ledger293b){ try{ await _ledger293b.db.collection('send_ledger').updateOne({jobMessageId:_ledger293b.doc.jobMessageId,to:_ledger293b.doc.to,payloadHash:_ledger293b.doc.payloadHash},{$setOnInsert:_ledger293b.doc},{upsert:true}); }catch(e){} }
     console.log(`OUT to ${msg.to} via ${phoneIdToUse} - ${msg.type}`, res.data.messages?.[0]?.id||'ok');
     try{ const _st = await getState(msg.to); if(_st){ _st.lastBotMsgAt = Date.now(); _st.lastSendOkAt = Date.now(); await setState(msg.to, _st); } }catch(_){}
     // V345: Every Maya message schedules Are-you-there from its own reading time, in ALL steps. Skip team msgs and skip idle reminders themselves (avoid loop).
@@ -5439,10 +5441,10 @@ async function webhookWorker293o(){ try{ const db=await mongoDb293o(); const col
  for(let slot=0;slot<5;slot++){ (async()=>{ for(;;){ const cand=await col.find({$or:[{status:{$in:['PENDING','RETRY']},nextAttemptAt:{$lte:new Date()}},{status:'PROCESSING',leaseUntil:{$lt:new Date()}}]}).sort({createdAt:1}).limit(20).toArray(); let job=null;
   for(const c of cand){ const earlier=await col.countDocuments({uid:c.uid,phoneId:c.phoneId,createdAt:{$lt:c.createdAt},status:{$nin:['COMPLETED','DEAD_LETTER']}}); if(!earlier){ job=c; break; } }
   if(!job) return;
-  const claimed=await col.findOneAndUpdate({_id:job._id,status:job.status,leaseUntil:job.leaseUntil,nextAttemptAt:job.nextAttemptAt,attempts:job.attempts},{$set:{status:'PROCESSING',leaseUntil:new Date(Date.now()+120000)},$inc:{attempts:1}},{returnDocument:'after'}); const doc=claimed&&claimed.value?claimed.value:claimed; if(!doc) continue;
+  const claimed=await col.findOneAndUpdate({_id:job._id,status:job.status,leaseUntil:job.leaseUntil,nextAttemptAt:job.nextAttemptAt,attempts:job.attempts},{$set:{status:'PROCESSING',leaseUntil:new Date(Date.now()+120000),claimToken:crypto.randomBytes(16).toString('hex')},$inc:{attempts:1}},{returnDocument:'after'}); const doc=claimed&&claimed.value?claimed.value:claimed; if(!doc) continue;
   if(job.status==='PROCESSING') console.log('V364.293o JOB RECOVERED',doc.messageId);
-  try{ await processWebhook293o({body:doc.payload,headers:{},rawBody:null}); await col.updateOne({_id:doc._id},{$set:{status:'COMPLETED',completedAt:new Date()}}); console.log('V364.293o JOB DONE',doc.messageId); }
-  catch(e){ const back=[5000,30000,120000,600000,1800000][Math.min(doc.attempts-1,4)]; if(doc.attempts>=8){ await col.updateOne({_id:doc._id},{$set:{status:'DEAD_LETTER'}}); console.log('V364.293o JOB DEAD',doc.messageId,e.message); alertAdmin279('WEBHOOK_DEAD_LETTER',doc.uid,doc.messageId+' '+e.message,doc.phoneId).catch(()=>{}); } else { await col.updateOne({_id:doc._id},{$set:{status:'RETRY',nextAttemptAt:new Date(Date.now()+back)}}); console.log('V364.293o JOB RETRY',doc.messageId,doc.attempts); } }
+   const _hb=setInterval(()=>{col.updateOne({_id:doc._id,claimToken:doc.claimToken},{$set:{leaseUntil:new Date(Date.now()+120000)}}).catch(()=>{});},30000); try{ await __ctx293c.run({phoneId:String(doc.phoneId||''),jobMessageId:doc.messageId,uid:doc.uid},async()=>{ await processWebhook293o({body:doc.payload,headers:{},rawBody:null}); }); clearInterval(_hb); await col.updateOne({_id:doc._id,claimToken:doc.claimToken},{$set:{status:'COMPLETED',completedAt:new Date()}}); console.log('V364.293o JOB DONE',doc.messageId); }
+  catch(e){ clearInterval(_hb); const back=[5000,30000,120000,600000,1800000][Math.min(doc.attempts-1,4)]; if(doc.attempts>=8){ await col.updateOne({_id:doc._id,claimToken:doc.claimToken},{$set:{status:'DEAD_LETTER'}}); console.log('V364.293o JOB DEAD',doc.messageId,e.message); alertAdmin279('WEBHOOK_DEAD_LETTER',doc.uid,doc.messageId+' '+e.message,doc.phoneId).catch(()=>{}); } else { await col.updateOne({_id:doc._id,claimToken:doc.claimToken},{$set:{status:'RETRY',nextAttemptAt:new Date(Date.now()+back)}}); console.log('V364.293o JOB RETRY',doc.messageId,doc.attempts); } }
  } })().catch(e=>console.log('worker293o',e.message)); }
 }catch(e){ console.log('worker293o mongo',e.message); } }
 setInterval(()=>webhookWorker293o(),5000); setTimeout(()=>webhookWorker293o(),15000);
@@ -5456,7 +5458,7 @@ app.post('/webhook', async(req,res)=>{ try{
  for(const m of msgs){ const _single=JSON.parse(JSON.stringify(req.body)); try{_single.entry[0].changes[0].value.messages=[m];}catch(e){} await col.updateOne({messageId:m.id},{$setOnInsert:{messageId:m.id,uid:m.from||'',phoneId:v?.metadata?.phone_number_id||'',payload:_single,status:'PENDING',attempts:0,createdAt:new Date(),nextAttemptAt:new Date(),leaseUntil:null}},{upsert:true}); console.log('V364.293o JOB STORED',m.id); }
  res.sendStatus(200); webhookWorker293o();
 }catch(e){ console.log('V364.293o PERSIST FAIL no ack',e.message); return res.sendStatus(503); } });
-async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.entry&&req.body.entry[0]&&req.body.entry[0].changes&&req.body.entry[0].changes[0]&&req.body.entry[0].changes[0].value; const _pid293c=_v293c&&_v293c.metadata&&_v293c.metadata.phone_number_id; if(_pid293c) __ctx293c.enterWith({phoneId:String(_pid293c)}); }catch(_){} // 293c incomingPhoneId first
+async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.entry&&req.body.entry[0]&&req.body.entry[0].changes&&req.body.entry[0].changes[0]&&req.body.entry[0].changes[0].value; const _pid293c=_v293c&&_v293c.metadata&&_v293c.metadata.phone_number_id; if(_pid293c){ const _prev=__ctx293c.getStore()||{}; __ctx293c.enterWith({..._prev,phoneId:String(_pid293c)}); } }catch(_){} // 293c incomingPhoneId first
   // ===== V364.293o PART A - 1988 ABSOLUTE TOP, BEFORE dedupe + in-flight wait =====
   // 148 block was after inbox push, so 1988 waited behind the old handler and stale timers fired. Now 1988 never waits.
   try{
@@ -5505,10 +5507,10 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
     globalThis.__v364_20_inFlight = globalThis.__v364_20_inFlight || new Set();
     const _e0 = req.body && req.body.entry && req.body.entry[0]; const _c0 = _e0 && _e0.changes && _e0.changes[0]; const _v0 = _c0 && _c0.value; const _m0 = _v0 && _v0.messages && _v0.messages[0];
     if(_m0 && _m0.id){
-      if(globalThis.__v364_20_seenMsgs.has(_m0.id)){ console.log('V364.293o DUPLICATE webhook ignored', _m0.id); return; }
+      /*293b retry dedupe = webhook_jobs status only*/
       // V364.293o EDIT 5: Redis-backed dedupe (24h). Memory-only dedupe was lost on every restart, so Meta retries after a restart ran twice -> double reply + double chain.
       /* dedup webhook_jobs unique */
-      globalThis.__v364_20_seenMsgs.set(_m0.id, Date.now());
+      
       if(globalThis.__v364_20_seenMsgs.size>2000){ for(const [k,v] of globalThis.__v364_20_seenMsgs){ if(Date.now()-v>3600000) globalThis.__v364_20_seenMsgs.delete(k); } }
     }
     const _uid0 = _m0 && _m0.from;
@@ -7225,7 +7227,7 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
             const aBuf = Buffer.from(await aRes.arrayBuffer());
             const b64 = aBuf.toString('base64');
             // Step 2: Gemini transcribe + understand in one call
-            const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`, {method:'POST', headers:{'Content-Type':'application/json','x-admin-key':KEY}, body: JSON.stringify({contents:[{parts:[{text:`Transcribe this voice note exactly in the SAME script the user spoke - Malayalam in Malayalam script, Hindi in Devanagari script, English in English. Never use Manglish / Roman Malayalam / Roman Hindi. Then tell what the user wants from Bizmapia (Business Opportunity / Taxi / Directory / Delivery / Booking / Just enquiry) AND how the user feels from voice tone + words (excited / interested / confused / worried / frustrated / angry / urgent / happy / neutral) AND urgency (high / medium / low). Reply ONLY as JSON: {"transcript":"...","need":"...","emotion":"...","urgency":"..."}`},{inline_data:{mime_type:'audio/ogg', data:b64}}]}]})});
+            const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`, {method:'POST', headers:{'Content-Type':'application/json','x-admin-key':''}, body: JSON.stringify({contents:[{parts:[{text:`Transcribe this voice note exactly in the SAME script the user spoke - Malayalam in Malayalam script, Hindi in Devanagari script, English in English. Never use Manglish / Roman Malayalam / Roman Hindi. Then tell what the user wants from Bizmapia (Business Opportunity / Taxi / Directory / Delivery / Booking / Just enquiry) AND how the user feels from voice tone + words (excited / interested / confused / worried / frustrated / angry / urgent / happy / neutral) AND urgency (high / medium / low). Reply ONLY as JSON: {"transcript":"...","need":"...","emotion":"...","urgency":"..."}`},{inline_data:{mime_type:'audio/ogg', data:b64}}]}]})});
             const gJson = await gRes.json();
             const gTxt = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
             try{ const parsed = JSON.parse(gTxt.replace(/```json|```/g,'').trim()); transcribed = parsed.transcript || ''; var _parsedNeed = parsed.need || ''; var _parsedEmotion = (parsed.emotion || 'neutral').toLowerCase(); var _parsedUrgency = (parsed.urgency || 'medium').toLowerCase(); }catch(e){ transcribed = gTxt; var _parsedNeed = ''; var _parsedEmotion = 'neutral'; var _parsedUrgency = 'medium'; }
@@ -9755,14 +9757,12 @@ app.post('/razorpay-webhook', async(req,res)=>{
 // (so Team Inbox keeps working until you set the key).
 // V364.293o: /team-inbox/data + reply + pause + template-reminder ARE locked via requireAdminKey. Team Inbox HTML sends ?key= from its own URL.
 const ADMIN_KEY = process.env.ADMIN_KEY || process.env.FIRE_KEY || '';
-function requireAdminKey(req,res,next){ if(!ADMIN_KEY) return res.status(401).send('Unauthorized'); const k=String(req.headers['x-admin-key']||String(req.headers.authorization||'').replace(/^Bearer /i,'')||''); if(k.length===ADMIN_KEY.length&&crypto.timingSafeEqual(Buffer.from(k),Buffer.from(ADMIN_KEY))) return next(); return res.status(401).send('Unauthorized'); }
-// V364.293o P0: strict admin check for DESTRUCTIVE routes - FAIL-CLOSED. If ADMIN_KEY is not set in Render, destructive routes deny.
-function adminKeyStrict(req){
-  if(!ADMIN_KEY) return false;
-  const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
-  return k === ADMIN_KEY;
-}
-// V364.293o P0: same rule as requireAdminKey (fail-open when no key set) for read-only checks inside routes.
+function sessionOk293b(req){ try{ if(!ADMIN_KEY) return false; const c=String(req.headers.cookie||'').match(/inboxSession=([^;]+)/); if(!c) return false; const [exp,sig]=decodeURIComponent(c[1]).split('.'); if(Number(exp)<Date.now()) return false; const expSig=crypto.createHmac('sha256',ADMIN_KEY).update(exp).digest('hex'); return sig.length===expSig.length&&crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(expSig)); }catch(e){ return false; } }
+function adminOk293b(req){ if(sessionOk293b(req)) return true; const k=String(req.headers['x-admin-key']||req.query.key||req.query.admin_key||''); return !!ADMIN_KEY&&k.length===ADMIN_KEY.length&&crypto.timingSafeEqual(Buffer.from(k),Buffer.from(ADMIN_KEY)); }
+function requireAdminKey(req,res,next){ if(adminOk293b(req)) return next(); return res.status(401).send('Unauthorized'); }
+app.post('/team-inbox/login', express.json(), (req,res)=>{ const k=String(req.body.key||''); if(!ADMIN_KEY||k.length!==ADMIN_KEY.length||!crypto.timingSafeEqual(Buffer.from(k),Buffer.from(ADMIN_KEY))) return res.status(401).json({ok:false}); const exp=String(Date.now()+12*3600000); const sig=crypto.createHmac('sha256',ADMIN_KEY).update(exp).digest('hex'); res.setHeader('Set-Cookie','inboxSession='+encodeURIComponent(exp+'.'+sig)+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200'); res.json({ok:true}); });
+app.post('/team-inbox/logout', (req,res)=>{ res.setHeader('Set-Cookie','inboxSession=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'); res.json({ok:true}); });
+function adminKeyStrict(req){ return adminOk293b(req); }
 function adminKeyOk(req){
   if(!ADMIN_KEY) return false;
   const k = req.query.key || req.query.admin_key || req.headers['x-admin-key'] || '';
@@ -10111,7 +10111,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-a'); ck('version288', VERSION287==='V364.293o-a'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-c'); ck('version288', VERSION287==='V364.293o-c'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
@@ -10229,7 +10229,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   const _from = String(req.query.from||'');
   const _to = String(req.query.to||_from||'');
   const _dated = __inboxByDate(globalThis.__teamInboxLog||[], _from, _to);
-  if(req.query.format === 'json'){
+  if(req.query.format === 'json'){ if(!adminOk293b(req)) return res.status(401).json({ok:false,error:'Unauthorized'});
     /* V364.293o inbox JSON open - NO key needed */
     const _bots={}; for(const _r of globalThis.__teamInboxLog){ const _k=String(_r.botPhoneId||'')+'|'+String(_r.botNumber||''); _bots[_k]=(_bots[_k]||0)+1; }
     const bots=Object.entries(_bots).map(([k,c])=>{ const [botPhoneId,botNumber]=k.split('|'); return {botPhoneId, botNumber, count:c}; });
@@ -10304,7 +10304,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
 <script>
 const NUM = "${num}";
 let _chats=[]; let _current=null; let _paused=false;
-let KEY=sessionStorage.getItem('adminKey293o')||''; if(!KEY){KEY=prompt('Admin key')||''; sessionStorage.setItem('adminKey293o',KEY);} function authH(){return {'x-admin-key':KEY};}
+let KEY=''; function authH(){return {};} fetch('/team-inbox-data?limit=1').then(r=>{if(r.status===401){document.body.innerHTML='<form id=lf style="padding:40px;font-family:sans-serif"><h3>Team Inbox Login</h3><input type=password id=lk placeholder="Admin key"> <button>Login</button></form>';document.getElementById('lf').onsubmit=async e=>{e.preventDefault();const r2=await fetch('/team-inbox/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:document.getElementById('lk').value})});if(r2.ok)location.reload();else alert('Wrong key');};}});
 function keyParam(){ return ''; }
 function keyQuery(){ return ''; }
 /* V364.293o: keyWarn never shows - inbox works with NO key now, banner text was wrong ('reply is blocked'). */
@@ -10359,12 +10359,12 @@ function openChat(i,el){
 }
 function sendReply(){
   const txt=document.getElementById('replyInput').value.trim(); if(!txt||!_current) return;
-  fetch('/team-inbox/reply'+keyQuery(),{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',text:txt})})
+  fetch('/team-inbox/reply'+keyQuery(),{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',text:txt})})
   .then(r=>r.json()).then(()=>{document.getElementById('replyInput').value=''; loadByDate();});
 }
 function togglePause(){
   if(!_current) return;
-  fetch('/team-inbox/pause'+keyQuery(),{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':KEY},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',paused:!_paused})})
+  fetch('/team-inbox/pause'+keyQuery(),{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':''},body:JSON.stringify({phone:_current.phone,botPhoneId:_current.botPhoneId||'',botNumber:_current.botNumber||'',paused:!_paused})})
   .then(r=>r.json()).then(d=>{_paused=!!d.paused; document.getElementById('pauseBtn').textContent=_paused?'Resume Maya':'Pause Maya';});
 }
 function loadDay(back){ const d=new Date(); d.setDate(d.getDate()-back); const local=new Date(d.getTime()+5.5*60*60*1000).toISOString().slice(0,10); document.getElementById('fFrom').value=local; document.getElementById('fTo').value=local; loadByDate(); }
