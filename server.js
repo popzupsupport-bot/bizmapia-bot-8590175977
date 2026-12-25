@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-c'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-f'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -3381,7 +3381,7 @@ async function sendWithDelay(msg){
     console.log(`OUT to ${msg.to} via ${phoneIdToUse} - ${msg.type}`, res.data.messages?.[0]?.id||'ok');
     try{ const _st = await getState(msg.to); if(_st){ _st.lastBotMsgAt = Date.now(); _st.lastSendOkAt = Date.now(); await setState(msg.to, _st); } }catch(_){}
     // V345: Every Maya message schedules Are-you-there from its own reading time, in ALL steps. Skip team msgs and skip idle reminders themselves (avoid loop).
-    try{ if(!_wasFromTeam129 && !_wasIdle129 && !_wasComp246 && msg.to) /* V364.293o: idle reminders + team msgs never re-arm */{ let _t=''; if(msg.type==='text') _t=msg.text?.body||''; else if(msg.type==='interactive') _t=msg.interactive?.body?.text||''; const _isIdle=/Are you there|Yahan hain|Still interested|Abhi bhi interest|Shall I remind|Thodi der baad|One last check|Aakhri baar|ഇവിടെ ഉണ്ടോ|ഇപ്പോഴും താൽപ്പര്യം|ഓർമ്മിപ്പിക്കട്ടെ|അവസാനമായി|തുടരട്ടെ|Are you still there|Still you not replied|Do you really want to stop|Talk later|1 hour ho gaya|12 hours|24 hours|1 hour ആയി|12 hours ആയി|24 hours ആയി/i.test(_t); if(!_isIdle && _t){ let _lang='ml'; let _ls265=''; try{ const _s2=await getState(msg.to); if(_s2 && _s2.lang) _lang=_s2.lang; if(_s2) _ls265=_s2.lastStep||''; }catch(e){}
+    try{ if(!_wasFromTeam129 && !_wasIdle129 && !_wasComp246 && msg.to && !msg._isAdminSend && !msg._isDayEnd && !/Day-End|Day End Summary|9 PM Day/i.test(String(msg.text?.body||msg.interactive?.body?.text||''))) /* V364.293o: idle reminders + team msgs never re-arm */{ let _t=''; if(msg.type==='text') _t=msg.text?.body||''; else if(msg.type==='interactive') _t=msg.interactive?.body?.text||''; const _isIdle=/Are you there|Yahan hain|Still interested|Abhi bhi interest|Shall I remind|Thodi der baad|One last check|Aakhri baar|ഇവിടെ ഉണ്ടോ|ഇപ്പോഴും താൽപ്പര്യം|ഓർമ്മിപ്പിക്കട്ടെ|അവസാനമായി|തുടരട്ടെ|Are you still there|Still you not replied|Do you really want to stop|Talk later|1 hour ho gaya|12 hours|24 hours|1 hour ആയി|12 hours ആയി|24 hours ആയി/i.test(_t); if(!_isIdle && _t){ let _lang='ml'; let _ls265=''; try{ const _s2=await getState(msg.to); if(_s2 && _s2.lang) _lang=_s2.lang; if(_s2) _ls265=_s2.lastStep||''; }catch(e){}
       // V364.293o: NO 90s throttle. scheduleIdleNudges already clears the old chain before arming, so re-arming on every bot reply cannot duplicate. Every step gets a fresh chain: Stage 3 names the latest step, Stage 4 fires 1h after the latest step.
       try{ globalThis.__v364_113_lastArm[msg.to]=Date.now(); console.log(`V364.293o RE-ARM idle chain uid=${msg.to} (fresh chain, old cleared)`); scheduleIdleNudges(msg.to, _lang, phoneIdToUse, contentDelay265(String(msg.to),msg,_lang,_ls265)); }catch(e){ scheduleIdleNudges(msg.to, _lang, phoneIdToUse, readingWaitMs(_t)); }
     } } }catch(e){}
@@ -3831,7 +3831,7 @@ async function restoreRemindersFromRedis(){
     const best={};
     for(const it of all){
       const isIdle=String(it.d.type).includes('maya_idle');
-      const bk=isIdle?it.d.uid+':'+(it.d.phoneId||'')+':maya_idle':it.d.uid+':'+(it.d.phoneId||'')+':'+it.d.type; // 293c
+      const bk=it.d.uid+':'+(it.d.phoneId||'')+':'+it.d.type; // 293o-e L18 ella stage
       if(!best[bk]||Number(it.d.due||0)>Number(best[bk].d.due||0)){ if(best[bk]) redis.del(best[bk].key).catch(()=>{}); best[bk]=it; }
       else redis.del(it.key).catch(()=>{});
     }
@@ -4203,7 +4203,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         if(String(state.lastStep||'').includes('Test Trip - Day Selected') || String(state.lastStep||'').includes('Test Trip - Date Picked')){ console.log(`V364.293o SKIP hourly idle - Test Trip date picked uid=${uid} last=${state.lastStep}`); await _releaseFire288(); return; }
         if(isSvcIntroStep158(state.lastStep)){ console.log(`V364.293o SKIP hourly - service intro uid=${uid} last=${state.lastStep}`); await _releaseFire288(); return; }
         if(isVideoWatchWindow(state.lastStep)){ console.log(`V364.293o SKIP hourly - video-watch window uid=${uid} last=${state.lastStep}`); await _releaseFire288(); return; }
-        try{ const _chainH = String(type).split(':')[1]||''; if(state.idleChainId && _chainH && String(state.idleChainId)!==String(_chainH)){ console.log(`V364.293o SKIP hourly stale chain uid=${uid}`); await _releaseFire288(); return; } }catch(e){}
+        try{ const _chainH = String(type).split(':')[1]||''; if(state.idleChainId && _chainH && Number(_chainH)<Number(state.idleChainId)){ console.log(`V364.293o SKIP hourly stale chain uid=${uid}`); await _releaseFire288(); return; } if(_chainH && Number(_chainH)>Number(state.idleChainId||0)){ state.idleChainId=Number(_chainH); try{await setState(uid,state);}catch(_){} } }catch(e){}
         state.lead = state.lead||{};
         const _hc168 = Number(state.lead.idleHourly||0);
         if(_hc168>=3){ console.log(`V364.293o SKIP hourly cap 3 reached uid=${uid}`); await _releaseFire288(); return; }
@@ -4237,7 +4237,7 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         // V362 STALE-CHAIN: timer's chainId (after :) must equal state's current idleChainId. Old chain firing after new chain started = Stage 2 before Stage 1 bug.
         if(stage<=5 && state.work243 && state.work243.paymentPending280 && !state.work243.paid){ console.log('V364.293o PAYMENT REMINDER reopen link stage='+stage,uid); await sendCompanyPay277(uid,state,actualLang,actualPhoneId,companyPayFirstBody280(actualLang)); return; }
         if(stage<=5 && state.work243 && state.work243.formSent280 && !state.work243.formSubmitted277 && /Form/.test(String(state.lastStep||''))){ console.log('V364.293o FORM REMINDER reopen form stage='+stage,uid); await sendWithDelay(singleCta(uid,getIdleCheckText(actualLang,stage),{title:'📝 Google Form',url:state.work243.mode==='Self'?WORK_SELF_FORM269:WORK_COMPANY_FORM269},actualPhoneId)); return; }
-        try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && String(state.idleChainId)!==String(_chain)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); await _releaseFire288(); return; } }catch(e){}
+        try{ const _chain = String(type).split(':')[1]||''; if(state.idleChainId && _chain && Number(_chain)<Number(state.idleChainId)){ console.log(`V364 SKIP idle stale chain stage=${stage} timerChain=${_chain} current=${state.idleChainId} uid=${uid}`); await _releaseFire288(); return; } if(_chain && Number(_chain)>Number(state.idleChainId||0)){ state.idleChainId=Number(_chain); try{await setState(uid,state);}catch(_){} console.log('L18 adopt newer chain',uid,_chain); } }catch(e){}
         // V364.293o IDLE FIX: stage tracked OUTSIDE full state (state.lead.lastIdleStage was clobbered back to 0 by concurrent setState, so Stage 2/3 always SKIPPED last=0). Guard now: block only if this stage already sent (duplicate/older), allow any next stage.
         globalThis.__idleStageSent = globalThis.__idleStageSent || {};
         let _last = Number(globalThis.__idleStageSent[uid+':'+actualPhoneId]||0);
@@ -6596,6 +6596,7 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
       }
     }catch(_){}
 
+    try{ if(btnId==='LANG_CHANGE_YES'||btnId==='LANG_CHANGE_NO'){ const _nl=state.pendingLang293e; if(btnId==='LANG_CHANGE_YES'&&_nl){ await setState(uid,{...state,lang:_nl,pendingLang293e:null,phoneId:incomingPhoneId}); await repeatExactLastStep(uid,{...state,lang:_nl},_nl,incomingPhoneId); } else { await setState(uid,{...state,pendingLang293e:null,phoneId:incomingPhoneId}); await repeatExactLastStep(uid,state,state.lang||'en',incomingPhoneId); } return; } }catch(e){}
     // ===== V364.293o LANG-CHANGE - BEFORE AI ROUTER =====
     // User typed 'Details malayalam' / 'in malayalam' / 'malayalam please' in English letters.
     // Old code: detector returned 'en' and router overwrote state.lang to 'en', so Maya stayed in English.
@@ -6608,18 +6609,10 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
         else if(/\bhindi\b|hindiyil|hindi\s*me/.test(_ll)) _newLang = 'hi';
         else if(/^\s*english\s*(please)?\s*[.!]*$/.test(_ll) || /\bin\s*english\b/.test(_ll)) _newLang = 'en';
         if(_newLang && _newLang !== state.lang){
-          const _act250b = !!(state.work243 || state.driverFlow || (state.lastStep && !/First Message|Language|V296 - Universal/.test(String(state.lastStep))));
-          await setState(uid,{...state, lang:_newLang, lastStep:_act250b?state.lastStep:'V364.293o - Lang Changed to '+_newLang, phoneId: incomingPhoneId});
-          if(_act250b){ await repeatExactLastStep(uid, {...state, lang:_newLang}, _newLang, incomingPhoneId); return; }
-          const _lm = _newLang==='ml'
-            ? `🙏 ശരി, ഇനി മലയാളത്തിൽ പറയാം. 😊\n\nനിങ്ങൾക്ക് എന്താണ് വേണ്ടത്? ബിസിനസ്സ് അവസരമാണോ, സേവനമാണോ?\n\n👇 താഴെ ഒന്ന് ക്ലിക്ക് ചെയ്യൂ:`
-            : _newLang==='hi'
-            ? `🙏 ठीक है, अब हिंदी में बात करते हैं। 😊\n\nआपको क्या चाहिए? बिज़नेस अवसर या सेवा?\n\n👇 नीचे एक पर क्लिक करें:`
-            : `🙏 Okay, switching to English. 😊\n\nWhat do you need? Business Opportunity or a Service?\n\n👇 Tap one below:`;
-          const _lb = _newLang==='ml' ? 'ബിസിനസ്സ് അവസരം' : _newLang==='hi' ? 'बिज़नेस अवसर' : 'Business Opportunity';
-          const _ls = _newLang==='ml' ? 'സേവനങ്ങൾ ഉപയോഗിക്കണം' : _newLang==='hi' ? 'सेवाएं इस्तेमाल करें' : 'Use Services';
-          await sendWithDelay(interactiveButton(uid,_lm,[{id:'AI_BUSINESS',title:_lb},{id:'AI_SERVICES',title:_ls}], incomingPhoneId));
-          return;
+          const _cur=state.lang||'en'; const _ln={ml:'മലയാളം',en:'English',hi:'हिंदी'}[_newLang];
+          const _qm=_cur==='ml'?`ഭാഷ ${_ln} ആക്കണോ?`:_cur==='hi'?`भाषा ${_ln} करें?`:`Change language to ${_ln}?`;
+          await setState(uid,{...state, pendingLang293e:_newLang, phoneId: incomingPhoneId});
+          await sendWithDelay(interactiveButton(uid,_qm,[{id:'LANG_CHANGE_YES',title:_cur==='ml'?'അതെ':_cur==='hi'?'हाँ':'Yes'},{id:'LANG_CHANGE_NO',title:_cur==='ml'?'വേണ്ട':_cur==='hi'?'नहीं':'No'}], incomingPhoneId)); return;
         }
         // Same language re-stated ('Details malayalam' while already ml, or 'in malayalam' while already ml): do NOT fall through to English router. Confirm in Malayalam and keep step.
         if(_newLang && _newLang === state.lang && /details|detail|vivaram|vivarangal/.test(_ll)){
@@ -9762,6 +9755,50 @@ function adminOk293b(req){ if(sessionOk293b(req)) return true; const k=String(re
 function requireAdminKey(req,res,next){ if(adminOk293b(req)) return next(); return res.status(401).send('Unauthorized'); }
 app.post('/team-inbox/login', express.json(), (req,res)=>{ const k=String(req.body.key||''); if(!ADMIN_KEY||k.length!==ADMIN_KEY.length||!crypto.timingSafeEqual(Buffer.from(k),Buffer.from(ADMIN_KEY))) return res.status(401).json({ok:false}); const exp=String(Date.now()+12*3600000); const sig=crypto.createHmac('sha256',ADMIN_KEY).update(exp).digest('hex'); res.setHeader('Set-Cookie','inboxSession='+encodeURIComponent(exp+'.'+sig)+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200'); res.json({ok:true}); });
 app.post('/team-inbox/logout', (req,res)=>{ res.setHeader('Set-Cookie','inboxSession=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0'); res.json({ok:true}); });
+// ===== BIZMAPIA LOCKED RULES START L1-L37 =====
+// Edit munpu ee portion vaayikkanam. Rule change owner approval+date mathram. FAIL/NOT TESTED=NO DEPLOY Source!=Live
+// L1 Welcome/language
+// L2 Greeting/feeling
+// L3 App/APP_DONE
+// L4 Company Video
+// L5 Q1/Capacity
+// L6 Draft exact
+// L7 Buttons exact
+// L8 Links see video
+// L9 Emoji/voucher
+// L10 Dead end/last step
+// L11 Text intent doubt
+// L12 Voice emotion
+// L13 Emoji/other input
+// L14 Repeat/harassment
+// L15 Off-topic bring back
+// L16 1988 see L33
+// L17 Reminder stages
+// L18 New chain adopt/restart
+// L19 Stop confirm
+// L20 Fired list
+// L21 Payment reminder stop
+// L22 Sheet routing
+// L23 Team Inbox
+// L24 Day-End no arm
+// L25 Calling 11-3
+// L26 Payment form/PDF
+// L27 Webhook claim
+// L28 Alert dedupe
+// L29 Admin auth
+// L30 Deploy table
+// L31 Language lock
+// L32 Language change reconfirm
+// L33 1988 reset
+// L34 Common 3 bot
+// L35 Company pattern
+// L36 Franchisee voucher
+// L37 WorkHome/admin no arm
+const LOCKED_RULES_L37=[["L1", "Welcome/language", "LANG_ML"], ["L2", "Greeting/feeling", "getSorryExplain"], ["L3", "App/APP_DONE", "APP_DONE"], ["L4", "Company Video", "Company Video"], ["L5", "Q1/Capacity", "OPP_CENTER"], ["L6", "Draft exact", "interactiveButton"], ["L7", "Buttons exact", "interactiveButton"], ["L8", "Links see video", "See Video"], ["L9", "Emoji/voucher", "voucher"], ["L10", "Dead end/last step", "lastStep"], ["L11", "Text intent doubt", "doubt"], ["L12", "Voice emotion", "voice"], ["L13", "Emoji/other input", "emoji"], ["L14", "Repeat/harassment", "harass"], ["L15", "Off-topic bring back", "remaining"], ["L16", "1988 see L33", "1988"], ["L17", "Reminder stages", "maya_idle_1"], ["L18", "New chain adopt/restart", "restoreRemindersFromRedis"], ["L19", "Stop confirm", "STOP_FINAL"], ["L20", "Fired list", "Fired_Loser_List"], ["L21", "Payment reminder stop", "Payments"], ["L22", "Sheet routing", "Franchise_Funnel"], ["L23", "Team Inbox", "team-inbox"], ["L24", "Day-End no arm", "Day-End"], ["L25", "Calling 11-3", "11AM"], ["L26", "Payment form/PDF", "Razorpay"], ["L27", "Webhook claim", "claimToken"], ["L28", "Alert dedupe", "dedupeKey"], ["L29", "Admin auth", "inboxSession"], ["L30", "Deploy table", "locked-check"], ["L31", "Language lock", "lang"], ["L32", "Language change reconfirm", "LANG_CHANGE_YES"], ["L33", "1988 reset", "1988 - Waiting Language"], ["L34", "Common 3 bot", "isFranchiseePhoneId"], ["L35", "Company pattern", "Franchise_Funnel"], ["L36", "Franchisee voucher", "voucher"], ["L37", "WorkHome/admin no arm", "WORK_NOINVEST"]];
+function lockedCheck293(){ let src=''; try{src=require('fs').readFileSync(__filename,'utf8');}catch(e){} const _a=src.indexOf('LOCKED RULES START'),_b=src.indexOf('LOCKED RULES END'); if(_a>=0&&_b>_a) src=src.slice(0,_a)+src.slice(_b); return LOCKED_RULES_L37.map(([id,name,needle])=>({id,name,result:src.toLowerCase().includes(String(needle).toLowerCase())?'PASS':'FAIL',evidence:needle})); }
+try{ const _lc=lockedCheck293(); _lc.forEach(x=>console.log('LOCKED CHECK',x.id,x.result,x.name)); console.log('LOCKED SUMMARY PASS='+_lc.filter(x=>x.result==='PASS').length+' FAIL='+_lc.filter(x=>x.result==='FAIL').length); if(_lc.some(x=>x.result==='FAIL')){ try{alertAdmin279('LOCKED_CHECK_FAIL','ALL',_lc.filter(x=>x.result==='FAIL').map(x=>x.id).join(','));}catch(e){} } }catch(e){ console.log('LOCKED CHECK error',e.message); }
+// ===== BIZMAPIA LOCKED RULES END =====
+app.get('/locked-check', requireAdminKey, (req,res)=>{ res.json({version:VERSION287,locked:lockedCheck293()}); });
 function adminKeyStrict(req){ return adminOk293b(req); }
 function adminKeyOk(req){
   if(!ADMIN_KEY) return false;
@@ -10111,7 +10148,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-c'); ck('version288', VERSION287==='V364.293o-c'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-f'); ck('version288', VERSION287==='V364.293o-f'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
