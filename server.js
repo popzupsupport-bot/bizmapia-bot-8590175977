@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-m'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-n'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -868,7 +868,7 @@ async function sendCompanyPay277(uid,state,lang,phoneId,body){
   state.lastStep=shortUrl?'Work243 - Company Data Pay269':'Work243 - Company Data Pay Fail269'; await setState(uid,state);
   upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Data Pay Link Sent - Awaiting Payment':'Work - Company Data Pay Link Failed');
   if(!shortUrl){ await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nടീം നിങ്ങളെ സഹായിക്കും, ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nआपका फॉर्म सुरक्षित मिल गया है। टीम आपकी मदद करेगी, कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nYour form is safely received. Our team will help you, please wait 🙏',phoneId)); return false; }
-  await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1,000',url:shortUrl},phoneId)); try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
+  const _sent38=await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1,000',url:shortUrl},phoneId)); if(_sent38===false){ upsertWorkHome253(uid,lang,state.work243,'Work - Company Data Pay Link Failed'); return false; } try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
 }
 
 // V364.293o Part A+B helpers
@@ -975,7 +975,7 @@ async function sendWorkPay286(uid,state,lang,phoneId,mode){
  if(!shortUrl){ await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല. ടീം സഹായിക്കും 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका। टीम मदद करेगी 🙏':'🙏 Sorry, payment link could not be created. Our team will help 🙏',phoneId)); return false; }
  const amtTxt=amt.toLocaleString('en-IN');
  const body=lang==='ml'?`💼 ${mode} Data — Rs.${amtTxt} / 1 month${renewal?'\n🔄 Renewal: അടുത്ത 1 month-ന്':''}\n\nആദ്യം താഴെയുള്ള ബട്ടൺ അമർത്തി പേയ്മെന്റ് ചെയ്യൂ 👇\nപേയ്മെന്റ് ഉറപ്പായാൽ Payment ID വിവരങ്ങളോടെ Google Form ഇവിടെ അയച്ചുതരാം. ഫോമിൽ അതേ വിവരങ്ങൾ നൽകണം.`:lang==='hi'?`💼 ${mode} Data — Rs.${amtTxt} / 1 month${renewal?'\n🔄 Renewal: अगले 1 month के लिए':''}\n\nपहले नीचे वाले बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही Payment ID जानकारी के साथ Google Form यहाँ भेज दूँगी। फॉर्म में वही जानकारी भरनी है।`:`💼 ${mode} Data — Rs.${amtTxt} / 1 month${renewal?'\n🔄 Renewal for next 1 month':''}\n\nFirst pay using the button below 👇\nAfter payment confirmation, Google Form will be sent here with Payment ID details to fill in the form.`;
- await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.'+amtTxt,url:shortUrl},phoneId));
+ const _sent38=await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.'+amtTxt,url:shortUrl},phoneId)); if(_sent38===false){ upsertWorkHome253(uid,lang,state.work243,'Work - '+mode+' Data Pay Link Failed'); return false; }
  try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
 }
 
@@ -3431,12 +3431,13 @@ async function sendWithDelay(msg){
         console.log('SEND FAIL RETRY OK to ' + msg.to);
         return {retry:true};
       }
-    }catch(e2){ alertAdmin279('SEND_FAIL',msg.to,e2.message||e2,phoneIdToUse); console.log('SEND FAIL FINAL to ' + (msg.to||'unknown') + ' : ' + (e2.message||e2)); try{ const _sf = await getState(msg.to); if(_sf){ _sf.lastSendFailAt = Date.now(); _sf.lastSendFailCode = String(e2?.response?.data?.error?.code || e2?.code || e2.message || 'SEND_FAIL_FINAL'); await setState(msg.to, _sf); } }catch(_){} }
-    if(err?.code===130429 || JSON.stringify(err).includes('too many messages')){
+    }catch(e2){ const _pay38=msg.interactive?.action?.parameters; if(_pay38&&_pay38.url&&/pay/i.test(String(_pay38.display_text||''))) alertAdmin279('PAY_LINK_MISSING',msg.to,'L38 pay CTA+fallback fail '+( _pay38.display_text||'')+' '+(_pay38.url||'no-url')+' '+(e2.message||e2),phoneIdToUse); alertAdmin279('SEND_FAIL',msg.to,e2.message||e2,phoneIdToUse); console.log('SEND FAIL FINAL to ' + (msg.to||'unknown') + ' : ' + (e2.message||e2)); try{ const _sf = await getState(msg.to); if(_sf){ _sf.lastSendFailAt = Date.now(); _sf.lastSendFailCode = String(e2?.response?.data?.error?.code || e2?.code || e2.message || 'SEND_FAIL_FINAL'); await setState(msg.to, _sf); } }catch(_){} }
+    if(err?.code===130429 || String(JSON.stringify(err)||'').includes('too many messages')){ // L38 err undefined crash venda
       blockUntil = Date.now()+62*60*1000;
       console.log(`130429 DETECTED BLOCKING 65 MIN - V364: alert both team numbers via Sheet + log`);
       try{ await saveToSheet('System_Logs',[getISTTime(),'ALL','all','130429 Alert','Too many messages - blocking 65 min - alert both team numbers','Alert',HELP_ADMIN,'Alert',''],false); }catch(e){}
     }
+    return false; // L38 final fail
   }
 }
 
@@ -9825,8 +9826,8 @@ app.post('/team-inbox/logout', (req,res)=>{ res.setHeader('Set-Cookie','inboxSes
 // L35 Company pattern
 // L36 Franchisee voucher
 // L37 WorkHome/admin no arm
-const LOCKED_RULES_L37=[["L1", "Welcome/language", "LANG_ML"], ["L2", "Greeting/feeling", "getSorryExplain"], ["L3", "App/APP_DONE", "APP_DONE"], ["L4", "Company Video", "Company Video"], ["L5", "Q1/Capacity", "OPP_CENTER"], ["L6", "Draft exact", "interactiveButton"], ["L7", "Buttons exact", "interactiveButton"], ["L8", "Links see video", "See Video"], ["L9", "Emoji/voucher", "voucher"], ["L10", "Dead end/last step", "lastStep"], ["L11", "Text intent doubt", "doubt"], ["L12", "Voice emotion", "voice"], ["L13", "Emoji/other input", "emoji"], ["L14", "Repeat/harassment", "harass"], ["L15", "Off-topic bring back", "remaining"], ["L16", "1988 see L33", "1988"], ["L17", "Reminder stages", "maya_idle_1"], ["L18", "New chain adopt/restart", "restoreRemindersFromRedis"], ["L19", "Stop confirm", "STOP_FINAL"], ["L20", "Fired list", "Fired_Loser_List"], ["L21", "Payment reminder stop", "Payments"], ["L22", "Sheet routing", "Franchise_Funnel"], ["L23", "Team Inbox", "team-inbox"], ["L24", "Day-End no arm", "Day-End"], ["L25", "Calling 11-3", "11AM"], ["L26", "Payment form/PDF", "Razorpay"], ["L27", "Webhook claim", "claimToken"], ["L28", "Alert dedupe", "dedupeKey"], ["L29", "Admin auth", "inboxSession"], ["L30", "Deploy table", "locked-check"], ["L31", "Language lock", "lang"], ["L32", "Language change reconfirm", "LANG_CHANGE_YES"], ["L33", "1988 reset", "1988 - Waiting Language"], ["L34", "Common 3 bot", "isFranchiseePhoneId"], ["L35", "Company pattern", "Franchise_Funnel"], ["L36", "Franchisee voucher", "voucher"], ["L37", "WorkHome/admin no arm", "WORK_NOINVEST"]];
-function lockedCheck293(){ let src=''; try{src=require('fs').readFileSync(__filename,'utf8');}catch(e){} const _a=src.indexOf('LOCKED RULES START'),_b=src.indexOf('LOCKED RULES END'); if(_a>=0&&_b>_a) src=src.slice(0,_a)+src.slice(_b); return LOCKED_RULES_L37.map(([id,name,needle])=>({id,name,result:src.toLowerCase().includes(String(needle).toLowerCase())?'PASS':'FAIL',evidence:needle})); }
+const LOCKED_RULES_L38=[["L1", "Welcome/language", "LANG_ML"], ["L2", "Greeting/feeling", "getSorryExplain"], ["L3", "App/APP_DONE", "APP_DONE"], ["L4", "Company Video", "Company Video"], ["L5", "Q1/Capacity", "OPP_CENTER"], ["L6", "Draft exact", "interactiveButton"], ["L7", "Buttons exact", "interactiveButton"], ["L8", "Links see video", "See Video"], ["L9", "Emoji/voucher", "voucher"], ["L10", "Dead end/last step", "lastStep"], ["L11", "Text intent doubt", "doubt"], ["L12", "Voice emotion", "voice"], ["L13", "Emoji/other input", "emoji"], ["L14", "Repeat/harassment", "harass"], ["L15", "Off-topic bring back", "remaining"], ["L16", "1988 see L33", "1988"], ["L17", "Reminder stages", "maya_idle_1"], ["L18", "New chain adopt/restart", "restoreRemindersFromRedis"], ["L19", "Stop confirm", "STOP_FINAL"], ["L20", "Fired list", "Fired_Loser_List"], ["L21", "Payment reminder stop", "Payments"], ["L22", "Sheet routing", "Franchise_Funnel"], ["L23", "Team Inbox", "team-inbox"], ["L24", "Day-End no arm", "Day-End"], ["L25", "Calling 11-3", "11AM"], ["L26", "Payment form/PDF", "Razorpay"], ["L27", "Webhook claim", "claimToken"], ["L28", "Alert dedupe", "dedupeKey"], ["L29", "Admin auth", "inboxSession"], ["L30", "Deploy table", "locked-check"], ["L31", "Language lock", "lang"], ["L32", "Language change reconfirm", "LANG_CHANGE_YES"], ["L33", "1988 reset", "1988 - Waiting Language"], ["L34", "Common 3 bot", "isFranchiseePhoneId"], ["L35", "Company pattern", "Franchise_Funnel"], ["L36", "Franchisee voucher", "voucher"], ["L37", "WorkHome/admin no arm", "WORK_NOINVEST"], ["L38", "All payment fallback", "PAY_LINK_MISSING"]];
+function lockedCheck293(){ let src=''; try{src=require('fs').readFileSync(__filename,'utf8');}catch(e){} const _a=src.indexOf('LOCKED RULES START'),_b=src.indexOf('LOCKED RULES END'); if(_a>=0&&_b>_a) src=src.slice(0,_a)+src.slice(_b); return LOCKED_RULES_L38.map(([id,name,needle])=>({id,name,result:src.toLowerCase().includes(String(needle).toLowerCase())?'PASS':'FAIL',evidence:needle})); }
 try{ const _lc=lockedCheck293(); _lc.forEach(x=>console.log('LOCKED CHECK',x.id,x.result,x.name)); console.log('LOCKED SUMMARY PASS='+_lc.filter(x=>x.result==='PASS').length+' FAIL='+_lc.filter(x=>x.result==='FAIL').length); if(_lc.some(x=>x.result==='FAIL')){ try{alertAdmin279('LOCKED_CHECK_FAIL','ALL',_lc.filter(x=>x.result==='FAIL').map(x=>x.id).join(','));}catch(e){} } }catch(e){ console.log('LOCKED CHECK error',e.message); }
 // ===== BIZMAPIA LOCKED RULES END =====
 app.get('/locked-check', requireAdminKey, (req,res)=>{ res.json({version:VERSION287,locked:lockedCheck293()}); });
@@ -10179,7 +10180,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-m'); ck('version288', VERSION287==='V364.293o-m'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-n'); ck('version288', VERSION287==='V364.293o-n'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
