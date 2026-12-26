@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-k'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-m'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -3639,7 +3639,7 @@ async function repeatLastStep(uid, state, lang, phoneId){
   const L = T[lang]||T.en;
   const last = state.lastStep||'';
   const sub = state.sub||'';
-  console.log(`REPEAT LAST STEP for ${uid} via ${phoneId} - last:${last} sub:${sub} lang:${lang}`);
+  console.log(`REPEAT LAST STEP for ${uid} via ${phoneId} - last:${last} sub:${sub} lang:${lang}`); if(!last||!state.lang){ return await sendWithDelay(interactiveButton(uid, firstMessage229(phoneId), [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], phoneId)); } // 293o-l empty lastStep = Welcome/Language, never generic
   const level = state.reminderLevel || 1;
   if(/Customer App Sent/.test(last)) return await sendCompanyAppConfirm273(uid,lang,phoneId); // V364.293o reminder = app confirm buttons
   // V364.293o: Work flow repeat - exact current Work step only, never generic menu.
@@ -5947,7 +5947,7 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
     }
 
     try{ if(btnId==='CONTINUE_LAST'){ console.log('INPUT_CLASS',uid,'button','STEP_ANSWER',1,'calm',state.lastStep,'action=bringback'); await repeatExactLastStep(uid,state,state.lang||'en',incomingPhoneId); return; }
-     if(!btnId&&txt&&String(txt).trim()&&String(txt).trim()!=='1988'&&!/^(stop|നിർത്തൂ|बंद)$/i.test(String(txt).trim())&&!state.work243?.formStep&&!/Name|Mobile|District|Area|Lead|Final|OTP/i.test(String(state.lastStep||''))){
+     if(!btnId&&txt&&String(txt).trim()&&String(txt).trim()!=='1988'&&!/^(stop|നിർത്തൂ|बंद)$/i.test(String(txt).trim())&&state.lang&&state.lastStep&&!state.work243?.formStep&&!/Name|Mobile|District|Area|Lead|Final|OTP/i.test(String(state.lastStep||''))){
       const _id293=await identifyInput293(uid,msg,state,txt,btnId); const _lg293=state.lang||'en';
       if(['DOUBT','PRICE','TRUST','OFFTOPIC'].includes(_id293.intent)){
         let _ans293=_id293.answer; if(_id293.intent==='PRICE'&&/Taxi|Ride|Service|Delivery|Booking|Directory/i.test(String(state.lastStep||'')))_ans293=_lg293==='ml'?'🚕 യാത്രാ നിരക്ക് ദൂരം അനുസരിച്ചാണ്. സ്ഥലം പറഞ്ഞാൽ കൃത്യമായി പറയാം.':_lg293==='hi'?'🚕 किराया दूरी पर निर्भर है। जगह बताएँ तो सही बता सकूँगी।':'🚕 Fare depends on distance. Tell the place and I will confirm.';
@@ -10179,7 +10179,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-k'); ck('version288', VERSION287==='V364.293o-k'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-m'); ck('version288', VERSION287==='V364.293o-m'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
@@ -10265,7 +10265,7 @@ try{ scheduleDayEndSummary(); }catch(e){}
 app.get('/team-inbox-data', requireAdminKey, async(req,res)=>{ try{
   const from = String(req.query.from||''); const to = String(req.query.to||from||'');
   const filter = String(req.query.number||req.query.botPhoneId||'');
-  const limit = Math.min(parseInt(req.query.limit||200)||200, 500);
+  const limit = Math.min(parseInt(req.query.limit||5000)||5000, 5000);
   let dated = __inboxByDate(globalThis.__teamInboxLog||[], from, to);
   let archiveUsed=false, oldestAvailable=(globalThis.__teamInboxLog&&globalThis.__teamInboxLog[0]&&String(globalThis.__teamInboxLog[0].time).slice(0,10))||null;
   try{ const _col259=await archiveCol259(); if(_col259){
@@ -10288,7 +10288,7 @@ app.get('/team-inbox-data', requireAdminKey, async(req,res)=>{ try{
   else if(sort==='most') chats.sort((a,b)=> (b.count||0)-(a.count||0));
   else if(sort==='name') chats.sort((a,b)=> String(a.phone||'').localeCompare(String(b.phone||'')));
   else chats.sort((a,b)=> String((b.last&&b.last.time)||'').localeCompare(String((a.last&&a.last.time)||''))); // newest
-  res.json({ok:true, live:true, version:VERSION287, time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, archiveUsed, oldestAvailable, chats: chats.slice(0, limit)});
+  console.log('INBOX_DATA total='+dated.length+' returned='+Math.min(chats.length,limit)+' phoneId='+(filter||'ALL')+' dateFrom='+(from||'ALL')+' dateTo='+(to||'ALL')); res.set('Cache-Control','no-store'); res.json({ok:true, live:true, version:VERSION287, time:getISTTime(), from: from||null, to: to||null, filter: filter||null, total: dated.length, totalChats: chats.length, archiveUsed, oldestAvailable, chats: chats.slice(0, limit)});
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 // V364.293o - /team-inbox = full HTML inbox, no separate .htm needed. ?format=json keeps the old JSON API.
 // V364.293o - /team-inbox = WhatsApp Business theme + sorting. ?format=json keeps the old JSON API.
@@ -10348,7 +10348,7 @@ app.get('/team-inbox', async(req,res)=>{ try{
   <div id="dateBar">
     <input type="date" id="fFrom"><input type="date" id="fTo">
     <button onclick="loadByDate()">Load</button>
-    <button onclick="loadDay(0)">Today</button>
+    <button onclick="loadAll()">All</button><button onclick="loadDay(0)">Today</button>
     <button onclick="loadDay(1)">Yesterday</button>
     <select id="sortSel" onchange="loadByDate()">
       <option value="newest">Newest first</option>
@@ -10381,11 +10381,10 @@ function loadByDate(){
   const from=document.getElementById('fFrom').value;
   const to=document.getElementById('fTo').value||from;
   const sort=document.getElementById('sortSel').value;
-  if(!from) return;
-  fetch('/team-inbox-data?from='+from+'&to='+to+'&limit=500&number='+encodeURIComponent(NUM)+'&sort='+encodeURIComponent(sort)+keyParam(),{headers:authH()})
+  fetch('/team-inbox-data?'+(from?('from='+from+'&to='+to+'&'):'')+'limit=5000&number='+encodeURIComponent(NUM)+'&sort='+encodeURIComponent(sort)+keyParam(),{headers:authH()})
   .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(d=>{
     _chats=d.chats||[];
-    document.getElementById('fCount').textContent='Showing '+d.total+' chats for '+d.from+' to '+d.to;
+    document.getElementById('fCount').textContent='Showing '+(d.chats||[]).length+' chats, '+d.total+' messages'+(d.from?(' for '+d.from+' to '+d.to):' - all dates');
     renderList();
   }).catch(e=>{ document.getElementById('list').innerHTML='<div style="padding:16px;color:#b00">Could not load chats: '+esc(String(e.message||e))+'</div>'; });
 }
@@ -10436,7 +10435,8 @@ function togglePause(){
   .then(r=>r.json()).then(d=>{_paused=!!d.paused; document.getElementById('pauseBtn').textContent=_paused?'Resume Maya':'Pause Maya';});
 }
 function loadDay(back){ const d=new Date(); d.setDate(d.getDate()-back); const local=new Date(d.getTime()+5.5*60*60*1000).toISOString().slice(0,10); document.getElementById('fFrom').value=local; document.getElementById('fTo').value=local; loadByDate(); }
-loadDay(0);
+function loadAll(){document.getElementById('fFrom').value='';document.getElementById('fTo').value='';loadByDate();}
+loadAll();
 </script></body></html>`);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), requireAdminKey, async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
