@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-n'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-p'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -868,7 +868,7 @@ async function sendCompanyPay277(uid,state,lang,phoneId,body){
   state.lastStep=shortUrl?'Work243 - Company Data Pay269':'Work243 - Company Data Pay Fail269'; await setState(uid,state);
   upsertWorkHome253(uid,lang,state.work243,shortUrl?'Work - Company Data Pay Link Sent - Awaiting Payment':'Work - Company Data Pay Link Failed');
   if(!shortUrl){ await sendWithDelay(textMessage(uid,lang==='ml'?'🙏 ക്ഷമിക്കണം, പേയ്മെന്റ് ലിങ്ക് ഉണ്ടാക്കാൻ ഇപ്പോൾ കഴിഞ്ഞില്ല.\n\nടീം നിങ്ങളെ സഹായിക്കും, ദയവായി കാത്തിരിക്കൂ 🙏':lang==='hi'?'🙏 क्षमा करें, पेमेंट लिंक अभी नहीं बन सका।\n\nआपका फॉर्म सुरक्षित मिल गया है। टीम आपकी मदद करेगी, कृपया प्रतीक्षा करें 🙏':'🙏 Sorry, the payment link could not be created right now.\n\nYour form is safely received. Our team will help you, please wait 🙏',phoneId)); return false; }
-  const _sent38=await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1,000',url:shortUrl},phoneId)); if(_sent38===false){ upsertWorkHome253(uid,lang,state.work243,'Work - Company Data Pay Link Failed'); return false; } try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
+  const _sent38=await sendWithDelay(singleCta(uid,body,{title:'💳 Pay Rs.1,000',url:shortUrl},phoneId)); if(_sent38===false){ upsertWorkHome253(uid,lang,state.work243,'Work - Self Data Pay Link Failed'); return false; } try{scheduleIdleNudges(uid,lang,phoneId,240000);}catch(e){} return true;
 }
 
 // V364.293o Part A+B helpers
@@ -10180,7 +10180,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-n'); ck('version288', VERSION287==='V364.293o-n'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-p'); ck('version288', VERSION287==='V364.293o-p'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
@@ -10437,7 +10437,7 @@ function togglePause(){
 }
 function loadDay(back){ const d=new Date(); d.setDate(d.getDate()-back); const local=new Date(d.getTime()+5.5*60*60*1000).toISOString().slice(0,10); document.getElementById('fFrom').value=local; document.getElementById('fTo').value=local; loadByDate(); }
 function loadAll(){document.getElementById('fFrom').value='';document.getElementById('fTo').value='';loadByDate();}
-loadAll();
+loadDay(0); // 293o-p default today
 </script></body></html>`);
 }catch(e){ res.status(500).json({ok:false, error:e.message}); } });
 app.post('/team-inbox/pause', express.json(), requireAdminKey, async(req,res)=>{ try{ const phone=String(req.body.phone||'').replace(/[^0-9]/g,''); if(!phone) return res.json({ok:false,error:'phone required'}); if(req.body.paused===false){ globalThis.__teamPaused.delete(phone); try{ if(redisReady&&redis) redis.srem('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } else { globalThis.__teamPaused.add(phone); try{ if(redisReady&&redis) redis.sadd('team_inbox_paused', phone).catch(()=>{}); }catch(e){} } teamInboxPush(phone,'system', req.body.paused===false?'Maya RESUMED':'Maya PAUSED - Team took over','V340', resolveBotPhoneId162(req.body.botPhoneId||req.body.number||'', phone)); res.json({ok:true, phone, paused: globalThis.__teamPaused.has(phone)}); }catch(e){ res.status(500).json({ok:false,error:e.message}); } });
