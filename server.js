@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-f'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-k'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -2443,6 +2443,21 @@ async function sendPayNowStep(uid,lang,fee,sub,phoneId,body,schedule5=true){
   }catch(e){ console.log('sendPayNowStep fail',e.message); }
 }
 // V247 STEP 5 ONLY: exact body + ONLY [Pay now] CTA button. User did NOT instruct Call fix here, so NO Call / NO Verify button on this Step 5 message. No extra link/fee line appended - body is exact.
+
+function keywordClass293(t){const low=String(t||'').toLowerCase();let intent='UNKNOWN',confidence=.35;
+ if(/price|fee|rate|cost|emi|തുക|ഫീസ്|कीमत|शुल्क/.test(low))intent='PRICE',confidence=.9;
+ else if(/trust|fraud|scam|വിശ്വാസ|തട്ടിപ്പ|धोखा/.test(low))intent='TRUST',confidence=.9;
+ else if(/\?|doubt|സംശയം|संदेह|how|enth|engane|manassila/.test(low))intent='DOUBT',confidence=.75;
+ else if(/^[^a-z0-9\u0d00-\u0d7f\u0900-\u097f]+$/i.test(String(t||'').trim())&&String(t||'').trim())intent='OFFTOPIC',confidence=.8;
+ return {intent,confidence,emotion:/😡|angry|ദേഷ്യം/.test(low)?'angry':/😊|😀/.test(low)?'happy':'calm',answer:''};}
+async function identifyInput293(uid,msg,state,txt,btnId){const t=String(txt||'');const type=btnId?'button':(msg&&/audio|voice|ptt/.test(msg.type||'')?'voice':msg&&msg.type==='image'?'image':'text');
+ let r=keywordClass293(t);
+ if(!btnId&&t.trim()&&typeof GEMINI_API_KEY!=='undefined'&&GEMINI_API_KEY){for(let a=0;a<2;a++){try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),8000);
+  const _pr='Classify WhatsApp input, return ONLY JSON with intent,confidence,emotion,answer. Intents STEP_ANSWER DOUBT PRICE TRUST SERVICE BUSINESS WORK JOB STOP LANG_CHANGE OFFTOPIC HARASS UNKNOWN. lastStep='+(state.lastStep||'')+' lockedLang='+(state.lang||'en')+' input='+t.slice(0,400)+' Answer short in locked language only for DOUBT PRICE TRUST OFFTOPIC. Facts Business Centre Rs.1 Lakh Municipal Rs.4-5 Lakh District Rs.10-15 Lakh. No phone number.';
+  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl.signal,body:JSON.stringify({contents:[{parts:[{text:_pr}]}]})});
+  const j=await res.json();const g=j?.candidates?.[0]?.content?.parts?.[0]?.text||'';const p=JSON.parse(g.replace(/```json|```/g,'').trim());if(p.intent){r={intent:p.intent,confidence:Number(p.confidence||.6),emotion:p.emotion||'calm',answer:String(p.answer||'')};break;}}catch(e){console.log('INPUT_AI_FAIL',uid,e.message);}}}
+ return {type,transcript:t,...r,key:btnId||r.intent,lang:state.lang||'en'};}
+
 async function sendStep5Exact(uid,lang,fee,sub,phoneId,body){
   try{
     const link=getRazorpayLinkForSub(sub);
@@ -2882,15 +2897,15 @@ async function answerKB282(uid,state,lang,phoneId,txt){
 async function escalate281(uid,state,lang,phoneId,reason,question,sendMsg){
   try{
     const _q=String(question||'').slice(0,300), _step=String(state.lastStep||'');
-    const _dedup = state.lastEscalation281 && state.escalationStep281===_step && (Date.now()-Number(state.lastEscalation281)<6*3600000);
+    const _dedup = state.lastEscalation281 && state.escalationStep281===_step && (Date.now()-Number(state.lastEscalation281)<24*3600000);
     state.escalatedAt281=Date.now(); state.lastEscalation281=state.escalatedAt281; state.escalationReason281=reason; state.escalationStep281=_step; state.escalationQuestion281=_q; state.needsTeam281=true;
     await setState(uid,state); // lastStep/form/payment untouched
     console.log('V364.293o ESCALATE',uid,'reason='+reason,'step='+_step,'phoneId='+phoneId, _dedup?'dedup-sheet-only':'');
     const _note='NEEDS TEAM: '+_q+' | Step: '+_step+' | '+getISTTime();
-    try{ if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243||{},'NEEDS TEAM - Unanswered');
+    try{ if(_dedup){console.log('NEEDS_TEAM_DEDUP',uid,_step);} else if(isWorkHomePhoneId(phoneId)) upsertWorkHome253(uid,lang,state.work243||{},'NEEDS TEAM - Unanswered');
       else await saveToSheet(v222_inferSheet(state)||'Franchise_Funnel' /* V364.293o upsert, never System_Logs append */,[getISTTime(),uid,lang,'NEEDS TEAM - Unanswered '+phoneId,_note,'NEEDS TEAM - Unanswered','',_step,''],true);
     }catch(e){ console.log('V364.293o sheet fail',uid,e.message); }
-    try{ await alertAdmin279('NEEDS_TEAM',uid,reason+' '+_note,phoneId); }catch(e){}
+    try{ if(!_dedup) await alertAdmin279('NEEDS_TEAM',uid,reason+' '+_note,phoneId); }catch(e){}
     try{ teamInboxPush(uid,'maya','NEEDS TEAM: '+_q,_step,phoneId); }catch(e){}
     if(_dedup || sendMsg===false) return false;
     const _m=lang==='ml'?'🙏 ക്ഷമിക്കണം, താങ്കളുടെ ചോദ്യം എനിക്ക് വ്യക്തമായില്ല.\n\nഞാൻ ഇത് ഞങ്ങളുടെ ടീമിനെ അറിയിച്ചിട്ടുണ്ട്. ടീം ഇത് പരിശോധിക്കും. ആവശ്യമെങ്കിൽ രാവിലെ 11 മുതൽ ഉച്ചയ്ക്ക് 3 വരെ വിളിക്കാം 😊\n\nതാങ്കൾ ഇവിടെ തന്നെ തുടരാം, താങ്കളുടെ വിവരങ്ങൾ നഷ്ടപ്പെടില്ല.':lang==='hi'?'🙏 क्षमा करें, आपका प्रश्न मुझे स्पष्ट नहीं हुआ।\n\nमैंने हमारी टीम को बता दिया है। टीम इसकी जाँच करेगी। ज़रूरत हो तो सुबह 11 से दोपहर 3 बजे तक कॉल कर सकते हैं 😊\n\nआप यहीं जारी रख सकते हैं, आपकी जानकारी नहीं खोएगी।':'🙏 Sorry, I could not understand your question clearly.\n\nI have informed our team. The team will check this. If needed, you can call between 11 AM and 3 PM 😊\n\nYou can continue here, your details will not be lost.';
@@ -4181,8 +4196,8 @@ const processedPaymentIds = new Set(); // prevent duplicate intimation if Razorp
         if(!(state.lang && String(state.lastStep||'').includes('Customer App Sent') && (state.lead||{}).funnel==='APP_SENT' && Number((state.lead||{}).appSentAt||state.appSentAt||0)>0 && Date.now()-Number((state.lead||{}).appSentAt||state.appSentAt||0)>=5*60*1000 && !state.finalDone && !state.noReminder && state.firedGate!=='STOPPED' && !/Submitted|Cancelled/.test(String(state.lastStep||'')))){ console.log('V364.293o app_chain:VIDEO BLOCKED guard uid='+uid+' last='+state.lastStep); await _releaseFire288(); return; }
         state.lastStep='V270 - Business Video Sent'; state.phoneId=actualPhoneId; state.lead={...(state.lead||{}), intent:'business_opportunity', funnel:'VIDEO_SENT'}; await setState(uid,state);
         const _hope244=actualLang==='ml' ? `😊 App ഡൗൺലോഡ് ചെയ്ത് അനുഭവിച്ചിട്ടുണ്ടാകുമെന്ന് കരുതുന്നു.\n\nഇനി Bizmapia-യെ വിശദമായി അറിയൂ 👇` : actualLang==='hi' ? `😊 उम्मीद है आपने App download करके अनुभव किया होगा।\n\nअब Bizmapia को विस्तार से जानें 👇` : `😊 Hope you downloaded and experienced our app.\n\nNow know Bizmapia in detail 👇`;
-        try{ await sendWithDelay(singleCta(uid,_hope244,{title:'🎥 See Video', url:getCompanyVideoUrl(actualLang)}, actualPhoneId)); }catch(e){ console.log('VIDEO CTA FAIL',uid,e.message); const _ok293k_4139=!!(await sendWithDelay(textMessage(uid,_hope244+'\n\n🎥 See Video: '+getCompanyVideoUrl(actualLang),actualPhoneId))); }
-        if(_ok293k_4139) scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3',actualLang,3*60*1000,actualPhoneId); else console.log('STEP NOT SENT','install:COMPANY_VIDEO_3MIN:3',uid); // V364.293o
+        try{ await sendWithDelay(singleCta(uid,_hope244,{title:'🎥 See Video', url:getCompanyVideoUrl(actualLang)}, actualPhoneId)); }catch(e){ console.log('VIDEO CTA FAIL',uid,e.message); var _ok293k_4139=!!(await sendWithDelay(textMessage(uid,_hope244+'\n\n🎥 See Video: '+getCompanyVideoUrl(actualLang),actualPhoneId))); }
+        if(_ok293k_4139!==false) scheduleReminder(uid,'install:COMPANY_VIDEO_3MIN:3',actualLang,3*60*1000,actualPhoneId); else console.log('STEP NOT SENT','install:COMPANY_VIDEO_3MIN:3',uid); // V364.293o
         return;
       }
       if(type.includes('talk_later') || type.includes('need_time')){ // V364.293o: need_time had NO firing code - scheduled but sent nothing. Now fires like talk_later.
@@ -5885,7 +5900,7 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
         console.log('V364.293o WorkAI outer class='+(_ai257?.class||'AI_FAIL')+' key='+(_ai257?.key||''),uid);
         if(_ai257 && _ai257.class==='KEY' && _ai257.key){ btnId=_ai257.key; }
         else if(_ai257 && /DOUBT|REQUIREMENT/.test(_ai257.class) && _ai257.reply){ await sendWithDelay(textMessage(uid,_ai257.reply,incomingPhoneId)); await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; }
-        else if(!/^(hi+|hello+|hey+)$/.test(_low257)){ state.work243.aiFail280=(state.work243.aiFail280||0)+1; await setState(uid,state); if(state.work243.aiFail280>=2){ await escalate281(uid,state,_lg257,incomingPhoneId,'T1',_t257,true); } else await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; } // V364.293o hint XOR repeat
+        else if(!/^(hi+|hello+|hey+)$/.test(_low257)){ state.work243.aiFail280=(state.work243.aiFail280||0)+1; await setState(uid,state); if(state.work243.aiFail280>=2&&!state.work243.esc293){ state.work243.esc293=1; await setState(uid,state); await escalate281(uid,state,_lg257,incomingPhoneId,'T1',_t257,true); await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); } else await repeatExactLastStep(uid,state,_lg257,incomingPhoneId); return; } // V364.293o hint XOR repeat
       }
     }
     // V364.293o Work form: free text = form answer, not doubt.
@@ -5906,7 +5921,7 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
         else if(_field243==='address' && (_v257===String(_w243.name||'').trim() || _v257.split(/\s+/).length===1)) _cls257='WRONG_FIELD';
         else if(_field243==='place' && (_v257.length>35 || _v257.split(/\s+/).length>4 || /\n/.test(_v257))) _cls257='WRONG_FIELD';
         else if(_field243==='name' && (_digits257.length>=7 || _v257.length>40)) _cls257='WRONG_FIELD';
-        if(!_cls257){ const _ai257=await workAI257(_v257,_lg243,'form field '+_field243+', name so far: '+(_w243.name||'')); if(_ai257){ _cls257=_ai257.class; _reply257=_ai257.reply||''; } else _cls257='VALID'; }
+        if(!_cls257){ const _ai257=await workAI257(_v257,_lg243,'form field '+_field243+', name so far: '+(_w243.name||'')); if(_ai257){ _cls257=_ai257.class; _reply257=_ai257.reply||''; } else { console.log('WORK_AI_FAIL deterministic field',_field243,uid); _cls257='VALID'; } }
         console.log('V364.293o WorkAI field='+_field243+' class='+_cls257,uid);
         if(_cls257!=='VALID'){
           if(_field243==='place' && _cls257==='WRONG_FIELD' && (!_w243.address || String(_w243.address).split(/\s+/).length===1)){
@@ -5930,6 +5945,22 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
       const _decl243=`📋 *${_dl243.h}*\n\n${_dl243.n}: ${_w243.name}\n${_dl243.a}: ${_w243.address}\n${_dl243.p}: ${_w243.place}\n${_dl243.c}: ${_w243.contact}\n${_dl243.t}: ${_dv243(_w243.type)} | ${_dv243(_w243.mode)} | ${_dv243(_w243.service)}\n\n${_consent243}`;
       await sendWithDelay(interactiveButton(uid,_decl243,[{id:'WORK_SUBMIT',title:_lg243==='ml'?'✅ സമർപ്പിക്കുക':_lg243==='hi'?'✅ जमा करें':'✅ Submit'},{id:'WORK_CANCEL',title:_lg243==='ml'?'❌ റദ്ദാക്കുക':_lg243==='hi'?'❌ रद्द करें':'❌ Cancel'}],incomingPhoneId)); return;
     }
+
+    try{ if(btnId==='CONTINUE_LAST'){ console.log('INPUT_CLASS',uid,'button','STEP_ANSWER',1,'calm',state.lastStep,'action=bringback'); await repeatExactLastStep(uid,state,state.lang||'en',incomingPhoneId); return; }
+     if(!btnId&&txt&&String(txt).trim()&&String(txt).trim()!=='1988'&&!/^(stop|നിർത്തൂ|बंद)$/i.test(String(txt).trim())&&!state.work243?.formStep&&!/Name|Mobile|District|Area|Lead|Final|OTP/i.test(String(state.lastStep||''))){
+      const _id293=await identifyInput293(uid,msg,state,txt,btnId); const _lg293=state.lang||'en';
+      if(['DOUBT','PRICE','TRUST','OFFTOPIC'].includes(_id293.intent)){
+        let _ans293=_id293.answer; if(_id293.intent==='PRICE'&&/Taxi|Ride|Service|Delivery|Booking|Directory/i.test(String(state.lastStep||'')))_ans293=_lg293==='ml'?'🚕 യാത്രാ നിരക്ക് ദൂരം അനുസരിച്ചാണ്. സ്ഥലം പറഞ്ഞാൽ കൃത്യമായി പറയാം.':_lg293==='hi'?'🚕 किराया दूरी पर निर्भर है। जगह बताएँ तो सही बता सकूँगी।':'🚕 Fare depends on distance. Tell the place and I will confirm.';
+        if(!_ans293)_ans293=_id293.intent==='PRICE'?(_lg293==='ml'?'💰 ബിസിനസ് സെന്റർ ₹1 ലക്ഷം, മുനിസിപ്പൽ/കോർപ്പറേഷൻ ₹4-5 ലക്ഷം, ജില്ല ₹10-15 ലക്ഷം.':_lg293==='hi'?'💰 बिज़नेस सेंटर ₹1 लाख, नगरपालिका/निगम ₹4-5 लाख, जिला ₹10-15 लाख।':'💰 Business Centre Rs.1 Lakh, Municipal/Corporation Rs.4-5 Lakh, District Rs.10-15 Lakh.')
+        :_id293.intent==='TRUST'?(_lg293==='ml'?'🙏 വിശ്വാസം പ്രധാനമാണ്. രേഖകൾ കണ്ട ശേഷം മാത്രം തീരുമാനിക്കൂ.':_lg293==='hi'?'🙏 विश्वास ज़रूरी है। दस्तावेज़ देखकर ही निर्णय लें।':'🙏 Trust matters. Decide only after seeing the documents.')
+        :(_lg293==='ml'?'😊 മനസ്സിലായി, നമുക്ക് ഇവിടെ നിന്ന് തുടരാം.':_lg293==='hi'?'😊 समझ गया, यहीं से आगे बढ़ते हैं।':'😊 Understood, let us continue from here.');
+        console.log('INPUT_CLASS',uid,_id293.type,_id293.intent,_id293.confidence,_id293.emotion,state.lastStep,'action=answer+bringback');
+        await sendWithDelay(textMessage(uid,_ans293,incomingPhoneId)); await repeatExactLastStep(uid,state,_lg293,incomingPhoneId); return; }
+      if(_id293.intent==='UNKNOWN'&&_id293.confidence<0.5){ console.log('INPUT_CLASS',uid,_id293.type,_id293.intent,_id293.confidence,_id293.emotion,state.lastStep,'action=doubt');
+        const _q293=_lg293==='ml'?'നിങ്ങൾ ഉദ്ദേശിച്ചത് ഇതാണോ? തുടരണോ?':_lg293==='hi'?'क्या आप यही कहना चाहते थे? आगे बढ़ें?':'Is this what you meant? Shall we continue?';
+        await sendWithDelay(interactiveButton(uid,_q293,[{id:'CONTINUE_LAST',title:_lg293==='ml'?'✅ അതെ, തുടരൂ':_lg293==='hi'?'✅ हाँ, आगे बढ़ें':'✅ Yes, continue'}],incomingPhoneId)); return; }
+      console.log('INPUT_CLASS',uid,_id293.type,_id293.intent,_id293.confidence,_id293.emotion,state.lastStep,'action=next');
+     } }catch(e){ console.log('INPUT_CLASS_FAIL',uid,e.message); }
     // ===== V364.293o GLOBAL TYPED INTENT - runs in EVERY step, Company + Franchisees, all 4 forms =====
     // Malayalam script + English + Hindi script + Manglish (Latin)
     // Placed AFTER the V364.293o Stop block on purpose: typed plain 'stop' / 'നിർത്തുക' still asks
@@ -7118,9 +7149,9 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
       const aiReset = AI_ENABLED ? await callMayaAI(prevLang, 'Hi, start fresh. FIRST confirm my language - ask which language: Malayalam / English / Hindi. Do NOT ask intention yet. Do NOT use Manglish.', []) : null;
       const resetText = aiReset && aiReset.text ? aiReset.text : (prevLang==='ml' ? `🔄 ശരി, പുതിയത് തുടങ്ങാം. 🙏\n\nഞാൻ മായ ആണ്. ബിസ്മാപ്പിയയിൽ നിങ്ങൾ എന്താണ് തേടുന്നത്?` : `🔄 Okay, fresh start. I am Maya. Want to know about Bizmapia business opportunity?`);
       const langConfirmText = firstMessage229(incomingPhoneId);
-      try{ await sendWithDelay(interactiveButton(uid, langConfirmText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ const _ok293k_7075=!!(await sendWithDelay(textMessage(uid, langConfirmText, incomingPhoneId))); } // V261: First = LANGUAGE CONFIRM, 3 buttons - exception to 2-tab rule
+      try{ await sendWithDelay(interactiveButton(uid, langConfirmText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ var _ok293k_7075=!!(await sendWithDelay(textMessage(uid, langConfirmText, incomingPhoneId))); } // V261: First = LANGUAGE CONFIRM, 3 buttons - exception to 2-tab rule
       await saveToSheet('System_Logs', [nowIso, uid, prevLang, '1988 Reset to AI '+incomingPhoneId, '1988 - Reset to AI Maya', 'Clicked', HELP_ADMIN, '1988 Reset AI', ''], false);
-      try{ if(_ok293k_7075) scheduleReminder(uid,'noLang:'+Date.now(),'en',3*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid); }catch(e){} // 293b language reminder 3min // V364.293o: pass reading-time delay - default 2 min was clearing the wrapper's 1-min chain and delaying Stage 1 to 2 min
+      try{ if(_ok293k_7075!==false) scheduleReminder(uid,'noLang:'+Date.now(),'en',3*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid); }catch(e){} // 293b language reminder 3min // V364.293o: pass reading-time delay - default 2 min was clearing the wrapper's 1-min chain and delaying Stage 1 to 2 min
       return;
     // ===== V348 IDLE STOP / TALK LATER / TALK 1H / 2H / MANUAL =====
     if(btnId==='IDLE_STOP'){
@@ -7256,7 +7287,7 @@ async function processWebhook293o(req){ try{ const _v293c=req.body&&req.body.ent
           return;
         }
         // Voice becomes text - fall through to same AI router below with transcribed text
-        txt = transcribed; if(await workHomeGuard262(txt+' '+String((typeof _parsedNeed!=='undefined'?_parsedNeed:'')||''))) return; if(await routeWork245(txt+' '+String((typeof _parsedNeed!=='undefined'?_parsedNeed:'')||''))) return; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
+        txt = transcribed; console.log('VOICE_CLASS',uid,transcribed.slice(0,120),(typeof _parsedEmotion!=='undefined'?_parsedEmotion:'calm'),state.lastStep||''); try{ const _vid293=await identifyInput293(uid,{type:'voice'},state,transcribed,null); console.log('VOICE_CLASS',uid,_vid293.intent,_vid293.confidence,_vid293.emotion,state.lastStep,'action='+(['DOUBT','PRICE','TRUST','OFFTOPIC'].includes(_vid293.intent)?'answer+bringback':'next')); if(['DOUBT','PRICE','TRUST','OFFTOPIC'].includes(_vid293.intent)&&!state.work243?.formStep){ const _vlg=state.lang||'en'; await sendWithDelay(textMessage(uid,((_vid293.intent==='PRICE'&&/Taxi|Ride|Service|Delivery|Booking|Directory/i.test(String(state.lastStep||'')))?(_vlg==='ml'?'🚕 യാത്രാ നിരക്ക് ദൂരം അനുസരിച്ചാണ്. സ്ഥലം പറഞ്ഞാൽ കൃത്യമായി പറയാം.':_vlg==='hi'?'🚕 किराया दूरी पर निर्भर है। जगह बताएँ तो सही बता सकूँगी।':'🚕 Fare depends on distance. Tell the place and I will confirm.'):_vid293.answer)||(_vlg==='ml'?'😊 മനസ്സിലായി, നമുക്ക് ഇവിടെ നിന്ന് തുടരാം.':_vlg==='hi'?'😊 समझ गया, यहीं से आगे बढ़ते हैं।':'😊 Understood, let us continue from here.'),incomingPhoneId)); await repeatExactLastStep(uid,state,_vlg,incomingPhoneId); return; } }catch(_){} if(await workHomeGuard262(txt+' '+String((typeof _parsedNeed!=='undefined'?_parsedNeed:'')||''))) return; if(await routeWork245(txt+' '+String((typeof _parsedNeed!=='undefined'?_parsedNeed:'')||''))) return; try{ state.voiceFailCount = 0; state.lastVoiceTranscript = transcribed; state.lastVoiceAt = Date.now(); }catch(_){} msg.type = 'text';
       // ===== V364.293o - VOICE: pending-confirm answer + repeat track (transcript now = txt) =====
       try{
         const _paV238 = await v364_238_pendingAnswer(uid, state, btnId, txt, incomingPhoneId);
@@ -7344,9 +7375,9 @@ All four main services of Bizmapia are available across India in a single App! �
 To understand the Business Opportunity available to you and move to the next step, first let us directly experience the App.
 
 👇 **Download the Customer App and complete Login. After that, come back to this chat.**`;
-        try{ await sendWithDelay(singleCta(uid,_appTxt243,{title:'📱 Download App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){ console.log('CTA FAIL',uid,e.message); const _ok293k_7301=!!(await sendWithDelay(textMessage(uid,_appTxt243+'\n\n📱 Download App: '+PLAY_STORE, incomingPhoneId))); }
+        try{ await sendWithDelay(singleCta(uid,_appTxt243,{title:'📱 Download App', url:PLAY_STORE}, incomingPhoneId)); }catch(e){ console.log('CTA FAIL',uid,e.message); var _ok293k_7301=!!(await sendWithDelay(textMessage(uid,_appTxt243+'\n\n📱 Download App: '+PLAY_STORE, incomingPhoneId))); }
         scheduleCompanyAppConfirm284(uid,clang,incomingPhoneId); // V364.293o confirm +2min
-        try{ if(_ok293k_7301) scheduleReminder(uid,'app_chain:VIDEO',clang,5*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','app_chain:VIDEO',uid); }catch(e){ console.log('V364.293o app_chain schedule fail',e.message); }
+        try{ if(_ok293k_7301!==false) scheduleReminder(uid,'app_chain:VIDEO',clang,5*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','app_chain:VIDEO',uid); }catch(e){ console.log('V364.293o app_chain schedule fail',e.message); }
         // V364.293o single timer: app_chain only for silent user, no idle double
       }
 await saveToSheet('System_Logs',[nowIso,uid,clang,'Lang Confirm '+incomingPhoneId, isWorkHomePhoneId(incomingPhoneId)?'LANG tap -> Work - intro':(isFranchiseePhoneId(incomingPhoneId)&&state.preIntent!=='business_opportunity')?'LANG tap -> Taxi Driver/Customer Choice':'LANG tap -> Customer App Sent','Lang',HELP_ADMIN,'Lang',''],false); // V364.293o label per route, was old '2 buttons Business + Use Other Services' for all
@@ -7789,9 +7820,9 @@ You have seen in first video about our Company and now you are going to see abou
     const isFreeTextForLangCheck = !!txt && !btnId && msg.type==='text';
     if(isFreeTextForLangCheck && !state.lang){
       const lcText = firstMessage229(incomingPhoneId);
-      try{ await sendWithDelay(interactiveButton(uid, lcText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ const _ok293k_7746=!!(await sendWithDelay(textMessage(uid, lcText, incomingPhoneId))); }
+      try{ await sendWithDelay(interactiveButton(uid, lcText, [{id:'LANG_ML',title:'മലയാളം'},{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'}], incomingPhoneId)); }catch(e){ var _ok293k_7746=!!(await sendWithDelay(textMessage(uid, lcText, incomingPhoneId))); }
       await setState(uid,{...state, lastStep:'V261 - Language Confirm Sent', phoneId: incomingPhoneId, preIntent: v235_isOppText(txt) ? 'business_opportunity' : (state.preIntent||null)});
-      try{ if(_ok293k_7746) scheduleReminder(uid,'noLang:'+Date.now(),'en',3*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid); }catch(e){} // 293b language reminder 3min
+      try{ if(_ok293k_7746!==false) scheduleReminder(uid,'noLang:'+Date.now(),'en',3*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid); }catch(e){} // 293b language reminder 3min
       return;
     }
     // ===== V248 AI MAYA - FREE-TEXT -> AI FIRST (buttons still work below) =====
@@ -7906,10 +7937,10 @@ You have seen in first video about our Company and now you are going to see abou
           await setState(uid, state);
           const _bPay = _L0==='ml' ? 'Token അടയ്ക്കാം' : _L0==='hi' ? 'Token दें' : 'Pay Token Now';
           const _bLater = _L0==='ml' ? 'പിന്നീട്' : _L0==='hi' ? 'बाद में' : 'Later';
-          try{ await sendWithDelay(interactiveButton(uid, _ans0, [{id:'PAY_TOKEN',title:_bPay},{id:'AI_BUSINESS',title: _L0==='ml'?'ബിസിനസ് അവസരം':'Business Opportunity'}], incomingPhoneId)); }catch(e){ const _ok293k_7863=!!(await sendWithDelay(textMessage(uid, _ans0, incomingPhoneId))); }
+          try{ await sendWithDelay(interactiveButton(uid, _ans0, [{id:'PAY_TOKEN',title:_bPay},{id:'AI_BUSINESS',title: _L0==='ml'?'ബിസിനസ് അവസരം':'Business Opportunity'}], incomingPhoneId)); }catch(e){ var _ok293k_7863=!!(await sendWithDelay(textMessage(uid, _ans0, incomingPhoneId))); }
           await saveToSheet('System_Logs',[nowIso,uid,_L0,'V300 VideoKnownBalance '+incomingPhoneId,'Video known + balance: '+String(txt||'').slice(0,80),'V300',HELP_ADMIN,'V300 Balance',''],false);
             // V308 REMINDER RE-ARM: after balance, arm GEN reminder if user goes silent.
-            try{ if(_ok293k_7863) scheduleReminder(uid,'install:GEN_ARE_YOU_THERE:10',_L0,2*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','install:GEN_ARE_YOU_THERE:10',uid); }catch(_){}
+            try{ if(_ok293k_7863!==false) scheduleReminder(uid,'install:GEN_ARE_YOU_THERE:10',_L0,2*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','install:GEN_ARE_YOU_THERE:10',uid); }catch(_){}
           return;
         }
       }
@@ -7956,9 +7987,9 @@ You have seen in first video about our Company and now you are going to see abou
           if(_cur==='yes'||_cur==='ok'||_cur==='okay'){
             state.lastStep='V299 - Video Yes After Ask'; state.aiMode=true; await setState(uid, state);
             const _ansV = _L9==='ml' ? `🎥 സൂപ്പർ! Company Video ഇതാ — 2 മിനിറ്റ് കണ്ടാൽ കമ്പനി മനസ്സിലാകും.\n\nകണ്ട ശേഷം പറയൂ — “kandu” എന്ന് ടൈപ്പ് ചെയ്താൽ മതി.` : `🎥 Super! Here is the Company Video — 2 minutes and you will understand the company.\n\nAfter watching, just type “seen”.`;
-            try{ await sendWithDelay(singleCta(uid, _ansV, {title:'🎥 See Video', url: getCompanyVideoUrl(_L9)}, incomingPhoneId)); }catch(e){ console.log('VIDEO CTA FAIL',uid,e.message); const _ok293k_7913=!!(await sendWithDelay(textMessage(uid, _ansV+'\n\n🎥 See Video: '+getCompanyVideoUrl(_L9), incomingPhoneId))); }
+            try{ await sendWithDelay(singleCta(uid, _ansV, {title:'🎥 See Video', url: getCompanyVideoUrl(_L9)}, incomingPhoneId)); }catch(e){ console.log('VIDEO CTA FAIL',uid,e.message); var _ok293k_7913=!!(await sendWithDelay(textMessage(uid, _ansV+'\n\n🎥 See Video: '+getCompanyVideoUrl(_L9), incomingPhoneId))); }
             // V364.293o: V299 had NO video reminder - idle was the only nudge. Now: Company Video 3-min reminder, same as every other See Video path.
-            try{ if(_ok293k_7913) scheduleReminder(uid, 'install:COMPANY_VIDEO_3MIN:3', _L9, 3*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','install:COMPANY_VIDEO_3MIN:3',uid); }catch(e){}
+            try{ if(_ok293k_7913!==false) scheduleReminder(uid, 'install:COMPANY_VIDEO_3MIN:3', _L9, 3*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','install:COMPANY_VIDEO_3MIN:3',uid); }catch(e){}
             return;
           }
         }
@@ -8163,8 +8194,8 @@ You have seen in first video about our Company and now you are going to see abou
       const _ok293k_8117=!!(await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId)));
       await setState(uid,{first:true, lastStep:'First Message', lang:null, phoneId: incomingPhoneId});
       clearReminders(uid);
-      if(_ok293k_8113&&_ok293k_8117) scheduleReminder(uid,'noLang:'+Date.now(),'en',1*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid);
-      if(_ok293k_8113&&_ok293k_8117) scheduleReminder(uid,'noLang2:'+Date.now(),'en',12*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang2:',uid);
+      if(_ok293k_8117) scheduleReminder(uid,'noLang:'+Date.now(),'en',1*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid);
+      if(_ok293k_8117) scheduleReminder(uid,'noLang2:'+Date.now(),'en',12*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang2:',uid);
       if(_ok293k_8117) scheduleReminder(uid,'noLang3:'+Date.now(),'en',24*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang3:',uid);
       try{ if(_ok293k_8117) scheduleReminder(uid,'noLang:'+Date.now(),'en',3*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid); }catch(e){} // 293b language reminder 3min Welcome+LANG buttons
       return;
@@ -8177,8 +8208,8 @@ You have seen in first video about our Company and now you are going to see abou
       await setState(uid,{first:true, lastStep:'HI - Reset', lang:null, phoneId: incomingPhoneId});
       const _ok293k_8132=!!(await sendWithDelay(interactiveButton(uid, firstMessage229(incomingPhoneId), [{id:'LANG_EN',title:'English'},{id:'LANG_HI',title:'हिन्दी'},{id:'LANG_ML',title:'മലയാളം'}], incomingPhoneId)));
       await saveToSheet('System_Logs', [nowIso, uid, 'none', 'Hi Received '+incomingPhoneId, 'Welcome Reset', 'Clicked', HELP_ADMIN, 'HI', ''], true);
-      if(_ok293k_8127&&_ok293k_8132) scheduleReminder(uid,'noLang:'+Date.now(),'en',1*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid);
-      if(_ok293k_8127&&_ok293k_8132) scheduleReminder(uid,'noLang2:'+Date.now(),'en',12*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang2:',uid);
+      if(_ok293k_8132) scheduleReminder(uid,'noLang:'+Date.now(),'en',1*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid);
+      if(_ok293k_8132) scheduleReminder(uid,'noLang2:'+Date.now(),'en',12*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang2:',uid);
       if(_ok293k_8132) scheduleReminder(uid,'noLang3:'+Date.now(),'en',24*60*60*1000, incomingPhoneId); else console.log('STEP NOT SENT','noLang3:',uid);
       try{ if(_ok293k_8132) scheduleReminder(uid,'noLang:'+Date.now(),'en',3*60*1000,incomingPhoneId); else console.log('STEP NOT SENT','noLang:',uid); }catch(e){} // 293b language reminder 3min Welcome+LANG buttons
       return;
@@ -10148,7 +10179,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-f'); ck('version288', VERSION287==='V364.293o-f'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-k'); ck('version288', VERSION287==='V364.293o-k'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
