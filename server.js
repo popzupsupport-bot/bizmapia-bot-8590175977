@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-q'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-r'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -76,7 +76,7 @@ const VERSION287='V364.293o-q'; function cleanPhones287(arr){ return [...new Set
 // V364.293o LINK-WHITELIST-GATE - Built from V364.293o - Franchise verify ONLY from 3 franchise payment links + amount 100/150/250. App recharge / other link = APP_RECHARGE, no verify, no Tender.
 // V364.293o WEBHOOK-AMOUNT-GATE - Built from V364.293o FINAL - ONLY 100/150/250 verify + Tender. Other amounts = UNMATCHED, no verify, no Tender, admin notified.
 // V364.293o - HEADER/BOOT-FIX ONLY vs V364.293o: boot + V364_VERSION + root version + team-inbox version now all say V364.293o. No logic change. Built from V364.293o. (1) Registration_Fee sheet-save payload object->values array, single save. (2) Free-text + button Stop = top priority, all message forms. All other V364.293o logic locked.
-// V364.293o OUTER-OPPORTUNITY FIX - BASE = V364.293o - DO NOT DEPLOY OLD FILE IF THIS LINE IS MISSING
+// V364.293o-r OUTER-OPPORTUNITY FIX - BASE = V364.293o - DO NOT DEPLOY OLD FILE IF THIS LINE IS MISSING
 // CHECK BEFORE DEPLOY: search this file for V364 - boot line + /health + this header must all say V364 - BASE = V362 ONLY
 // CHECK: must contain 'Which one are you?' and must NOT contain 'Still you not replied' as a user message
 // DEPLOY RULE: rename this file to EXACTLY server.js and OVERWRITE old server.js - do NOT upload as server-V362.js
@@ -341,11 +341,11 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.293o B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.293o BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.293o BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.293o BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.293o BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
-console.log('V364.293o BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
+console.log('V364.293o-r BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.293o-r BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.293o-r BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.293o-r BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.293o-r BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
 dbg97452('BOOT',{pid:PHONE_NUMBER_ID_WORKHOME,sheetId:SHEET_ID_WORKHOME});
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
@@ -3846,9 +3846,11 @@ async function restoreRemindersFromRedis(){
     // V364.293o dedupe: newest maya_idle per uid only; others newest per uid+type
     const best={};
     for(const it of all){
-      const isIdle=String(it.d.type).includes('maya_idle');
-      const bk=it.d.uid+':'+(it.d.phoneId||'')+':'+it.d.type; // 293o-e L18 ella stage
-      if(!best[bk]||Number(it.d.due||0)>Number(best[bk].d.due||0)){ if(best[bk]) redis.del(best[bk].key).catch(()=>{}); best[bk]=it; }
+      const _normR=String(it.d.type||'').replace(/^(maya_idle_[1-6]|noLang[23]?):\d+$/,'$1'); // 293o-r L39 user+phoneId+stage=1 chain
+      const _chainR=Number((String(it.d.type||'').match(/:(\d+)$/)||[])[1]||0);
+      const bk=it.d.uid+':'+(it.d.phoneId||'')+':'+_normR;
+      const _bestChainR=best[bk]?Number((String(best[bk].d.type||'').match(/:(\d+)$/)||[])[1]||0):-1;
+      if(!best[bk]||_chainR>_bestChainR||(_chainR===_bestChainR&&Number(it.d.due||0)>Number(best[bk].d.due||0))){ if(best[bk]) redis.del(best[bk].key).catch(()=>{}); best[bk]=it; }
       else redis.del(it.key).catch(()=>{});
     }
     let list=Object.values(best).sort((a,b)=>Number(b.d.due||0)-Number(a.d.due||0)); const _before288=all.length,_elig288=list.length; let _skip288=0; // V364.293o no 200 cap, batches of 200 below
@@ -3877,7 +3879,7 @@ async function restoreRemindersFromRedis(){
         if(remaining<=0) console.log('REMINDER RESTORE REARM',d.uid,d.type,'delayMin='+Math.round(ms/60000));
         await scheduleReminder(d.uid,d.type,d.lang||'ml',ms,d.phoneId||PHONE_NUMBER_ID,{restore288:true});
         if(reminders.has(d.uid+':'+(d.phoneId||PHONE_NUMBER_ID)+':'+d.type)){ restored++; perType[d.type]=(perType[d.type]||0)+1; }
-        else console.log('REMINDER RESTORE SKIP quality',d.uid,d.type);
+        else console.log('REMINDER RESTORE SKIP dedup/not-scheduled',d.uid,d.type);
       }catch(e){ console.log('V279 restore one fail',d.uid,d.type,e.message); }
     }
     } console.log('RESTORE288 before='+_before288+' eligible='+_elig288+' restored='+restored+' skipped='+(_elig288-restored)+' batches='+Math.ceil(_elig288/200)); console.log('REMINDER RESTORED count='+restored,JSON.stringify(perType));
@@ -3953,7 +3955,7 @@ function startReminderChecker(){
   // 60 sec checker - survives restart because it scans Redis, not memory
   setInterval(async()=>{ try{ await checkDueReminders(); }catch(e){} }, 60*1000);
   console.log('V253 reminder checker started - every 60 sec');
-  console.log('V364.293o QUALITY-RECOVERY ON max1/24h no-reminder-without-reply - until 19 Dec 2026');
+  console.log('V364.293o-r QUALITY-RECOVERY '+(qualityRecoveryOn()?'ON':'OFF')+' MODE='+globalThis.__QUALITY_RECOVERY_MODE);
 }
 
 function clearReminders(uid,phoneId){ const pid=ctxPid293c(phoneId); const prefix=pid?uid+':'+pid+':':uid+':';
@@ -4039,7 +4041,7 @@ async function idleIsRunning168(uid, state){
 }
 async function scheduleReminder(uid, type, lang, ms, phoneId, _opts288){ phoneId=ctxPid293c(phoneId)||phoneId; const _id293c=uid+':'+(phoneId||'unknown'); // 293e no enterWith, explicit phoneId only
   const _normQ=String(type||'').replace(/^(maya_idle_[1-6]|noLang[23]?):\d+$/,'$1'); // 293o-q L39 one user+phoneId+stage=one chain
-  try{ globalThis.__schedDedup280=globalThis.__schedDedup280||{}; const _dk280=_id293c+':'+_normQ; if(Date.now()-Number(globalThis.__schedDedup280[_dk280]||0)<10000){ console.log('V364.293o-q SCHEDULE DEDUP skip',uid,type); return; } globalThis.__schedDedup280[_dk280]=Date.now(); }catch(e){}
+  try{ globalThis.__schedDedup280=globalThis.__schedDedup280||{}; const _dk280=_id293c+':'+_normQ; if(Date.now()-Number(globalThis.__schedDedup280[_dk280]||0)<10000){ console.log('V364.293o-r SCHEDULE DEDUP skip',uid,type); return; } globalThis.__schedDedup280[_dk280]=Date.now(); }catch(e){}
   // V364.293o ALL flows/languages: video reminder question = 4 min, app install confirm = 5 min
   if(/COMPANY_VIDEO|VIDEO_5MIN|VIDEO_2MIN|BIZ_SEARCHES/.test(String(type||''))){ if(ms!==240000) console.log(`REMINDER TIMING ${uid} type=video delayMin=4.00 (${type} was ${Math.round(ms/60000)}min)`); ms=240000; }
   else if(/SVC_INSTALL_CONFIRM/.test(String(type||''))){ ms=300000; }
@@ -5067,7 +5069,8 @@ async function archiveBackfill259(){ try{ const _col=await archiveCol259(); if(!
 }catch(e){ console.log('V364.293o archive backfill fail',e.message); } }
 setTimeout(()=>{ archiveBackfill259(); },20000);
 function teamInboxPush(phone, who, text, step, botPhoneId, botNumber, extra){ try{ const _ph=String(phone||''); globalThis.__botIdToNumber = globalThis.__botIdToNumber || new Map(); let _pid=String(botPhoneId||''); if(!_pid) _pid=(globalThis.__phoneIdByUid&&globalThis.__phoneIdByUid.get(_ph))||PHONE_NUMBER_ID; let _bn=String(botNumber||'').replace(/[^0-9]/g,''); const _known273={'1392695460599655':'8590175977','1481022538422254':'9995441970','1593985863787724':'7511157065','1461975730342179':'9188013933','1524831940714881':'9745228649'}; if(_known273[_pid]) _bn=_known273[_pid]; else if(!_bn) _bn=globalThis.__botIdToNumber.get(_pid)||''; if(_pid==='1481022538422254' && !_bn) _bn='9995441970'; if(_pid==='1593985863787724' && !_bn) _bn='7511157065'; if(_pid==='1461975730342179' && !_bn) _bn='9188013933'; if(_pid==='1392695460599655' && !_bn) _bn='8590175977'; if(_pid==='1524831940714881' && !_bn) _bn='9745228649'; if(_pid && _bn) globalThis.__botIdToNumber.set(_pid, _bn); const _e={time:getISTTime(), phone:_ph, who, text:String(text||'').slice(0,500), step: step||'', botPhoneId: _pid, botNumber: _bn}; try{ if(extra && extra.isReminder){ _e.isReminder=true; _e.reminderType=String(extra.reminderType||''); } }catch(e){} /* V364.293o: reminder flag rides on the inbox entry. Redis restore parses whole objects, so the flag survives restarts. */ try{ globalThis.__phoneIdByUid.set(_ph, _pid); }catch(e){} globalThis.__teamInboxLog.push(_e); if(globalThis.__teamInboxLog.length>5000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-5000); teamInboxSaveRedis(_e); archivePush259(_e); }catch(e){} }
-async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } let _rows = []; { let _off = 0; const _PAGE221 = 2000; for(;;){ const _pg = await redis.lrange('team_inbox_log', _off, _off + _PAGE221 - 1); if(!_pg || !_pg.length) break; _rows.push(..._pg); _off += _pg.length; if(_pg.length < _PAGE221) break; } } let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.293o inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+(e.botPhoneId||'')+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+(_e.botPhoneId||'')+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>5000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-5000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364 inbox restored ${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
+async function restoreTeamInboxFromRedis(){ try{ if(!redisReady || !redis){ console.log('V362 inbox restore skipped - Redis not ready'); return 0; } let _rows = []; { let _off = 0; const _PAGE221 = 2000; for(;;){ const _pg = await redis.lrange('team_inbox_log', _off, _off + _PAGE221 - 1); if(!_pg || !_pg.length) break; _rows.push(..._pg); _off += _pg.length; if(_pg.length < _PAGE221) break; } } if(_rows.length>5000) _rows=_rows.slice(-5000); // 293o-r RAM cap 5000, Redis/archive keep old chats
+ let _n=0; globalThis.__teamInboxLog = globalThis.__teamInboxLog || []; if(globalThis.__inboxRestored) { console.log('V364.293o inbox restore skipped - already restored, old chats kept'); return globalThis.__teamInboxLog.length; } globalThis.__inboxRestored = true; const _seen = new Set(globalThis.__teamInboxLog.map(e=>e.time+'|'+e.phone+'|'+(e.botPhoneId||'')+'|'+e.who+'|'+e.text)); for(const _r of _rows){ try{ const _e=JSON.parse(_r); if(_e && _e.phone) { const _k=_e.time+'|'+_e.phone+'|'+(_e.botPhoneId||'')+'|'+_e.who+'|'+_e.text; if(!_seen.has(_k)){ globalThis.__teamInboxLog.push(_e); _seen.add(_k); _n++; } } }catch(e){} } if(globalThis.__teamInboxLog.length>5000) globalThis.__teamInboxLog.splice(0, globalThis.__teamInboxLog.length-5000); try{ const _paused = await redis.smembers('team_inbox_paused'); globalThis.__teamPaused = globalThis.__teamPaused || new Set(); for(const _p of _paused||[]) globalThis.__teamPaused.add(String(_p)); console.log(`V364.293o-r inbox restored RAM=${globalThis.__teamInboxLog.length} parsed=${_n} msgs, paused=${[...globalThis.__teamPaused].join(',')}`); }catch(e){} return _n; }catch(e){ console.log('V362 inbox restore fail', e.message); return 0; } }
 // V364.293o INBOX SEPARATION - resolve any botPhoneId/number from HTML into the real phone_number_id.
 // Known: Company 1392695460599655, Malappuram 1481022538422254 (number 9995441970). HTML may send id OR number.
 // If nothing given: last stored chat for that customer, then __phoneIdByUid. Company PHONE_NUMBER_ID = last resort ONLY.
@@ -10525,7 +10528,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.293o: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.293o OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.293o-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.293o: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.293o OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.293o-r-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
