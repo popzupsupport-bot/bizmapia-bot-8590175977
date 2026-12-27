@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-w5'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-w6'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -341,11 +341,11 @@ function getWhatsAppTokenForPhoneId(pid){ if(isWorkHomePhoneId(pid) && WHATSAPP_
 function getSheetIdForUid(uid, explicitPid){ try{ const pid = String(explicitPid||'') || (globalThis.__phoneIdByUid && globalThis.__phoneIdByUid.get(String(uid))) || ''; /* V364.293o B: explicit per-message phoneId wins; __phoneIdByUid is last-resort fallback only. */ if(isWorkHomePhoneId(pid)) return SHEET_ID_WORKHOME; const f=getFranchiseeByPhoneId(pid); if(f && f.sheetId) return f.sheetId; if(isMalappuramPhoneId(pid)) return SHEET_ID_MALAPPURAM; }catch(e){} return SHEET_ID; }
 if(!globalThis.__phoneIdByUid) globalThis.__phoneIdByUid = new Map();
 
-console.log('V364.293o-w4 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
-console.log('V364.293o-w4 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
-console.log('V364.293o-w4 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
-console.log('V364.293o-w4 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
-console.log('V364.293o-w4 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
+console.log('V364.293o-w6 BOOT Company phone=' + PHONE_NUMBER_ID + ' sheet=' + (SHEET_ID?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN?'present':'MISSING'));
+console.log('V364.293o-w6 BOOT Malappuram phone=' + PHONE_NUMBER_ID_MALAPPURAM + ' sheet=' + (SHEET_ID_MALAPPURAM?'present':'MISSING'));
+console.log('V364.293o-w6 BOOT Calicut phone=' + PHONE_NUMBER_ID_CALICUT + ' sheet=' + (SHEET_ID_CALICUT?'present':'MISSING'));
+console.log('V364.293o-w6 BOOT Trivandrum phone=' + PHONE_NUMBER_ID_TRIVANDRUM + ' sheet=' + (SHEET_ID_TRIVANDRUM?'present':'MISSING'));
+console.log('V364.293o-w6 BOOT WorkHome phone=' + PHONE_NUMBER_ID_WORKHOME + ' sheet=' + (SHEET_ID_WORKHOME?'present':'MISSING') + ' token=' + (WHATSAPP_TOKEN_WORKHOME?'present':'MISSING'));
 dbg97452('BOOT',{pid:PHONE_NUMBER_ID_WORKHOME,sheetId:SHEET_ID_WORKHOME});
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
@@ -1001,7 +1001,7 @@ async function sendWorkSourcing269(uid,state,lang,phoneId,mode){
   }
   if(state.work243.paid){ await sendCompanyPaidForm280(uid,state,lang,phoneId); return; } // V364.293o A2
   if(state.work243.formSubmitted277){ // form done, payment pending: pay link only, never form again
-    await sendCompanyPay277(uid,state,lang,phoneId,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചിട്ടുണ്ട് 🙏\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ *Rs.1,000* പേയ്മെന്റ് നിർബന്ധമാണ്. താഴെയുള്ള ബട്ടൺ അമർത്തി അടയ്ക്കൂ 👇\nപേയ്മെന്റ് ഉറപ്പായാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपका फॉर्म मिल गया है 🙏\n\nरजिस्ट्रेशन पूरा करने के लिए *Rs.1,000* पेमेंट अनिवार्य है। नीचे दिए गए बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी जाएगी।':'✅ Your form is received 🙏\n\nTo complete registration, the *Rs.1,000* payment is mandatory. Please pay using the button below 👇\nAfter payment confirmation, your filled form PDF copy will be sent here.');
+    await sendCompanyPay277(uid,state,lang,phoneId,lang==='ml'?'✅ നിങ്ങളുടെ ഫോം ലഭിച്ചിട്ടുണ്ട് 🙏\n\nരജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ *Rs.5,000* പേയ്മെന്റ് നിർബന്ധമാണ്. താഴെയുള്ള ബട്ടൺ അമർത്തി അടയ്ക്കൂ 👇\nപേയ്മെന്റ് ഉറപ്പായാൽ പൂരിപ്പിച്ച ഫോമിന്റെ PDF പകർപ്പ് ഇവിടെ അയച്ചുതരാം.':lang==='hi'?'✅ आपका फॉर्म मिल गया है 🙏\n\nरजिस्ट्रेशन पूरा करने के लिए *Rs.5,000* पेमेंट अनिवार्य है। नीचे दिए गए बटन से पेमेंट करें 👇\nपेमेंट पक्का होते ही भरे हुए फॉर्म की PDF कॉपी यहाँ भेज दी जाएगी।':'✅ Your form is received 🙏\n\nTo complete registration, the *Rs.5,000* payment is mandatory. Please pay using the button below 👇\nAfter payment confirmation, your filled form PDF copy will be sent here.');
     return;
   }
   console.log('V364.293o COMPANY PAY FIRST',uid); await sendCompanyPay277(uid,state,lang,phoneId,companyPayFirstBody280(lang)); return;
@@ -10188,7 +10188,7 @@ app.get('/sheet-data', async(req,res)=>{ if(!adminKeyStrict(req)) return res.sta
 app.get('/selftest287', (req,res)=>{ try{
   if(!adminKeyStrict(req)) return res.status(403).json({error:'Admin key required'});
   const checks=[]; const ck=(n,ok)=>checks.push({name:n,ok:!!ok});
-  ck('stamp287', VERSION287==='V364.293o-w4'); ck('version288', VERSION287==='V364.293o-w4'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
+  ck('stamp287', VERSION287==='V364.293o-w6'); ck('version288', VERSION287==='V364.293o-w6'); ck('claimOnce288', typeof claimOnce288==='function'); ck('queueAdminAlert288', typeof queueAdminAlert288==='function');
   let sortOk=true; const exp={'NEW|YES|FULL':'capacity','EXIST|LOW|FULL':'center','ADD|NO|5PM':'work','ADD|NO|LOW':'avoid','NEW|NO|LOW':'avoid'};
   for(const p of['NEW','EXIST','ADD'])for(const i of['YES','LOW','NO'])for(const t of['FULL','5PM','LOW']){ const r=sortCategory286(p,i,t); if(!r.cat||!r.route) sortOk=false; const k=p+'|'+i+'|'+t; if(exp[k]&&r.route!==exp[k]) sortOk=false; }
   ck('sorting27',sortOk);
@@ -10531,7 +10531,7 @@ app.post('/fire-batch1', async (req,res)=>{
   }catch(e){ console.log('fire-batch1 error', e.message); return res.status(500).json({error:e.message}); }
 });
 
-app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.293o: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.293o-w4 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.293o-w4-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
+app.listen(PORT,'0.0.0.0',async()=>{ try{ /* V364.293o: weekly summary OFF - send only when owner asks */ setInterval(async()=>{ try{ await dailyBackupLog(); }catch(e){} }, 24*60*60*1000); startReminderChecker(); setTimeout(async()=>{ try{ await restoreRemindersFromRedis(); }catch(e){} try{ await restoreTeamInboxFromRedis(); }catch(e){} }, 5000); }catch(e){}  console.log(`V364.293o-w6 OUTER-OPPORTUNITY - BOOT OK - listening on ${PORT} - IST ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}`); console.log('V364.293o-w6-BOOTPROOF ' + JSON.stringify([{slot:'Company',phone:PHONE_NUMBER_ID,sheet:!!SHEET_ID,token:!!WHATSAPP_TOKEN},{slot:'Malappuram',phone:PHONE_NUMBER_ID_MALAPPURAM,sheet:!!SHEET_ID_MALAPPURAM,token:!!WHATSAPP_TOKEN_MALAPPURAM},{slot:'Calicut',phone:PHONE_NUMBER_ID_CALICUT,sheet:!!SHEET_ID_CALICUT,token:!!(WHATSAPP_TOKEN_CALICUT||WHATSAPP_TOKEN)},{slot:'Trivandrum',phone:PHONE_NUMBER_ID_TRIVANDRUM,sheet:!!SHEET_ID_TRIVANDRUM,token:!!(WHATSAPP_TOKEN_TRIVANDRUM||WHATSAPP_TOKEN)}])); await getSheets(); });
 
 
 // ==================== LOCKED - END OF FILE - V321 TRY-FREE-5PCT-24H - 12 TENDERS GUARANTEED AFTER PAYMENT - RAZORPAY WEBHOOK FIXED - PAY NOW PURE LANGUAGE + SHORT BUTTONS + INDIAN TIME IST
