@@ -1,5 +1,5 @@
 // Server V364.293o on 289c - Layer1B admin WhatsApp alert + idempotency + full restore. Version stamp V364.293o.
-const VERSION287='V364.293o-w4'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
+const VERSION287='V364.293o-w5'; function cleanPhones287(arr){ return [...new Set(arr.map(p=>String(p||'').trim()).filter(p=>p&&p!=='ALL'&&p!=='SERVER'&&p!=='BATCH1'))]; } function workAmount286(mode){ return mode==='Company'?{amt:5000,amtPaise:500000}:{amt:1000,amtPaise:100000}; }
 // Server V364.293o LAYER1 on 278a - reminder restore (newest idle/uid, stagger, cap200) + sheet/log admin alert. No draft/button/step/flow change.
 // Server V364.293o - same as 278 + stale-guard exemption for step-advance timers (OPP_BENEFITS_3MIN/COMPANY_VIDEO/VIDEO_2MIN/5MIN/app_chain/drv_chain). Deploy file name 278a, version stamp V364.293o.
 // Server V364.293o MAINTENANCE on 277 - day-end tab-skip, false-sent sheet guard, reminder dedupe/stale, fired explicit phoneId. No draft/button/step/flow change.
@@ -859,10 +859,10 @@ async function sendCompanyPay277(uid,state,lang,phoneId,body){
   state.work243=state.work243||{}; state.work243.paymentPending280=true; let shortUrl=state.work243.payLinkUrl||''; if(shortUrl && Number(state.work243.payAmountQ||0)!==5000){ console.log('V364.293o-q PAY AMOUNT MISMATCH stored='+(state.work243.payAmountQ||'unknown')+' need=5000, old link dropped',uid); shortUrl=''; state.work243.payLinkUrl=''; state.work243.payLinkId=''; } if(shortUrl) console.log('V364.293o-q PAY LINK REOPEN same link amt=5000',uid);
   try{ if(shortUrl) throw {reuse280:true};
     if(!RAZORPAY_KEY_ID||!RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY keys missing in env');
-    const resp=await fetch('https://api.razorpay.com/v1/payment_links',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Basic '+Buffer.from(RAZORPAY_KEY_ID+':'+RAZORPAY_KEY_SECRET).toString('base64')},body:JSON.stringify({amount:500000,currency:'INR',accept_partial:false,description:'Bizmapia Work From Home - Company Data 1 month',customer:{contact:'+'+String(uid).replace(/[^0-9]/g,'')},notify:{sms:false,email:false},reminder_enable:false,notes:{type:'work_company_data',whatsapp:String(uid),package:'100'},reference_id:('work_'+String(uid).slice(-10)+'_'+Date.now().toString(36)).slice(0,40)})});
+    const resp=await fetch('https://api.razorpay.com/v1/payment_links',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Basic '+Buffer.from(RAZORPAY_KEY_ID+':'+RAZORPAY_KEY_SECRET).toString('base64')},body:JSON.stringify({amount:500000,currency:'INR',accept_partial:false,description:'Bizmapia Work From Home - Company Data 1 month',customer:{contact:'+'+String(uid).replace(/[^0-9]/g,'')},notify:{sms:false,email:false},reminder_enable:false,notes:{type:'work_company_data',whatsapp:String(uid),package:'1month'},reference_id:('work_'+String(uid).slice(-10)+'_'+Date.now().toString(36)).slice(0,40)})});
     const data=await resp.json().catch(()=>({}));
     if(!resp.ok||!data.short_url) throw new Error('Razorpay ' + resp.status + ' ' + JSON.stringify(data).slice(0,300));
-    shortUrl=data.short_url; state.work243.payLinkId=data.id||''; state.work243.payLinkUrl=shortUrl; state.work243.package=100; state.work243.payAmountQ=5000; state.work243.payModeQ='Company';
+    shortUrl=data.short_url; state.work243.payLinkId=data.id||''; state.work243.payLinkUrl=shortUrl; state.work243.package='1month'; state.work243.payAmountQ=5000; state.work243.payModeQ='Company';
     console.log('V364.293o RAZORPAY LINK CREATED',uid,data.id);
   }catch(e){ if(!e.reuse280) console.log('V364.293o RAZORPAY LINK FAIL',uid,e.message); }
   state.lastStep=shortUrl?'Work243 - Company Data Pay269':'Work243 - Company Data Pay Fail269'; await setState(uid,state);
@@ -9660,9 +9660,9 @@ app.post('/razorpay-webhook', async(req,res)=>{
     // V251: Duplicate webhook guard - Razorpay retries, don't notify twice
     if(processedPaymentIds.has(paymentId)){ console.log('V251 DUPLICATE webhook ignored', paymentId); res.sendStatus(200); return; }
     // V364.293o Work Company Data Rs.1000 - BEFORE franchise fee mapping / amount gate
-    if(notes.type==='work_company_data'||notes.type==='work_self_data'){ const _mode286=notes.type==='work_company_data'?'Company':'Self'; const _amt286=_mode286==='Company'?(notes.package==='100'||notes.package===100?1000:5000):1000;
+    if(notes.type==='work_company_data'||notes.type==='work_self_data'){ const _mode286=notes.type==='work_company_data'?'Company':'Self'; const _amt286=_mode286==='Company'?5000:1000; // V364.293o-w5 old package='100' Company links are Rs.5,000 too
       if(!['payment_link.paid','payment.captured'].includes(event)){ console.log('V364.293o IGNORE work_company_data event',event,paymentId); res.sendStatus(200); return; }
-      if(amountPaise!==_amt286*100){ console.log('V364.293o WRONG AMOUNT work_company_data ignored',paymentId,'amountPaise='+amountPaise); res.sendStatus(200); return; }
+      if(amountPaise!==_amt286*100){ console.log('V364.293o-w5 WRONG AMOUNT work payment not confirmed',paymentId,'amountPaise='+amountPaise,'expectedPaise='+(_amt286*100)); try{ await alertAdmin279('PAY_WRONG_AMOUNT',String(notes.whatsapp||uid||''),'Work '+_mode286+' payId='+paymentId+' amountPaise='+amountPaise+' expectedPaise='+(_amt286*100)+' package='+String(notes.package||'')); }catch(e){ console.log('V364.293o-w5 PAY_WRONG_AMOUNT alert fail',e.message); } res.sendStatus(200); return; }
       processedPaymentIds.add(paymentId);
       let _wu=String(notes.whatsapp||uid||'').replace(/[^0-9]/g,''); if(_wu.length===10)_wu='91'+_wu;
       const _wst=(await getState(_wu))||{}; const _wlang=_wst.lang||'ml';
